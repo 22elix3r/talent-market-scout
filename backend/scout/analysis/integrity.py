@@ -137,6 +137,28 @@ def verify_brief_integrity(brief: MarketBrief) -> IntegrityCheckResult:
                 f"eligible_denominator ({row.eligible_denominator})."
             )
 
+    for ins in brief.insights:
+        if ins.insight_id == "insight.skills":
+            expected_top = (
+                brief.skills.ranked_skills[0].posting_count if brief.skills.ranked_skills else 0
+            )
+            if (
+                ins.top_skill_support_count is not None
+                and ins.top_skill_support_count != expected_top
+            ):
+                discrepancies.append(
+                    f"Skills insight top_skill_support_count ({ins.top_skill_support_count}) != "
+                    f"top ranked skill count ({expected_top})."
+                )
+            if (
+                ins.analyzed_with_text_count is not None
+                and ins.analyzed_with_text_count != brief.skills.analyzed_with_text_count
+            ):
+                discrepancies.append(
+                    f"Skills insight analyzed_with_text_count ({ins.analyzed_with_text_count}) != "
+                    f"skills.analyzed_with_text_count ({brief.skills.analyzed_with_text_count})."
+                )
+
     # 5. Fact-ID & supporting posting traceability
     checks_run.append("fact_traceability")
     required_fact_keys: list[str] = [ins.evidence_key for ins in brief.insights]

@@ -186,9 +186,7 @@ def render_brief_pdf(
 
     # Header
     story.append(
-        Paragraph(
-            f"{escape(b.scope.effective_role)} — {escape(b.scope.normalized_location)}", h1
-        )
+        Paragraph(f"{escape(b.scope.effective_role)} — {escape(b.scope.normalized_location)}", h1)
     )
     story.append(
         Paragraph(
@@ -250,7 +248,10 @@ def render_brief_pdf(
         else "None verified"
     )
     rec_rows = [
-        ["Recommended Title", Paragraph(escape(b.recommendations.recommended_title or "Unavailable"), body)],
+        [
+            "Recommended Title",
+            Paragraph(escape(b.recommendations.recommended_title or "Unavailable"), body),
+        ],
         ["Suggested Pay Band", Paragraph(escape(sal_display), body)],
         ["Lead Skills", Paragraph(escape(top_skills_str), body)],
     ]

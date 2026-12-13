@@ -429,7 +429,7 @@ def compute_market_analysis(
                 label=f"Employer postings: {emp_name}",
                 dimension="demand",
                 formula="Count of unique relevant postings attributed to this employer",
-                value_display=f"{len(emp_pids)} of {n_rel} observed relevant ads",
+                value_display=f"{len(emp_pids)} of {n_rel} relevant ads",
                 numeric_value=len(emp_pids),
                 unit="postings",
                 supporting_posting_ids=emp_pids,
@@ -467,7 +467,7 @@ def compute_market_analysis(
             label="Unique relevant postings",
             dimension="demand",
             formula="Count of deduplicated postings confirmed relevant to the hiring request",
-            value_display=f"{n_rel} observed relevant ads ({len(recent_7d_ids)} in last 7d, "
+            value_display=f"{n_rel} unique relevant ads ({len(recent_7d_ids)} in last 7d, "
             f"{len(recent_30d_ids)} in last 30d)",
             numeric_value=n_rel,
             unit="postings",
@@ -765,18 +765,24 @@ def compute_market_analysis(
             "Low-confidence planning assumption: observed evidence cannot distinguish market "
             f"extremes ({'; '.join(missing_parts)})."
         )
-    elif n_30d >= 30 and emp_30d_count >= 10 and n_7d >= 10:
+    # Hard to fill requires sustained, broad hiring demand—not merely active employer
+    # competition (which defines Competitive). Requiring >=30 trailing-30d ads across >=10
+    # actively hiring employers PLUS >=15 fresh postings in the past 7 days (>2 new ads/day)
+    # isolates markets with persistent unfilled demand and tight recruiting velocity from
+    # steady Competitive markets.
+    elif n_30d >= 30 and emp_30d_count >= 10 and n_7d >= 15:
         outlook_label = "Hard to fill"
         outlook_conf = "High" if (n_30d >= 30 and not truncated_retrieval) else "Medium"
         outlook_reason = (
-            f"High observed employer competition: {n_30d} relevant ads in the last 30 days across "
-            f"{emp_30d_count} known employers, including {n_7d} posted in the past 7 days."
+            f"Sustained high hiring demand: {n_30d} relevant ads in the last 30 days with "
+            f"{n_7d} newly posted in the past 7 days across {emp_30d_count} actively hiring "
+            "employers, signaling persistent unfilled demand and tighter recruiting velocity."
         )
     elif 10 <= n_30d <= 19 and emp_30d_count <= 4 and n_7d < 5 and not truncated_retrieval:
         outlook_label = "Favourable"
         outlook_conf = "Medium"
         outlook_reason = (
-            f"Limited observed employer competition: {n_30d} recent ads across {emp_30d_count} "
+            f"Limited observed hiring demand: {n_30d} recent ads across {emp_30d_count} "
             f"known employers ({n_7d} in the past 7 days), though ad volume alone cannot measure candidate supply."
         )
     else:
@@ -790,7 +796,7 @@ def compute_market_analysis(
     register_fact(
         EvidenceFact(
             fact_id="outlook.activity_basis",
-            label="Trailing 30-day hiring competition basis",
+            label="Trailing 30-day hiring demand & competition basis",
             dimension="outlook",
             formula="Trailing 30-day relevant ads, distinct known employers, and 7-day freshness",
             value_display=(
@@ -884,16 +890,24 @@ def compute_market_analysis(
         )
 
     if ranked_skills:
+        top_sk = ranked_skills[0]
         top5_text = ", ".join(
             f"{s.canonical_skill} ({s.posting_count}/{s.eligible_denominator}, {s.share:.0%})"
             for s in ranked_skills[:5]
         )
         skills_finding = (
-            f"Most frequently evidenced skills in ad snippets ({n_text}/{n_rel} postings with usable text): "
-            f"{top5_text}."
+            f"Top evidenced skill is {top_sk.canonical_skill} in "
+            f"{top_sk.posting_count}/{top_sk.eligible_denominator} analyzed postings with usable text "
+            f"({top_sk.share:.0%}; text coverage {n_text}/{n_rel}). "
+            f"Top 5 in ad snippets: {top5_text}."
         )
+        skills_support_label = f"top skill ({top_sk.canonical_skill}) postings"
     else:
-        skills_finding = f"No canonical skills were verified in titles or snippets across {n_rel} relevant postings."
+        skills_finding = (
+            f"No canonical skills were verified in titles or snippets across "
+            f"{n_text}/{n_rel} analyzed relevant postings."
+        )
+        skills_support_label = "verified skill postings"
 
     insights = [
         InsightItem(
@@ -905,6 +919,7 @@ def compute_market_analysis(
             confidence_detail=demand_conf,
             support_count=n_rel,
             denominator=n_rel,
+            support_label="relevant postings",
             evidence_key="demand.relevant_volume",
             caveat=(
                 "Sample reflects observed job ads within the configured paging cap, not total market openings."
@@ -919,6 +934,7 @@ def compute_market_analysis(
             confidence_detail=comp_conf,
             support_count=n_comp,
             denominator=n_rel,
+            support_label="comparable pay postings",
             evidence_key="compensation.median_and_band",
             caveat=(
                 f"{len(predicted_excluded_ids)} provider-predicted salaries excluded from both "
@@ -945,6 +961,7 @@ def compute_market_analysis(
             confidence_detail=disc_conf,
             support_count=n_rel,
             denominator=n_rel,
+            support_label="relevant postings inspected",
             evidence_key="compensation.disclosure_rate",
             caveat=(
                 "Provider-predicted estimates are excluded so transparency reflects employer behavior."
@@ -959,6 +976,9 @@ def compute_market_analysis(
             confidence_detail=skills_conf,
             support_count=top_skill_support,
             denominator=n_text,
+            support_label=skills_support_label,
+            top_skill_support_count=top_skill_support,
+            analyzed_with_text_count=n_text,
             evidence_key=top_skill_ids if ranked_skills else "skills.overview",
             caveat=skills_stats.snippet_lower_bound_note,
         ),

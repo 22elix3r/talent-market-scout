@@ -38,9 +38,9 @@ Each insight computes its own confidence tag from support count `S`, eligible de
 
 Evaluated strictly on trailing 30-day employer activity relative to the run's fixed `as_of` UTC timestamp (even when search expanded to 60 days):
 
-- **Hard to fill:** `≥ 30` trailing-30d ads across `≥ 10` known employers and `≥ 10` ads in the last 7 days.
+- **Hard to fill:** Sustained high hiring demand — `≥ 30` trailing-30d ads across `≥ 10` actively hiring employers **and** `≥ 15` fresh ads posted in the last 7 days (>2 new openings/day).
 - **Favourable:** `10–19` trailing-30d ads, `≤ 4` distinct known employers, `< 5` ads in the last 7 days, adequate coverage (`≥ 70%` employers & dates), and no truncated retrieval.
-- **Competitive:** Otherwise. When trailing-30d ads `< 10`, employer or date coverage `< 70%`, or pages failed, extremes are overridden with a **Low**-confidence planning default.
+- **Competitive:** Active employer competition in the middle band (including `≥ 30` trailing-30d ads when 7-day inflow is `< 15`). When trailing-30d ads `< 10`, employer or date coverage `< 70%`, or pages failed, extremes are overridden with a **Low**-confidence planning default.
 - **Zero Relevant Ads (`insufficient_evidence`):** Retains the schema-required `Competitive` planning default in the full assessment brief (marked `is_planning_default=true`), suppresses the unsupported outlook in client projections, withholds pay and skill recommendations, and blocks client handoff export.
 
 ## 5. Offline Replay & Comparison Guardrails

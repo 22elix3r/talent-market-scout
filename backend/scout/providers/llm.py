@@ -1325,7 +1325,7 @@ class ScriptedScoutModel:
         )
         s2 = "Comparable annual pay: {compensation.median_and_band} (explicit disclosure: {compensation.disclosure_rate})."
         s3 = (
-            f"Hiring outlook is {outlook_label} based on trailing 30-day employer activity; "
+            f"Hiring outlook is {outlook_label} based on trailing 30-day hiring demand and employer activity; "
             "note that skill frequencies reflect ad snippets rather than full descriptions."
         )
         return (

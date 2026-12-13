@@ -50,7 +50,7 @@
     "window_end_utc": "2026-12-13T12:00:00Z",
     "sort_order": "relevance"
   },
-  "summary": "For Software Engineer in Austin, Texas, US, Scout observed 46 observed relevant ads (17 in last 7d, 46 in last 30d) within the effective 30-day window. Comparable annual pay: Median $160,000 (P25–P75: $140,000 – $179,440) (explicit disclosure: 30/46 (65.2%)). Hiring outlook is Hard to fill based on trailing 30-day employer activity; note that skill frequencies reflect ad snippets rather than full descriptions.",
+  "summary": "For Software Engineer in Austin, Texas, US, Scout observed 46 unique relevant ads (17 in last 7d, 46 in last 30d) within the effective 30-day window. Comparable annual pay: Median $160,000 (P25–P75: $140,000 – $179,440) (explicit disclosure: 30/46 (65.2%)). Hiring outlook is Hard to fill based on trailing 30-day hiring demand and employer activity; note that skill frequencies reflect ad snippets rather than full descriptions.",
   "insights": [
     {
       "insight_id": "insight.demand",
@@ -68,6 +68,9 @@
       },
       "support_count": 46,
       "denominator": 46,
+      "support_label": "relevant postings",
+      "top_skill_support_count": null,
+      "analyzed_with_text_count": null,
       "evidence_key": "demand.relevant_volume",
       "caveat": "Sample reflects observed job ads within the configured paging cap, not total market openings."
     },
@@ -87,6 +90,9 @@
       },
       "support_count": 27,
       "denominator": 46,
+      "support_label": "comparable pay postings",
+      "top_skill_support_count": null,
+      "analyzed_with_text_count": null,
       "evidence_key": "compensation.median_and_band",
       "caveat": "6 provider-predicted salaries excluded from both disclosure and comparable pay."
     },
@@ -106,6 +112,9 @@
       },
       "support_count": 46,
       "denominator": 46,
+      "support_label": "relevant postings inspected",
+      "top_skill_support_count": null,
+      "analyzed_with_text_count": null,
       "evidence_key": "compensation.disclosure_rate",
       "caveat": "Provider-predicted estimates are excluded so transparency reflects employer behavior."
     },
@@ -113,7 +122,7 @@
       "insight_id": "insight.skills",
       "dimension": "skills",
       "title": "Most-requested canonical skills",
-      "finding": "Most frequently evidenced skills in ad snippets (46/46 postings with usable text): PostgreSQL (24/46, 52%), AWS (23/46, 50%), React (23/46, 50%), Kubernetes (16/46, 35%), TypeScript (16/46, 35%).",
+      "finding": "Top evidenced skill is PostgreSQL in 24/46 analyzed postings with usable text (52%; text coverage 46/46). Top 5 in ad snippets: PostgreSQL (24/46, 52%), AWS (23/46, 50%), React (23/46, 50%), Kubernetes (16/46, 35%), TypeScript (16/46, 35%).",
       "confidence": "Medium",
       "confidence_detail": {
         "level": "Medium",
@@ -125,6 +134,9 @@
       },
       "support_count": 24,
       "denominator": 46,
+      "support_label": "top skill (PostgreSQL) postings",
+      "top_skill_support_count": 24,
+      "analyzed_with_text_count": 46,
       "evidence_key": "skills.rank.1",
       "caveat": "Skill counts are extracted from job titles and search snippets only, so they represent a conservative lower bound on full job description requirements."
     }
@@ -361,7 +373,7 @@
   },
   "hiring_outlook": {
     "label": "Hard to fill",
-    "reason": "High observed employer competition: 46 relevant ads in the last 30 days across 14 known employers, including 17 posted in the past 7 days.",
+    "reason": "Sustained high hiring demand: 46 relevant ads in the last 30 days with 17 newly posted in the past 7 days across 14 actively hiring employers, signaling persistent unfilled demand and tighter recruiting velocity.",
     "confidence": "High",
     "is_planning_default": false,
     "suppressed_in_client_view": false,
@@ -430,7 +442,7 @@
     ],
     "search_attempts": [
       {
-        "call_id": "call_5dc1850e95",
+        "call_id": "call_5037730320",
         "fingerprint": "995f764f05660aedc277c289",
         "round_index": 0,
         "country": "us",
@@ -459,7 +471,7 @@
         "label": "Employer postings: Atlassian",
         "dimension": "demand",
         "formula": "Count of unique relevant postings attributed to this employer",
-        "value_display": "4 of 46 observed relevant ads",
+        "value_display": "4 of 46 relevant ads",
         "numeric_value": 4,
         "unit": "postings",
         "supporting_posting_ids": [
@@ -524,7 +536,7 @@
         "label": "Employer postings: Cloudflare",
         "dimension": "demand",
         "formula": "Count of unique relevant postings attributed to this employer",
-        "value_display": "3 of 46 observed relevant ads",
+        "value_display": "3 of 46 relevant ads",
         "numeric_value": 3,
         "unit": "postings",
         "supporting_posting_ids": [
@@ -588,7 +600,7 @@
         "label": "Employer postings: CrowdStrike",
         "dimension": "demand",
         "formula": "Count of unique relevant postings attributed to this employer",
-        "value_display": "3 of 46 observed relevant ads",
+        "value_display": "3 of 46 relevant ads",
         "numeric_value": 3,
         "unit": "postings",
         "supporting_posting_ids": [
@@ -652,7 +664,7 @@
         "label": "Employer postings: Datadog",
         "dimension": "demand",
         "formula": "Count of unique relevant postings attributed to this employer",
-        "value_display": "3 of 46 observed relevant ads",
+        "value_display": "3 of 46 relevant ads",
         "numeric_value": 3,
         "unit": "postings",
         "supporting_posting_ids": [
@@ -716,7 +728,7 @@
         "label": "Employer postings: Dell Technologies",
         "dimension": "demand",
         "formula": "Count of unique relevant postings attributed to this employer",
-        "value_display": "3 of 46 observed relevant ads",
+        "value_display": "3 of 46 relevant ads",
         "numeric_value": 3,
         "unit": "postings",
         "supporting_posting_ids": [
@@ -780,7 +792,7 @@
         "label": "Unique relevant postings",
         "dimension": "demand",
         "formula": "Count of deduplicated postings confirmed relevant to the hiring request",
-        "value_display": "46 observed relevant ads (17 in last 7d, 46 in last 30d)",
+        "value_display": "46 unique relevant ads (17 in last 7d, 46 in last 30d)",
         "numeric_value": 46,
         "unit": "postings",
         "supporting_posting_ids": [
@@ -2256,7 +2268,7 @@
       },
       "outlook.activity_basis": {
         "fact_id": "outlook.activity_basis",
-        "label": "Trailing 30-day hiring competition basis",
+        "label": "Trailing 30-day hiring demand & competition basis",
         "dimension": "outlook",
         "formula": "Trailing 30-day relevant ads, distinct known employers, and 7-day freshness",
         "value_display": "Hard to fill (46 ads in 30d, 14 employers, 17 in 7d)",

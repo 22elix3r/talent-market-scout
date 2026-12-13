@@ -693,7 +693,7 @@ export function BriefView({
                     {ins.confidence} confidence
                   </span>
                   <span className="text-xs text-slate-500 tabular-nums">
-                    {ins.support_count}/{ins.denominator}
+                    {ins.support_count}/{ins.denominator} {ins.support_label}
                   </span>
                 </div>
                 <p className="text-sm text-slate-800">{ins.finding}</p>

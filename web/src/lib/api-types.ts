@@ -346,6 +346,9 @@ export interface InsightItem {
   confidence_detail: ConfidenceRecord;
   support_count: number;
   denominator: number;
+  support_label?: string;
+  top_skill_support_count?: number | null;
+  analyzed_with_text_count?: number | null;
   evidence_key: string;
   caveat?: string | null;
 }

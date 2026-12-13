@@ -17,7 +17,11 @@ def render_brief_markdown(
     """Render readable Markdown with compact reference keys, caveats and sources."""
     integrity = verify_brief_integrity(brief)
     b = project_brief_for_audience(brief, audience)
-    mode_label = "Offline Demo (Synthetic Fixtures)" if b.metadata.mode == "offline_demo" else "Live Research"
+    mode_label = (
+        "Offline Demo (Synthetic Fixtures)"
+        if b.metadata.mode == "offline_demo"
+        else "Live Research"
+    )
     audience_label = "Client Handoff" if audience == "client_handoff" else "Full Assessment Brief"
 
     lines: list[str] = [
@@ -61,7 +65,9 @@ def render_brief_markdown(
             f"{b.recommendations.title_rationale} (`{b.recommendations.title_evidence_key}`)"
         )
     else:
-        lines.append(f"- **Recommended Job Title:** Unavailable — {b.recommendations.title_rationale}")
+        lines.append(
+            f"- **Recommended Job Title:** Unavailable — {b.recommendations.title_rationale}"
+        )
 
     sal = b.recommendations.salary_band
     if sal.available:
@@ -102,7 +108,7 @@ def render_brief_markdown(
     for ins in b.insights:
         lines.append(
             f"### {ins.title} — **{ins.confidence} confidence** "
-            f"({ins.support_count}/{ins.denominator} · `{ins.evidence_key}`)"
+            f"({ins.support_count}/{ins.denominator} {ins.support_label} · `{ins.evidence_key}`)"
         )
         lines.append("")
         lines.append(ins.finding)
@@ -128,7 +134,9 @@ def render_brief_markdown(
         ]
     )
     if b.demand.top_employers:
-        lines.extend(["| Employer | Observed Relevant Ads | Share | Fact Ref |", "|---|---:|---:|---|"])
+        lines.extend(
+            ["| Employer | Observed Relevant Ads | Share | Fact Ref |", "|---|---:|---:|---|"]
+        )
         for emp in b.demand.top_employers:
             lines.append(
                 f"| {emp.employer_name} | {emp.posting_count} | {emp.share_of_relevant:.1%} | `{emp.evidence_key}` |"
@@ -143,7 +151,11 @@ def render_brief_markdown(
             [
                 f"- **Explicit Pay Disclosure:** {c.disclosed_count}/{c.relevant_count} ({c.disclosure_rate:.1%})",
                 f"- **Comparable Annual Pay Sample (`{c.currency}`):** {c.comparable_count}/{c.relevant_count} ({c.comparable_coverage:.1%})"
-                + (" *(Descriptive only — fewer than 5 observations)*" if c.descriptive_only else ""),
+                + (
+                    " *(Descriptive only — fewer than 5 observations)*"
+                    if c.descriptive_only
+                    else ""
+                ),
                 f"- **Distribution (annual):** Min {format_currency_amount(c.min_value, c.currency)} · "
                 f"P25 {format_currency_amount(c.p25, c.currency)} · "
                 f"**Median {format_currency_amount(c.median, c.currency)}** · "
@@ -173,7 +185,9 @@ def render_brief_markdown(
         ]
     )
     if b.skills.ranked_skills:
-        lines.extend(["| Skill | Postings | Share | Confidence | Fact Ref |", "|---|---:|---:|---|---|"])
+        lines.extend(
+            ["| Skill | Postings | Share | Confidence | Fact Ref |", "|---|---:|---:|---|---|"]
+        )
         for sk in b.skills.ranked_skills:
             lines.append(
                 f"| {sk.canonical_skill} | {sk.posting_count}/{sk.eligible_denominator} | "
@@ -222,17 +236,19 @@ def render_brief_markdown(
         lines.append("- *Client handoff redaction applied: internal Q&A and raw snippets omitted.*")
 
     # Compact Sources & Citations
-    included_sources = [
-        p for p in b.evidence.postings.values() if p.inclusion_status == "included"
-    ]
+    included_sources = [p for p in b.evidence.postings.values() if p.inclusion_status == "included"]
     lines.extend(["", "## Sources & Attribution", ""])
     lines.append(f"- {b.metadata.provider_attribution} ({b.metadata.provider_attribution_url})")
-    lines.append(f"- Sampled postings ({len(included_sources)} relevant; showing up to 15 compact citations):")
+    lines.append(
+        f"- Sampled postings ({len(included_sources)} relevant; showing up to 15 compact citations):"
+    )
     for src in included_sources[:15]:
         emp_lbl = src.employer or "Employer not disclosed"
         pay_lbl = f" · {src.original_pay_display}" if src.original_pay_display else ""
         link_lbl = f" — [Listing]({src.redirect_url})" if src.redirect_url else ""
-        lines.append(f"  - `{src.ref_code}` **{src.title}** ({emp_lbl}, {src.location or b.scope.normalized_location}{pay_lbl}){link_lbl}")
+        lines.append(
+            f"  - `{src.ref_code}` **{src.title}** ({emp_lbl}, {src.location or b.scope.normalized_location}{pay_lbl}){link_lbl}"
+        )
     lines.append("")
 
     return "\n".join(lines)

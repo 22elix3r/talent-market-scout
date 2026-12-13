@@ -97,6 +97,20 @@ class InsightItem(BaseModel):
     confidence_detail: ConfidenceRecord
     support_count: int = Field(ge=0)
     denominator: int = Field(ge=0)
+    support_label: str = Field(
+        default="supporting postings",
+        description="Explicit label stating what support_count/denominator measures.",
+    )
+    top_skill_support_count: int | None = Field(
+        default=None,
+        ge=0,
+        description="Populated on skills insights: posting count of the #1 canonical skill.",
+    )
+    analyzed_with_text_count: int | None = Field(
+        default=None,
+        ge=0,
+        description="Populated on skills insights: relevant postings with usable text analyzed.",
+    )
     evidence_key: str
     caveat: str | None = None
 

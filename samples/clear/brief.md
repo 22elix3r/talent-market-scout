@@ -10,13 +10,13 @@
 
 ## Executive Summary
 
-For Data Analyst in Bengaluru, India, Scout observed 44 observed relevant ads (11 in last 7d, 43 in last 30d) within the effective 30-day window. Comparable annual pay: Median ₹15.2 LPA (₹1,520,000) (P25–P75: ₹12.0 LPA (₹1,200,000) – ₹20.0 LPA (₹2,000,000)) (explicit disclosure: 23/44 (52.3%)). Hiring outlook is Hard to fill based on trailing 30-day employer activity; note that skill frequencies reflect ad snippets rather than full descriptions.
+For Data Analyst in Bengaluru, India, Scout observed 44 unique relevant ads (11 in last 7d, 43 in last 30d) within the effective 30-day window. Comparable annual pay: Median ₹15.2 LPA (₹1,520,000) (P25–P75: ₹12.0 LPA (₹1,200,000) – ₹20.0 LPA (₹2,000,000)) (explicit disclosure: 23/44 (52.3%)). Hiring outlook is Competitive based on trailing 30-day hiring demand and employer activity; note that skill frequencies reflect ad snippets rather than full descriptions.
 
 ## Hiring Outlook
 
-**Hard to fill** · Confidence: **High**
+**Competitive** · Confidence: **High**
 
-High observed employer competition: 43 relevant ads in the last 30 days across 14 known employers, including 11 posted in the past 7 days.
+Active employer competition with 43 trailing-30d ads across 14 known employers (11 in the past 7 days); clear pay and sharp job copy matter.
 
 ## Recommendations
 
@@ -29,27 +29,27 @@ High observed employer competition: 43 relevant ads in the last 30 days across 1
 
 ## Evidence-Backed Insights
 
-### Observed hiring volume & employer activity — **High confidence** (44/44 · `demand.relevant_volume`)
+### Observed hiring volume & employer activity — **High confidence** (44/44 relevant postings · `demand.relevant_volume`)
 
 Observed 44 unique relevant postings in Bengaluru, India (11 in the last 7 days, 43 in the last 30 days across 14 known employers; top: Atlassian India (3), CRED (3), Flipkart (3)).
 
 *Caveat:* Sample reflects observed job ads within the configured paging cap, not total market openings.
 
-### Comparable annual compensation (INR) — **Medium confidence** (20/44 · `compensation.median_and_band`)
+### Comparable annual compensation (INR) — **Medium confidence** (20/44 comparable pay postings · `compensation.median_and_band`)
 
 20 of 44 relevant postings (45.5%) reported comparable annual INR pay. The median was ₹15.2 LPA (₹1,520,000), with the middle 50% spanning ₹12.0 LPA (₹1,200,000)–₹20.0 LPA (₹2,000,000) (23/44 or 52.3% disclosed any explicit pay).
 
 *Caveat:* 6 provider-predicted salaries excluded from both disclosure and comparable pay.
 
-### Explicit pay transparency — **High confidence** (44/44 · `compensation.disclosure_rate`)
+### Explicit pay transparency — **High confidence** (44/44 relevant postings inspected · `compensation.disclosure_rate`)
 
 23 of 44 relevant postings (52.3%) disclosed explicit pay (20 comparable annual, 3 non-comparable period/bounds).
 
 *Caveat:* Provider-predicted estimates are excluded so transparency reflects employer behavior.
 
-### Most-requested canonical skills — **Medium confidence** (44/44 · `skills.rank.1`)
+### Most-requested canonical skills — **Medium confidence** (44/44 top skill (Reporting) postings · `skills.rank.1`)
 
-Most frequently evidenced skills in ad snippets (44/44 postings with usable text): Reporting (44/44, 100%), SQL (44/44, 100%), Python (30/44, 68%), Excel (22/44, 50%), Tableau (22/44, 50%).
+Top evidenced skill is Reporting in 44/44 analyzed postings with usable text (100%; text coverage 44/44). Top 5 in ad snippets: Reporting (44/44, 100%), SQL (44/44, 100%), Python (30/44, 68%), Excel (22/44, 50%), Tableau (22/44, 50%).
 
 *Caveat:* Skill counts are extracted from job titles and search snippets only, so they represent a conservative lower bound on full job description requirements.
 

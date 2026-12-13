@@ -143,9 +143,7 @@ def test_playwright_both_journeys_evidence_correction_mobile_and_a11y() -> None:
             capture_shots = os.environ.get("SCOUT_CAPTURE_SCREENSHOTS") == "1"
             if capture_shots:
                 Path("docs/assets").mkdir(parents=True, exist_ok=True)
-                page.screenshot(
-                    path="docs/assets/workspace-brief-evidence.png", full_page=False
-                )
+                page.screenshot(path="docs/assets/workspace-brief-evidence.png", full_page=False)
 
             # Verify Execution Trace Inspector & Draft JD Comparator interactively!
             page.get_by_role("button", name="Inspect LangGraph trace & tool calls").click()
@@ -160,9 +158,7 @@ def test_playwright_both_journeys_evidence_correction_mobile_and_a11y() -> None:
                 page.get_by_role(
                     "heading", name="Compare client’s draft job ad against this market"
                 ).scroll_into_view_if_needed()
-                page.screenshot(
-                    path="docs/assets/jd-comparator-and-trace.png", full_page=False
-                )
+                page.screenshot(path="docs/assets/jd-comparator-and-trace.png", full_page=False)
 
             # Human correction workflow: correct a posting & verify Revision v2 appears!
             page.get_by_role("button", name="Correct record").first.click()

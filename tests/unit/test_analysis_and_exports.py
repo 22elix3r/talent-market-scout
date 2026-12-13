@@ -454,3 +454,84 @@ def test_security_and_sanitization_primitives() -> None:
     assert validate_external_link("https://www.adzuna.com/land/ad/123") is not None
     assert validate_external_link("javascript:alert(1)") is None
     assert "<script>" not in sanitize_untrusted_ad_text("<script>alert(1)</script><b>SQL</b>")
+
+
+@pytest.mark.asyncio
+async def test_outlook_discrimination_summary_dedup_and_skills_support_alignment() -> None:
+    """Regression guard for outlook reasoning/discrimination, summary wording & skills support fields."""
+    import re
+
+    from langgraph.types import Command
+
+    fixed_as_of = datetime(2026, 12, 13, 12, 0, 0, tzinfo=UTC)
+    graph = build_scout_graph(checkpointer=MemorySaver())
+    deps = GraphRuntimeDeps(
+        provider=FixtureJobsProvider(),
+        model=ScriptedScoutModel(),
+        settings=Settings(),
+    )
+
+    # Clear sample: Data Analyst, Bangalore
+    r_clear = await graph.ainvoke(
+        make_initial_state(
+            run_id="reg_clear",
+            profile_id="p_reg",
+            request_text="Data Analyst, Bangalore",
+            as_of=fixed_as_of,
+        ),
+        config={"configurable": {"thread_id": "t_reg_clear", "deps": deps}},
+    )
+    b_clear = MarketBrief.model_validate(r_clear["brief"])
+
+    # Ambiguous sample: Engineer, Texas -> Software engineering + Austin
+    cfg_amb = {"configurable": {"thread_id": "t_reg_amb", "deps": deps}}
+    paused = await graph.ainvoke(
+        make_initial_state(
+            run_id="reg_amb",
+            profile_id="p_reg",
+            request_text="Engineer, Texas",
+            as_of=fixed_as_of,
+        ),
+        config=cfg_amb,
+    )
+    assert "__interrupt__" in paused
+    r_amb = await graph.ainvoke(
+        Command(
+            resume={
+                "answers": {
+                    "role_discipline": "Software engineering",
+                    "location_scope": "Austin",
+                }
+            }
+        ),
+        config=cfg_amb,
+    )
+    b_amb = MarketBrief.model_validate(r_amb["brief"])
+
+    # 1. Both samples discriminate cleanly & Hard to fill argues sustained demand (not competition)
+    assert b_clear.hiring_outlook.label == "Competitive"
+    assert b_amb.hiring_outlook.label == "Hard to fill"
+    assert "employer competition" not in b_amb.hiring_outlook.reason.lower()
+    assert "sustained high hiring demand" in b_amb.hiring_outlook.reason.lower()
+
+    # 2. Zero duplicated "observed ... observed" or consecutive duplicate words in summary / Markdown
+    for brief in (b_clear, b_amb):
+        md = render_brief_markdown(brief, audience="assessment_full")
+        assert not re.search(r"\bobserved\s+\d+\s+observed\b", brief.summary, re.IGNORECASE)
+        assert not re.search(r"\bobserved\s+\d+\s+observed\b", md, re.IGNORECASE)
+        assert not re.search(r"\b([A-Za-z]+)\s+\1\b", brief.summary, re.IGNORECASE)
+
+        # 3. Skills insight fields explicitly state top_skill_support_count & analyzed_with_text_count
+        sk_ins = next(i for i in brief.insights if i.insight_id == "insight.skills")
+        top_sk = brief.skills.ranked_skills[0]
+        assert sk_ins.top_skill_support_count == top_sk.posting_count
+        assert sk_ins.support_count == top_sk.posting_count
+        assert sk_ins.analyzed_with_text_count == brief.skills.analyzed_with_text_count
+        assert sk_ins.denominator == brief.skills.analyzed_with_text_count
+        assert top_sk.canonical_skill in sk_ins.support_label
+        assert f"{top_sk.posting_count}/{top_sk.eligible_denominator}" in sk_ins.finding
+        assert (
+            f"{brief.skills.analyzed_with_text_count}/{brief.demand.relevant_count}"
+            in sk_ins.finding
+        )
+        assert f"({sk_ins.support_count}/{sk_ins.denominator} {sk_ins.support_label}" in md

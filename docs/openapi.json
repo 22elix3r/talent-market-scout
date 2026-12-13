@@ -3887,6 +3887,38 @@
             "minimum": 0.0,
             "title": "Denominator"
           },
+          "support_label": {
+            "type": "string",
+            "title": "Support Label",
+            "description": "Explicit label stating what support_count/denominator measures.",
+            "default": "supporting postings"
+          },
+          "top_skill_support_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top Skill Support Count",
+            "description": "Populated on skills insights: posting count of the #1 canonical skill."
+          },
+          "analyzed_with_text_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analyzed With Text Count",
+            "description": "Populated on skills insights: relevant postings with usable text analyzed."
+          },
           "evidence_key": {
             "type": "string",
             "title": "Evidence Key"

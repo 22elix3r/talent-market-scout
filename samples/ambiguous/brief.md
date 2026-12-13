@@ -10,13 +10,13 @@
 
 ## Executive Summary
 
-For Software Engineer in Austin, Texas, US, Scout observed 46 observed relevant ads (17 in last 7d, 46 in last 30d) within the effective 30-day window. Comparable annual pay: Median $160,000 (P25–P75: $140,000 – $179,440) (explicit disclosure: 30/46 (65.2%)). Hiring outlook is Hard to fill based on trailing 30-day employer activity; note that skill frequencies reflect ad snippets rather than full descriptions.
+For Software Engineer in Austin, Texas, US, Scout observed 46 unique relevant ads (17 in last 7d, 46 in last 30d) within the effective 30-day window. Comparable annual pay: Median $160,000 (P25–P75: $140,000 – $179,440) (explicit disclosure: 30/46 (65.2%)). Hiring outlook is Hard to fill based on trailing 30-day hiring demand and employer activity; note that skill frequencies reflect ad snippets rather than full descriptions.
 
 ## Hiring Outlook
 
 **Hard to fill** · Confidence: **High**
 
-High observed employer competition: 46 relevant ads in the last 30 days across 14 known employers, including 17 posted in the past 7 days.
+Sustained high hiring demand: 46 relevant ads in the last 30 days with 17 newly posted in the past 7 days across 14 actively hiring employers, signaling persistent unfilled demand and tighter recruiting velocity.
 
 ## Recommendations
 
@@ -29,27 +29,27 @@ High observed employer competition: 46 relevant ads in the last 30 days across 1
 
 ## Evidence-Backed Insights
 
-### Observed hiring volume & employer activity — **High confidence** (46/46 · `demand.relevant_volume`)
+### Observed hiring volume & employer activity — **High confidence** (46/46 relevant postings · `demand.relevant_volume`)
 
 Observed 46 unique relevant postings in Austin, Texas, US (17 in the last 7 days, 46 in the last 30 days across 14 known employers; top: Atlassian (4), Cloudflare (3), CrowdStrike (3)).
 
 *Caveat:* Sample reflects observed job ads within the configured paging cap, not total market openings.
 
-### Comparable annual compensation (USD) — **Medium confidence** (27/46 · `compensation.median_and_band`)
+### Comparable annual compensation (USD) — **Medium confidence** (27/46 comparable pay postings · `compensation.median_and_band`)
 
 27 of 46 relevant postings (58.7%) reported comparable annual USD pay. The median was $160,000, with the middle 50% spanning $140,000–$179,440 (30/46 or 65.2% disclosed any explicit pay).
 
 *Caveat:* 6 provider-predicted salaries excluded from both disclosure and comparable pay.
 
-### Explicit pay transparency — **High confidence** (46/46 · `compensation.disclosure_rate`)
+### Explicit pay transparency — **High confidence** (46/46 relevant postings inspected · `compensation.disclosure_rate`)
 
 30 of 46 relevant postings (65.2%) disclosed explicit pay (27 comparable annual, 3 non-comparable period/bounds).
 
 *Caveat:* Provider-predicted estimates are excluded so transparency reflects employer behavior.
 
-### Most-requested canonical skills — **Medium confidence** (24/46 · `skills.rank.1`)
+### Most-requested canonical skills — **Medium confidence** (24/46 top skill (PostgreSQL) postings · `skills.rank.1`)
 
-Most frequently evidenced skills in ad snippets (46/46 postings with usable text): PostgreSQL (24/46, 52%), AWS (23/46, 50%), React (23/46, 50%), Kubernetes (16/46, 35%), TypeScript (16/46, 35%).
+Top evidenced skill is PostgreSQL in 24/46 analyzed postings with usable text (52%; text coverage 46/46). Top 5 in ad snippets: PostgreSQL (24/46, 52%), AWS (23/46, 50%), React (23/46, 50%), Kubernetes (16/46, 35%), TypeScript (16/46, 35%).
 
 *Caveat:* Skill counts are extracted from job titles and search snippets only, so they represent a conservative lower bound on full job description requirements.
 
