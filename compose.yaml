@@ -74,6 +74,21 @@ services:
       migrate:
         condition: service_completed_successfully
     command: ["uv", "run", "--no-sync", "scout", "worker"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "uv",
+          "run",
+          "--no-sync",
+          "python",
+          "-c",
+          "import pathlib; assert any('worker' in p.read_text(errors='ignore') for p in pathlib.Path('/proc').glob('[0-9]*/cmdline'))",
+        ]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
     environment:
       SCOUT_ENV: local
       SCOUT_DATABASE_URL: postgresql+psycopg://${SCOUT_POSTGRES_USER:-scout}:${SCOUT_POSTGRES_PASSWORD:-scout_local_dev}@postgres:5432/${SCOUT_POSTGRES_DB:-scout}

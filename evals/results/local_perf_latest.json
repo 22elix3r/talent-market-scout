@@ -1,0 +1,18 @@
+{
+  "recorded_at_utc": "2026-12-13T13:27:14.442186+00:00",
+  "platform": "Linux-7.2.5-100.fc43.x86_64-x86_64-with-glibc2.42",
+  "python_version": "3.12.13",
+  "cpu_count": 12,
+  "saved_run_summaries": 1000,
+  "active_fixture_runs": 3,
+  "requests_per_endpoint": 100,
+  "status_read_p50_ms": 7.3,
+  "status_read_p95_ms": 16.52,
+  "library_first_page_p50_ms": 5.17,
+  "library_first_page_p95_ms": 13.07,
+  "targets": {
+    "status_read_p95_ms": 300.0,
+    "library_first_page_p95_ms": 1000.0
+  },
+  "passed": true
+}

@@ -298,6 +298,11 @@ async def append_run_event(
     message: str,
     detail: dict[str, Any] | None = None,
 ) -> RunEventRow:
+    # Serialize per-run sequence assignment across concurrent Send batch workers & API writes
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtext(:rid))"),
+        {"rid": f"run_events:{run_id}"},
+    )
     res = await session.execute(
         select(func.coalesce(func.max(RunEventRow.seq), 0)).where(RunEventRow.run_id == run_id)
     )
@@ -438,7 +443,11 @@ async def create_run_and_enqueue(
         max_attempts=settings.scout_worker_max_retries,
         available_at=now,
     )
-    session.add_all([run, cmd, job])
+    session.add(run)
+    await session.flush()
+    session.add(cmd)
+    await session.flush()
+    session.add(job)
     await session.flush()
     await append_run_event(
         session,
@@ -576,7 +585,9 @@ async def enqueue_resume(
         max_attempts=settings.scout_worker_max_retries,
         available_at=now,
     )
-    session.add_all([cmd, job])
+    session.add(cmd)
+    await session.flush()
+    session.add(job)
     await session.flush()
     kind_label = (
         "clarification answers"
@@ -686,7 +697,9 @@ async def enqueue_retry(
         max_attempts=settings.scout_worker_max_retries,
         available_at=now,
     )
-    session.add_all([cmd, job])
+    session.add(cmd)
+    await session.flush()
+    session.add(job)
     await session.flush()
     await append_run_event(
         session,

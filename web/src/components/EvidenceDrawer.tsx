@@ -52,7 +52,16 @@ export function EvidenceDrawer({
   const [submittingCorr, setSubmittingCorr] = useState(false);
   const [corrError, setCorrError] = useState<string | null>(null);
 
+  const [isDesktop, setIsDesktop] = useState(true);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const update = () => setIsDesktop(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -478,26 +487,26 @@ export function EvidenceDrawer({
     </div>
   );
 
-  return (
-    <>
-      {/* Desktop inline side panel */}
+  if (isDesktop) {
+    return (
       <aside
         data-evidence-drawer="true"
         aria-labelledby="evidence-drawer-title"
-        className="hidden lg:block w-[420px] xl:w-[460px] shrink-0 border border-slate-200 rounded-xl shadow-sm overflow-hidden sticky top-20 max-h-[calc(100vh-6rem)]"
+        className="w-[420px] xl:w-[460px] shrink-0 border border-slate-200 rounded-xl shadow-sm overflow-hidden sticky top-20 max-h-[calc(100vh-6rem)]"
       >
         {drawerInner}
       </aside>
+    );
+  }
 
-      {/* Mobile full-width accessible dialog */}
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="evidence-drawer-title"
-        className="lg:hidden fixed inset-0 z-50 bg-slate-900/50 flex justify-end"
-      >
-        <div className="w-full max-w-lg h-full bg-white shadow-xl">{drawerInner}</div>
-      </div>
-    </>
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="evidence-drawer-title"
+      className="fixed inset-0 z-50 bg-slate-900/50 flex justify-end"
+    >
+      <div className="w-full max-w-lg h-full bg-white shadow-xl">{drawerInner}</div>
+    </div>
   );
 }
