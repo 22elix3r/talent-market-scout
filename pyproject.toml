@@ -54,6 +54,7 @@ src = ["backend", "tests", "evals", "scripts"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "S", "ASYNC"]
 ignore = [
+    "E501",  # formatted cleanly by ruff format; keep prose & prompt strings readable
     "S101",  # assert allowed in tests and invariants
     "S104",  # explicit host binding checked in settings
     "S105",  # false positives on token constant names

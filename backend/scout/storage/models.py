@@ -437,6 +437,4 @@ class DeletionTombstoneRow(Base):
         DateTime(timezone=True), default=utcnow, nullable=False
     )
 
-    __table_args__ = (
-        UniqueConstraint("entity_type", "entity_id", name="uq_tombstone_entity"),
-    )
+    __table_args__ = (UniqueConstraint("entity_type", "entity_id", name="uq_tombstone_entity"),)

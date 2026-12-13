@@ -111,9 +111,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
     )
-    op.create_index(
-        "ix_runs_profile_created", "runs", ["profile_id", "pinned", "created_at", "id"]
-    )
+    op.create_index("ix_runs_profile_created", "runs", ["profile_id", "pinned", "created_at", "id"])
     op.create_index("ix_runs_profile_status", "runs", ["profile_id", "status"])
     op.create_index("ix_runs_profile_mode", "runs", ["profile_id", "mode"])
 

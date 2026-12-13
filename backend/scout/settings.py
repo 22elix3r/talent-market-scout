@@ -82,9 +82,7 @@ class Settings(BaseSettings):
     )
 
     # PostgreSQL
-    scout_database_url: str = (
-        "postgresql+psycopg://scout:scout_local_dev@127.0.0.1:5432/scout"
-    )
+    scout_database_url: str = "postgresql+psycopg://scout:scout_local_dev@127.0.0.1:5432/scout"
 
     # Security & sessions
     scout_secret_key: SecretStr = SecretStr("dev-only-change-via-make-setup-0000000000")
@@ -187,8 +185,7 @@ class Settings(BaseSettings):
                     {
                         "provider": "Adzuna Search API",
                         "endpoint": (
-                            f"{self.scout_adzuna_base_url}"
-                            "/v1/api/jobs/{country}/search/{page}"
+                            f"{self.scout_adzuna_base_url}/v1/api/jobs/{{country}}/search/{{page}}"
                         ),
                         "fields_sent": [
                             "country",

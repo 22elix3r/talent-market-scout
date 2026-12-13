@@ -451,9 +451,7 @@ class MarketBrief(BaseModel):
         for fid, fact in facts.items():
             for pid in fact.supporting_posting_ids:
                 if pid not in postings:
-                    raise ValueError(
-                        f"Fact '{fid}' references unknown supporting posting '{pid}'"
-                    )
+                    raise ValueError(f"Fact '{fid}' references unknown supporting posting '{pid}'")
 
         # Cross-check demand & compensation counts against run_notes
         if self.demand.relevant_count != self.run_notes.relevant_count:

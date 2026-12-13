@@ -112,11 +112,7 @@ class DatabaseManager:
         try:
             async with self.engine.connect() as conn:
                 await conn.execute(text("SELECT 1"))
-                res = await conn.execute(
-                    text(
-                        "SELECT version_num FROM alembic_version LIMIT 1"
-                    )
-                )
+                res = await conn.execute(text("SELECT version_num FROM alembic_version LIMIT 1"))
                 row = res.first()
                 version = str(row[0]) if row else "unmigrated"
                 return True, version

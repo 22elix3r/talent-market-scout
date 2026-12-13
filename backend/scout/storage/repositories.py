@@ -282,9 +282,7 @@ async def revoke_session(session: AsyncSession, session_id: str, profile_id: str
             detail_json={"session_id": session_id},
         )
     )
-    session.add(
-        DeletionTombstoneRow(entity_type="session", entity_id=session_id, deleted_at=now)
-    )
+    session.add(DeletionTombstoneRow(entity_type="session", entity_id=session_id, deleted_at=now))
     await session.flush()
 
 
@@ -760,9 +758,7 @@ async def get_run_for_profile(
 
 
 def _encode_cursor(pinned: bool, created_at: datetime, run_id: str) -> str:
-    raw = json.dumps(
-        {"p": pinned, "c": created_at.isoformat(), "i": run_id}, separators=(",", ":")
-    )
+    raw = json.dumps({"p": pinned, "c": created_at.isoformat(), "i": run_id}, separators=(",", ":"))
     return base64.urlsafe_b64encode(raw.encode("utf-8")).decode("ascii")
 
 
@@ -904,9 +900,7 @@ async def delete_run_completely(
     stmt = pg_insert(DeletionTombstoneRow).values(
         entity_type="run", entity_id=run_id, deleted_at=now
     )
-    stmt = stmt.on_conflict_do_update(
-        constraint="uq_tombstone_entity", set_={"deleted_at": now}
-    )
+    stmt = stmt.on_conflict_do_update(constraint="uq_tombstone_entity", set_={"deleted_at": now})
     await session.execute(stmt)
     session.add(
         AuditEventRow(
@@ -1432,9 +1426,7 @@ async def count_profile_runs(session: AsyncSession, profile_id: str) -> int:
     return int(res.scalar_one() or 0)
 
 
-async def get_recent_corrections(
-    session: AsyncSession, run_id: str
-) -> list[HumanCorrectionRow]:
+async def get_recent_corrections(session: AsyncSession, run_id: str) -> list[HumanCorrectionRow]:
     res = await session.execute(
         select(HumanCorrectionRow)
         .where(HumanCorrectionRow.run_id == run_id)
