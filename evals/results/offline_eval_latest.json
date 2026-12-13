@@ -1,0 +1,83 @@
+{
+  "generated_at_utc": "2026-12-13T13:20:35.183140+00:00",
+  "mode": "offline_demo",
+  "versions": {
+    "schema": "1.0.0",
+    "method": "2026.12.1",
+    "graph": "1.0.0",
+    "prompt": "1.0.0",
+    "taxonomy": "2026.12.1",
+    "calculator": "1.0.0"
+  },
+  "all_thresholds_passed": true,
+  "intent_and_clarification": {
+    "total": 108,
+    "correct": 108,
+    "accuracy": 1.0,
+    "premature_fetches_on_blocking": 0,
+    "threshold_passed": true,
+    "per_market": {
+      "in": {
+        "total": 46,
+        "correct": 46,
+        "accuracy": 1.0
+      },
+      "unsupported": {
+        "total": 6,
+        "correct": 6,
+        "accuracy": 1.0
+      },
+      "us": {
+        "total": 56,
+        "correct": 56,
+        "accuracy": 1.0
+      }
+    },
+    "failures": []
+  },
+  "relevance_and_skills": {
+    "total_postings": 320,
+    "relevance_precision": 1.0,
+    "relevance_recall": 1.0,
+    "relevance_f1": 1.0,
+    "skill_precision": 1.0,
+    "skill_recall": 1.0,
+    "skill_f1": 1.0,
+    "threshold_passed": true,
+    "per_market": {
+      "in": {
+        "sample_size": 160,
+        "relevance_precision": 1.0,
+        "relevance_recall": 1.0,
+        "relevance_f1": 1.0,
+        "skill_precision": 1.0,
+        "skill_recall": 1.0,
+        "skill_f1": 1.0
+      },
+      "us": {
+        "sample_size": 160,
+        "relevance_precision": 1.0,
+        "relevance_recall": 1.0,
+        "relevance_f1": 1.0,
+        "skill_precision": 1.0,
+        "skill_recall": 1.0,
+        "skill_f1": 1.0
+      }
+    }
+  },
+  "compensation": {
+    "total_fixtures": 15,
+    "exact_matches": 15,
+    "exact_match_rate": 1.0,
+    "predicted_accepted_as_disclosed": 0,
+    "worked_quartiles_exact": true,
+    "threshold_passed": true,
+    "failures": []
+  },
+  "claims_and_traceability": {
+    "stratified_briefs_evaluated": 30,
+    "validated_briefs": 30,
+    "fabricated_claims": 0,
+    "threshold_passed": true
+  }
+}

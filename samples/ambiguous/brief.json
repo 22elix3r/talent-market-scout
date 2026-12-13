@@ -113,17 +113,17 @@
       "insight_id": "insight.skills",
       "dimension": "skills",
       "title": "Most-requested canonical skills",
-      "finding": "Most frequently evidenced skills in ad snippets (46/46 postings with usable text): React (23/46, 50%), Kubernetes (16/46, 35%), PostgreSQL (16/46, 35%), TypeScript (16/46, 35%), AWS (15/46, 33%).",
+      "finding": "Most frequently evidenced skills in ad snippets (46/46 postings with usable text): PostgreSQL (24/46, 52%), AWS (23/46, 50%), React (23/46, 50%), Kubernetes (16/46, 35%), TypeScript (16/46, 35%).",
       "confidence": "Medium",
       "confidence_detail": {
         "level": "Medium",
-        "support_count": 23,
+        "support_count": 24,
         "eligible_denominator": 46,
         "coverage_ratio": 1.0,
-        "reason": "23 supporting postings with 100% usable field coverage.",
+        "reason": "24 supporting postings with 100% usable field coverage.",
         "capped_or_downgraded_reason": null
       },
-      "support_count": 23,
+      "support_count": 24,
       "denominator": 46,
       "evidence_key": "skills.rank.1",
       "caveat": "Skill counts are extracted from job titles and search snippets only, so they represent a conservative lower bound on full job description requirements."
@@ -199,12 +199,28 @@
     "snippet_lower_bound_note": "Skill counts are extracted from job titles and search snippets only, so they represent a conservative lower bound on full job description requirements.",
     "ranked_skills": [
       {
+        "canonical_skill": "PostgreSQL",
+        "posting_count": 24,
+        "eligible_denominator": 46,
+        "share": 0.5217,
+        "confidence": "Medium",
+        "evidence_key": "skills.rank.1"
+      },
+      {
+        "canonical_skill": "AWS",
+        "posting_count": 23,
+        "eligible_denominator": 46,
+        "share": 0.5,
+        "confidence": "Medium",
+        "evidence_key": "skills.rank.2"
+      },
+      {
         "canonical_skill": "React",
         "posting_count": 23,
         "eligible_denominator": 46,
         "share": 0.5,
         "confidence": "Medium",
-        "evidence_key": "skills.rank.1"
+        "evidence_key": "skills.rank.3"
       },
       {
         "canonical_skill": "Kubernetes",
@@ -212,15 +228,7 @@
         "eligible_denominator": 46,
         "share": 0.3478,
         "confidence": "Medium",
-        "evidence_key": "skills.rank.2"
-      },
-      {
-        "canonical_skill": "PostgreSQL",
-        "posting_count": 16,
-        "eligible_denominator": 46,
-        "share": 0.3478,
-        "confidence": "Medium",
-        "evidence_key": "skills.rank.3"
+        "evidence_key": "skills.rank.4"
       },
       {
         "canonical_skill": "TypeScript",
@@ -228,18 +236,10 @@
         "eligible_denominator": 46,
         "share": 0.3478,
         "confidence": "Medium",
-        "evidence_key": "skills.rank.4"
-      },
-      {
-        "canonical_skill": "AWS",
-        "posting_count": 15,
-        "eligible_denominator": 46,
-        "share": 0.3261,
-        "confidence": "Medium",
         "evidence_key": "skills.rank.5"
       },
       {
-        "canonical_skill": "Node.js",
+        "canonical_skill": "Docker",
         "posting_count": 15,
         "eligible_denominator": 46,
         "share": 0.3261,
@@ -247,7 +247,7 @@
         "evidence_key": "skills.rank.6"
       },
       {
-        "canonical_skill": "Python",
+        "canonical_skill": "Node.js",
         "posting_count": 15,
         "eligible_denominator": 46,
         "share": 0.3261,
@@ -255,15 +255,15 @@
         "evidence_key": "skills.rank.7"
       },
       {
-        "canonical_skill": "Go",
-        "posting_count": 8,
+        "canonical_skill": "Python",
+        "posting_count": 15,
         "eligible_denominator": 46,
-        "share": 0.1739,
-        "confidence": "Low",
+        "share": 0.3261,
+        "confidence": "Medium",
         "evidence_key": "skills.rank.8"
       },
       {
-        "canonical_skill": "GraphQL",
+        "canonical_skill": "Go",
         "posting_count": 8,
         "eligible_denominator": 46,
         "share": 0.1739,
@@ -271,7 +271,7 @@
         "evidence_key": "skills.rank.9"
       },
       {
-        "canonical_skill": "Java",
+        "canonical_skill": "GraphQL",
         "posting_count": 8,
         "eligible_denominator": 46,
         "share": 0.1739,
@@ -279,7 +279,7 @@
         "evidence_key": "skills.rank.10"
       },
       {
-        "canonical_skill": "Spring Boot",
+        "canonical_skill": "Java",
         "posting_count": 8,
         "eligible_denominator": 46,
         "share": 0.1739,
@@ -287,7 +287,7 @@
         "evidence_key": "skills.rank.11"
       },
       {
-        "canonical_skill": "Terraform",
+        "canonical_skill": "Microservices",
         "posting_count": 8,
         "eligible_denominator": 46,
         "share": 0.1739,
@@ -314,12 +314,28 @@
     },
     "top_skills": [
       {
+        "canonical_skill": "PostgreSQL",
+        "posting_count": 24,
+        "eligible_denominator": 46,
+        "share": 0.5217,
+        "confidence": "Medium",
+        "evidence_key": "skills.rank.1"
+      },
+      {
+        "canonical_skill": "AWS",
+        "posting_count": 23,
+        "eligible_denominator": 46,
+        "share": 0.5,
+        "confidence": "Medium",
+        "evidence_key": "skills.rank.2"
+      },
+      {
         "canonical_skill": "React",
         "posting_count": 23,
         "eligible_denominator": 46,
         "share": 0.5,
         "confidence": "Medium",
-        "evidence_key": "skills.rank.1"
+        "evidence_key": "skills.rank.3"
       },
       {
         "canonical_skill": "Kubernetes",
@@ -327,15 +343,7 @@
         "eligible_denominator": 46,
         "share": 0.3478,
         "confidence": "Medium",
-        "evidence_key": "skills.rank.2"
-      },
-      {
-        "canonical_skill": "PostgreSQL",
-        "posting_count": 16,
-        "eligible_denominator": 46,
-        "share": 0.3478,
-        "confidence": "Medium",
-        "evidence_key": "skills.rank.3"
+        "evidence_key": "skills.rank.4"
       },
       {
         "canonical_skill": "TypeScript",
@@ -343,20 +351,12 @@
         "eligible_denominator": 46,
         "share": 0.3478,
         "confidence": "Medium",
-        "evidence_key": "skills.rank.4"
-      },
-      {
-        "canonical_skill": "AWS",
-        "posting_count": 15,
-        "eligible_denominator": 46,
-        "share": 0.3261,
-        "confidence": "Medium",
         "evidence_key": "skills.rank.5"
       }
     ],
     "skills_gap_explanation": null,
     "next_steps": [
-      "Lead the job summary and screening questions with React, Kubernetes, PostgreSQL."
+      "Lead the job summary and screening questions with PostgreSQL, AWS, React."
     ]
   },
   "hiring_outlook": {
@@ -1177,6 +1177,179 @@
       },
       "skills.rank.1": {
         "fact_id": "skills.rank.1",
+        "label": "Skill mention: PostgreSQL",
+        "dimension": "skills",
+        "formula": "Unique relevant postings with a source-verified span matching canonical skill / analyzed postings with text",
+        "value_display": "24/46 (52%)",
+        "numeric_value": 24,
+        "unit": "postings",
+        "supporting_posting_ids": [
+          "offline_fixture:us-swe-001",
+          "offline_fixture:us-swe-002",
+          "offline_fixture:us-swe-004",
+          "offline_fixture:us-swe-007",
+          "offline_fixture:us-swe-008",
+          "offline_fixture:us-swe-010",
+          "offline_fixture:us-swe-013",
+          "offline_fixture:us-swe-014",
+          "offline_fixture:us-swe-016",
+          "offline_fixture:us-swe-019",
+          "offline_fixture:us-swe-020",
+          "offline_fixture:us-swe-022",
+          "offline_fixture:us-swe-025",
+          "offline_fixture:us-swe-026",
+          "offline_fixture:us-swe-028",
+          "offline_fixture:us-swe-031",
+          "offline_fixture:us-swe-032",
+          "offline_fixture:us-swe-034",
+          "offline_fixture:us-swe-037",
+          "offline_fixture:us-swe-038",
+          "offline_fixture:us-swe-040",
+          "offline_fixture:us-swe-043",
+          "offline_fixture:us-swe-044",
+          "offline_fixture:us-swe-046"
+        ],
+        "eligible_posting_ids": [
+          "offline_fixture:us-swe-001",
+          "offline_fixture:us-swe-002",
+          "offline_fixture:us-swe-003",
+          "offline_fixture:us-swe-004",
+          "offline_fixture:us-swe-005",
+          "offline_fixture:us-swe-006",
+          "offline_fixture:us-swe-007",
+          "offline_fixture:us-swe-008",
+          "offline_fixture:us-swe-009",
+          "offline_fixture:us-swe-010",
+          "offline_fixture:us-swe-011",
+          "offline_fixture:us-swe-012",
+          "offline_fixture:us-swe-013",
+          "offline_fixture:us-swe-014",
+          "offline_fixture:us-swe-015",
+          "offline_fixture:us-swe-016",
+          "offline_fixture:us-swe-017",
+          "offline_fixture:us-swe-018",
+          "offline_fixture:us-swe-019",
+          "offline_fixture:us-swe-020",
+          "offline_fixture:us-swe-021",
+          "offline_fixture:us-swe-022",
+          "offline_fixture:us-swe-023",
+          "offline_fixture:us-swe-024",
+          "offline_fixture:us-swe-025",
+          "offline_fixture:us-swe-026",
+          "offline_fixture:us-swe-027",
+          "offline_fixture:us-swe-028",
+          "offline_fixture:us-swe-029",
+          "offline_fixture:us-swe-030",
+          "offline_fixture:us-swe-031",
+          "offline_fixture:us-swe-032",
+          "offline_fixture:us-swe-033",
+          "offline_fixture:us-swe-034",
+          "offline_fixture:us-swe-035",
+          "offline_fixture:us-swe-036",
+          "offline_fixture:us-swe-037",
+          "offline_fixture:us-swe-038",
+          "offline_fixture:us-swe-039",
+          "offline_fixture:us-swe-040",
+          "offline_fixture:us-swe-041",
+          "offline_fixture:us-swe-042",
+          "offline_fixture:us-swe-043",
+          "offline_fixture:us-swe-044",
+          "offline_fixture:us-swe-045",
+          "offline_fixture:us-swe-046"
+        ],
+        "excluded_explanations": {},
+        "normalization_notes": [
+          "Canonicalized via versioned skill taxonomy; snippet-derived lower bound."
+        ]
+      },
+      "skills.rank.2": {
+        "fact_id": "skills.rank.2",
+        "label": "Skill mention: AWS",
+        "dimension": "skills",
+        "formula": "Unique relevant postings with a source-verified span matching canonical skill / analyzed postings with text",
+        "value_display": "23/46 (50%)",
+        "numeric_value": 23,
+        "unit": "postings",
+        "supporting_posting_ids": [
+          "offline_fixture:us-swe-001",
+          "offline_fixture:us-swe-003",
+          "offline_fixture:us-swe-005",
+          "offline_fixture:us-swe-007",
+          "offline_fixture:us-swe-009",
+          "offline_fixture:us-swe-011",
+          "offline_fixture:us-swe-013",
+          "offline_fixture:us-swe-015",
+          "offline_fixture:us-swe-017",
+          "offline_fixture:us-swe-019",
+          "offline_fixture:us-swe-021",
+          "offline_fixture:us-swe-023",
+          "offline_fixture:us-swe-025",
+          "offline_fixture:us-swe-027",
+          "offline_fixture:us-swe-029",
+          "offline_fixture:us-swe-031",
+          "offline_fixture:us-swe-033",
+          "offline_fixture:us-swe-035",
+          "offline_fixture:us-swe-037",
+          "offline_fixture:us-swe-039",
+          "offline_fixture:us-swe-041",
+          "offline_fixture:us-swe-043",
+          "offline_fixture:us-swe-045"
+        ],
+        "eligible_posting_ids": [
+          "offline_fixture:us-swe-001",
+          "offline_fixture:us-swe-002",
+          "offline_fixture:us-swe-003",
+          "offline_fixture:us-swe-004",
+          "offline_fixture:us-swe-005",
+          "offline_fixture:us-swe-006",
+          "offline_fixture:us-swe-007",
+          "offline_fixture:us-swe-008",
+          "offline_fixture:us-swe-009",
+          "offline_fixture:us-swe-010",
+          "offline_fixture:us-swe-011",
+          "offline_fixture:us-swe-012",
+          "offline_fixture:us-swe-013",
+          "offline_fixture:us-swe-014",
+          "offline_fixture:us-swe-015",
+          "offline_fixture:us-swe-016",
+          "offline_fixture:us-swe-017",
+          "offline_fixture:us-swe-018",
+          "offline_fixture:us-swe-019",
+          "offline_fixture:us-swe-020",
+          "offline_fixture:us-swe-021",
+          "offline_fixture:us-swe-022",
+          "offline_fixture:us-swe-023",
+          "offline_fixture:us-swe-024",
+          "offline_fixture:us-swe-025",
+          "offline_fixture:us-swe-026",
+          "offline_fixture:us-swe-027",
+          "offline_fixture:us-swe-028",
+          "offline_fixture:us-swe-029",
+          "offline_fixture:us-swe-030",
+          "offline_fixture:us-swe-031",
+          "offline_fixture:us-swe-032",
+          "offline_fixture:us-swe-033",
+          "offline_fixture:us-swe-034",
+          "offline_fixture:us-swe-035",
+          "offline_fixture:us-swe-036",
+          "offline_fixture:us-swe-037",
+          "offline_fixture:us-swe-038",
+          "offline_fixture:us-swe-039",
+          "offline_fixture:us-swe-040",
+          "offline_fixture:us-swe-041",
+          "offline_fixture:us-swe-042",
+          "offline_fixture:us-swe-043",
+          "offline_fixture:us-swe-044",
+          "offline_fixture:us-swe-045",
+          "offline_fixture:us-swe-046"
+        ],
+        "excluded_explanations": {},
+        "normalization_notes": [
+          "Canonicalized via versioned skill taxonomy; snippet-derived lower bound."
+        ]
+      },
+      "skills.rank.3": {
+        "fact_id": "skills.rank.3",
         "label": "Skill mention: React",
         "dimension": "skills",
         "formula": "Unique relevant postings with a source-verified span matching canonical skill / analyzed postings with text",
@@ -1261,8 +1434,8 @@
           "Canonicalized via versioned skill taxonomy; snippet-derived lower bound."
         ]
       },
-      "skills.rank.2": {
-        "fact_id": "skills.rank.2",
+      "skills.rank.4": {
+        "fact_id": "skills.rank.4",
         "label": "Skill mention: Kubernetes",
         "dimension": "skills",
         "formula": "Unique relevant postings with a source-verified span matching canonical skill / analyzed postings with text",
@@ -1340,87 +1513,8 @@
           "Canonicalized via versioned skill taxonomy; snippet-derived lower bound."
         ]
       },
-      "skills.rank.3": {
-        "fact_id": "skills.rank.3",
-        "label": "Skill mention: PostgreSQL",
-        "dimension": "skills",
-        "formula": "Unique relevant postings with a source-verified span matching canonical skill / analyzed postings with text",
-        "value_display": "16/46 (35%)",
-        "numeric_value": 16,
-        "unit": "postings",
-        "supporting_posting_ids": [
-          "offline_fixture:us-swe-001",
-          "offline_fixture:us-swe-002",
-          "offline_fixture:us-swe-007",
-          "offline_fixture:us-swe-008",
-          "offline_fixture:us-swe-013",
-          "offline_fixture:us-swe-014",
-          "offline_fixture:us-swe-019",
-          "offline_fixture:us-swe-020",
-          "offline_fixture:us-swe-025",
-          "offline_fixture:us-swe-026",
-          "offline_fixture:us-swe-031",
-          "offline_fixture:us-swe-032",
-          "offline_fixture:us-swe-037",
-          "offline_fixture:us-swe-038",
-          "offline_fixture:us-swe-043",
-          "offline_fixture:us-swe-044"
-        ],
-        "eligible_posting_ids": [
-          "offline_fixture:us-swe-001",
-          "offline_fixture:us-swe-002",
-          "offline_fixture:us-swe-003",
-          "offline_fixture:us-swe-004",
-          "offline_fixture:us-swe-005",
-          "offline_fixture:us-swe-006",
-          "offline_fixture:us-swe-007",
-          "offline_fixture:us-swe-008",
-          "offline_fixture:us-swe-009",
-          "offline_fixture:us-swe-010",
-          "offline_fixture:us-swe-011",
-          "offline_fixture:us-swe-012",
-          "offline_fixture:us-swe-013",
-          "offline_fixture:us-swe-014",
-          "offline_fixture:us-swe-015",
-          "offline_fixture:us-swe-016",
-          "offline_fixture:us-swe-017",
-          "offline_fixture:us-swe-018",
-          "offline_fixture:us-swe-019",
-          "offline_fixture:us-swe-020",
-          "offline_fixture:us-swe-021",
-          "offline_fixture:us-swe-022",
-          "offline_fixture:us-swe-023",
-          "offline_fixture:us-swe-024",
-          "offline_fixture:us-swe-025",
-          "offline_fixture:us-swe-026",
-          "offline_fixture:us-swe-027",
-          "offline_fixture:us-swe-028",
-          "offline_fixture:us-swe-029",
-          "offline_fixture:us-swe-030",
-          "offline_fixture:us-swe-031",
-          "offline_fixture:us-swe-032",
-          "offline_fixture:us-swe-033",
-          "offline_fixture:us-swe-034",
-          "offline_fixture:us-swe-035",
-          "offline_fixture:us-swe-036",
-          "offline_fixture:us-swe-037",
-          "offline_fixture:us-swe-038",
-          "offline_fixture:us-swe-039",
-          "offline_fixture:us-swe-040",
-          "offline_fixture:us-swe-041",
-          "offline_fixture:us-swe-042",
-          "offline_fixture:us-swe-043",
-          "offline_fixture:us-swe-044",
-          "offline_fixture:us-swe-045",
-          "offline_fixture:us-swe-046"
-        ],
-        "excluded_explanations": {},
-        "normalization_notes": [
-          "Canonicalized via versioned skill taxonomy; snippet-derived lower bound."
-        ]
-      },
-      "skills.rank.4": {
-        "fact_id": "skills.rank.4",
+      "skills.rank.5": {
+        "fact_id": "skills.rank.5",
         "label": "Skill mention: TypeScript",
         "dimension": "skills",
         "formula": "Unique relevant postings with a source-verified span matching canonical skill / analyzed postings with text",
@@ -1498,30 +1592,30 @@
           "Canonicalized via versioned skill taxonomy; snippet-derived lower bound."
         ]
       },
-      "skills.rank.5": {
-        "fact_id": "skills.rank.5",
-        "label": "Skill mention: AWS",
+      "skills.rank.6": {
+        "fact_id": "skills.rank.6",
+        "label": "Skill mention: Docker",
         "dimension": "skills",
         "formula": "Unique relevant postings with a source-verified span matching canonical skill / analyzed postings with text",
         "value_display": "15/46 (33%)",
         "numeric_value": 15,
         "unit": "postings",
         "supporting_posting_ids": [
-          "offline_fixture:us-swe-003",
+          "offline_fixture:us-swe-002",
           "offline_fixture:us-swe-005",
-          "offline_fixture:us-swe-009",
+          "offline_fixture:us-swe-008",
           "offline_fixture:us-swe-011",
-          "offline_fixture:us-swe-015",
+          "offline_fixture:us-swe-014",
           "offline_fixture:us-swe-017",
-          "offline_fixture:us-swe-021",
+          "offline_fixture:us-swe-020",
           "offline_fixture:us-swe-023",
-          "offline_fixture:us-swe-027",
+          "offline_fixture:us-swe-026",
           "offline_fixture:us-swe-029",
-          "offline_fixture:us-swe-033",
+          "offline_fixture:us-swe-032",
           "offline_fixture:us-swe-035",
-          "offline_fixture:us-swe-039",
+          "offline_fixture:us-swe-038",
           "offline_fixture:us-swe-041",
-          "offline_fixture:us-swe-045"
+          "offline_fixture:us-swe-044"
         ],
         "eligible_posting_ids": [
           "offline_fixture:us-swe-001",
@@ -1576,8 +1670,8 @@
           "Canonicalized via versioned skill taxonomy; snippet-derived lower bound."
         ]
       },
-      "skills.rank.6": {
-        "fact_id": "skills.rank.6",
+      "skills.rank.7": {
+        "fact_id": "skills.rank.7",
         "label": "Skill mention: Node.js",
         "dimension": "skills",
         "formula": "Unique relevant postings with a source-verified span matching canonical skill / analyzed postings with text",
@@ -1654,8 +1748,8 @@
           "Canonicalized via versioned skill taxonomy; snippet-derived lower bound."
         ]
       },
-      "skills.rank.7": {
-        "fact_id": "skills.rank.7",
+      "skills.rank.8": {
+        "fact_id": "skills.rank.8",
         "label": "Skill mention: Python",
         "dimension": "skills",
         "formula": "Unique relevant postings with a source-verified span matching canonical skill / analyzed postings with text",
@@ -1732,8 +1826,8 @@
           "Canonicalized via versioned skill taxonomy; snippet-derived lower bound."
         ]
       },
-      "skills.rank.8": {
-        "fact_id": "skills.rank.8",
+      "skills.rank.9": {
+        "fact_id": "skills.rank.9",
         "label": "Skill mention: Go",
         "dimension": "skills",
         "formula": "Unique relevant postings with a source-verified span matching canonical skill / analyzed postings with text",
@@ -1803,8 +1897,8 @@
           "Canonicalized via versioned skill taxonomy; snippet-derived lower bound."
         ]
       },
-      "skills.rank.9": {
-        "fact_id": "skills.rank.9",
+      "skills.rank.10": {
+        "fact_id": "skills.rank.10",
         "label": "Skill mention: GraphQL",
         "dimension": "skills",
         "formula": "Unique relevant postings with a source-verified span matching canonical skill / analyzed postings with text",
@@ -1874,80 +1968,9 @@
           "Canonicalized via versioned skill taxonomy; snippet-derived lower bound."
         ]
       },
-      "skills.rank.10": {
-        "fact_id": "skills.rank.10",
-        "label": "Skill mention: Java",
-        "dimension": "skills",
-        "formula": "Unique relevant postings with a source-verified span matching canonical skill / analyzed postings with text",
-        "value_display": "8/46 (17%)",
-        "numeric_value": 8,
-        "unit": "postings",
-        "supporting_posting_ids": [
-          "offline_fixture:us-swe-002",
-          "offline_fixture:us-swe-008",
-          "offline_fixture:us-swe-014",
-          "offline_fixture:us-swe-020",
-          "offline_fixture:us-swe-026",
-          "offline_fixture:us-swe-032",
-          "offline_fixture:us-swe-038",
-          "offline_fixture:us-swe-044"
-        ],
-        "eligible_posting_ids": [
-          "offline_fixture:us-swe-001",
-          "offline_fixture:us-swe-002",
-          "offline_fixture:us-swe-003",
-          "offline_fixture:us-swe-004",
-          "offline_fixture:us-swe-005",
-          "offline_fixture:us-swe-006",
-          "offline_fixture:us-swe-007",
-          "offline_fixture:us-swe-008",
-          "offline_fixture:us-swe-009",
-          "offline_fixture:us-swe-010",
-          "offline_fixture:us-swe-011",
-          "offline_fixture:us-swe-012",
-          "offline_fixture:us-swe-013",
-          "offline_fixture:us-swe-014",
-          "offline_fixture:us-swe-015",
-          "offline_fixture:us-swe-016",
-          "offline_fixture:us-swe-017",
-          "offline_fixture:us-swe-018",
-          "offline_fixture:us-swe-019",
-          "offline_fixture:us-swe-020",
-          "offline_fixture:us-swe-021",
-          "offline_fixture:us-swe-022",
-          "offline_fixture:us-swe-023",
-          "offline_fixture:us-swe-024",
-          "offline_fixture:us-swe-025",
-          "offline_fixture:us-swe-026",
-          "offline_fixture:us-swe-027",
-          "offline_fixture:us-swe-028",
-          "offline_fixture:us-swe-029",
-          "offline_fixture:us-swe-030",
-          "offline_fixture:us-swe-031",
-          "offline_fixture:us-swe-032",
-          "offline_fixture:us-swe-033",
-          "offline_fixture:us-swe-034",
-          "offline_fixture:us-swe-035",
-          "offline_fixture:us-swe-036",
-          "offline_fixture:us-swe-037",
-          "offline_fixture:us-swe-038",
-          "offline_fixture:us-swe-039",
-          "offline_fixture:us-swe-040",
-          "offline_fixture:us-swe-041",
-          "offline_fixture:us-swe-042",
-          "offline_fixture:us-swe-043",
-          "offline_fixture:us-swe-044",
-          "offline_fixture:us-swe-045",
-          "offline_fixture:us-swe-046"
-        ],
-        "excluded_explanations": {},
-        "normalization_notes": [
-          "Canonicalized via versioned skill taxonomy; snippet-derived lower bound."
-        ]
-      },
       "skills.rank.11": {
         "fact_id": "skills.rank.11",
-        "label": "Skill mention: Spring Boot",
+        "label": "Skill mention: Java",
         "dimension": "skills",
         "formula": "Unique relevant postings with a source-verified span matching canonical skill / analyzed postings with text",
         "value_display": "8/46 (17%)",
@@ -2018,7 +2041,7 @@
       },
       "skills.rank.12": {
         "fact_id": "skills.rank.12",
-        "label": "Skill mention: Terraform",
+        "label": "Skill mention: Microservices",
         "dimension": "skills",
         "formula": "Unique relevant postings with a source-verified span matching canonical skill / analyzed postings with text",
         "value_display": "8/46 (17%)",
@@ -2092,7 +2115,7 @@
         "label": "Top evidenced skills coverage",
         "dimension": "skills",
         "formula": "Canonical skills verified against title/snippet spans across analyzed relevant postings",
-        "value_display": "React (23/46), Kubernetes (16/46), PostgreSQL (16/46), TypeScript (16/46), AWS (15/46)",
+        "value_display": "PostgreSQL (24/46), AWS (23/46), React (23/46), Kubernetes (16/46), TypeScript (16/46)",
         "numeric_value": 12,
         "unit": "skills",
         "supporting_posting_ids": [
@@ -2446,6 +2469,7 @@
         "pay_status": "comparable",
         "pay_exclusion_reason": null,
         "extracted_skills": [
+          "AWS",
           "PostgreSQL",
           "Python",
           "React",
@@ -2461,9 +2485,10 @@
           "outlook.activity_basis",
           "skills.overview",
           "skills.rank.1",
+          "skills.rank.2",
           "skills.rank.3",
-          "skills.rank.4",
-          "skills.rank.7"
+          "skills.rank.5",
+          "skills.rank.8"
         ],
         "snippet_excerpt": "Hybrid engineering team in Austin, TX. Design and ship scalable services with Python, TypeScript, React, Postgres, AWS. Collaborate across product and SRE. Base salary range: $115,000 - $145,000 per year.",
         "snippet_expired": false,
@@ -2490,6 +2515,7 @@
         "pay_status": "comparable",
         "pay_exclusion_reason": null,
         "extracted_skills": [
+          "Docker",
           "Java",
           "Kubernetes",
           "PostgreSQL",
@@ -2503,10 +2529,10 @@
           "demand.relevant_volume",
           "outlook.activity_basis",
           "skills.overview",
-          "skills.rank.10",
+          "skills.rank.1",
           "skills.rank.11",
-          "skills.rank.2",
-          "skills.rank.3"
+          "skills.rank.4",
+          "skills.rank.6"
         ],
         "snippet_excerpt": "On-site engineering team in Austin, TX. Design and ship scalable services with Java, Spring Boot, Kubernetes, PostgreSQL, Docker. Collaborate across product and SRE. Base salary range: $125,000 - $155,000 per year.",
         "snippet_expired": false,
@@ -2536,6 +2562,7 @@
           "AWS",
           "Go",
           "Kubernetes",
+          "Microservices",
           "Terraform"
         ],
         "extraction_status": "ok",
@@ -2550,8 +2577,8 @@
           "skills.overview",
           "skills.rank.12",
           "skills.rank.2",
-          "skills.rank.5",
-          "skills.rank.8"
+          "skills.rank.4",
+          "skills.rank.9"
         ],
         "snippet_excerpt": "Remote engineering team in Austin, TX. Design and ship scalable services with Go, Kubernetes, AWS, Terraform, Microservices. Collaborate across product and SRE. Base salary range: $135,000 - $165,000 per year.",
         "snippet_expired": false,
@@ -2580,6 +2607,7 @@
         "extracted_skills": [
           "GraphQL",
           "Node.js",
+          "PostgreSQL",
           "React",
           "TypeScript"
         ],
@@ -2593,9 +2621,10 @@
           "outlook.activity_basis",
           "skills.overview",
           "skills.rank.1",
-          "skills.rank.4",
-          "skills.rank.6",
-          "skills.rank.9"
+          "skills.rank.10",
+          "skills.rank.3",
+          "skills.rank.5",
+          "skills.rank.7"
         ],
         "snippet_excerpt": "Hybrid engineering team in Austin, TX. Design and ship scalable services with TypeScript, Node.js, React, GraphQL, PostgreSQL. Collaborate across product and SRE. Base salary range: $145,000 - $175,000 per year.",
         "snippet_expired": false,
@@ -2623,6 +2652,7 @@
         "pay_exclusion_reason": null,
         "extracted_skills": [
           "AWS",
+          "CI/CD",
           "Docker",
           "FastAPI",
           "Python"
@@ -2635,8 +2665,9 @@
           "demand.relevant_volume",
           "outlook.activity_basis",
           "skills.overview",
-          "skills.rank.5",
-          "skills.rank.7"
+          "skills.rank.2",
+          "skills.rank.6",
+          "skills.rank.8"
         ],
         "snippet_excerpt": "On-site engineering team in Austin, TX. Design and ship scalable services with Python, FastAPI, Docker, AWS, CI/CD. Collaborate across product and SRE. Base salary range: $155,000 - $185,000 per year.",
         "snippet_expired": false,
@@ -2666,7 +2697,8 @@
           "JavaScript",
           "Next.js",
           "Node.js",
-          "React"
+          "React",
+          "SQL"
         ],
         "extraction_status": "ok",
         "supported_fact_ids": [
@@ -2676,8 +2708,8 @@
           "demand.relevant_volume",
           "outlook.activity_basis",
           "skills.overview",
-          "skills.rank.1",
-          "skills.rank.6"
+          "skills.rank.3",
+          "skills.rank.7"
         ],
         "snippet_excerpt": "Remote engineering team in Austin, TX. Design and ship scalable services with JavaScript, React, Next.js, Node.js, SQL. Collaborate across product and SRE. Base salary range: $165,000 - $195,000 per year.",
         "snippet_expired": false,
@@ -2704,6 +2736,7 @@
         "pay_status": "comparable",
         "pay_exclusion_reason": null,
         "extracted_skills": [
+          "AWS",
           "PostgreSQL",
           "Python",
           "React",
@@ -2719,9 +2752,10 @@
           "outlook.activity_basis",
           "skills.overview",
           "skills.rank.1",
+          "skills.rank.2",
           "skills.rank.3",
-          "skills.rank.4",
-          "skills.rank.7"
+          "skills.rank.5",
+          "skills.rank.8"
         ],
         "snippet_excerpt": "Hybrid engineering team in Austin, TX. Design and ship scalable services with Python, TypeScript, React, Postgres, AWS. Collaborate across product and SRE. Base salary range: $175,000 - $205,000 per year.",
         "snippet_expired": false,
@@ -2748,6 +2782,7 @@
         "pay_status": "comparable",
         "pay_exclusion_reason": null,
         "extracted_skills": [
+          "Docker",
           "Java",
           "Kubernetes",
           "PostgreSQL",
@@ -2761,10 +2796,10 @@
           "demand.relevant_volume",
           "outlook.activity_basis",
           "skills.overview",
-          "skills.rank.10",
+          "skills.rank.1",
           "skills.rank.11",
-          "skills.rank.2",
-          "skills.rank.3"
+          "skills.rank.4",
+          "skills.rank.6"
         ],
         "snippet_excerpt": "On-site engineering team in Austin, TX. Design and ship scalable services with Java, Spring Boot, Kubernetes, PostgreSQL, Docker. Collaborate across product and SRE. Base salary range: $185,000 - $215,000 per year.",
         "snippet_expired": false,
@@ -2794,6 +2829,7 @@
           "AWS",
           "Go",
           "Kubernetes",
+          "Microservices",
           "Terraform"
         ],
         "extraction_status": "ok",
@@ -2807,8 +2843,8 @@
           "skills.overview",
           "skills.rank.12",
           "skills.rank.2",
-          "skills.rank.5",
-          "skills.rank.8"
+          "skills.rank.4",
+          "skills.rank.9"
         ],
         "snippet_excerpt": "Remote engineering team in Austin, TX. Design and ship scalable services with Go, Kubernetes, AWS, Terraform, Microservices. Collaborate across product and SRE. Base salary range: $115,000 - $145,000 per year.",
         "snippet_expired": false,
@@ -2837,6 +2873,7 @@
         "extracted_skills": [
           "GraphQL",
           "Node.js",
+          "PostgreSQL",
           "React",
           "TypeScript"
         ],
@@ -2850,9 +2887,10 @@
           "outlook.activity_basis",
           "skills.overview",
           "skills.rank.1",
-          "skills.rank.4",
-          "skills.rank.6",
-          "skills.rank.9"
+          "skills.rank.10",
+          "skills.rank.3",
+          "skills.rank.5",
+          "skills.rank.7"
         ],
         "snippet_excerpt": "Hybrid engineering team in Austin, TX. Design and ship scalable services with TypeScript, Node.js, React, GraphQL, PostgreSQL. Collaborate across product and SRE. Base salary range: $125,000 - $155,000 per year.",
         "snippet_expired": false,
@@ -2880,6 +2918,7 @@
         "pay_exclusion_reason": null,
         "extracted_skills": [
           "AWS",
+          "CI/CD",
           "Docker",
           "FastAPI",
           "Python"
@@ -2892,8 +2931,9 @@
           "demand.relevant_volume",
           "outlook.activity_basis",
           "skills.overview",
-          "skills.rank.5",
-          "skills.rank.7"
+          "skills.rank.2",
+          "skills.rank.6",
+          "skills.rank.8"
         ],
         "snippet_excerpt": "On-site engineering team in Austin, TX. Design and ship scalable services with Python, FastAPI, Docker, AWS, CI/CD. Collaborate across product and SRE. Base salary range: $135,000 - $165,000 per year.",
         "snippet_expired": false,
@@ -2923,7 +2963,8 @@
           "JavaScript",
           "Next.js",
           "Node.js",
-          "React"
+          "React",
+          "SQL"
         ],
         "extraction_status": "ok",
         "supported_fact_ids": [
@@ -2933,8 +2974,8 @@
           "demand.relevant_volume",
           "outlook.activity_basis",
           "skills.overview",
-          "skills.rank.1",
-          "skills.rank.6"
+          "skills.rank.3",
+          "skills.rank.7"
         ],
         "snippet_excerpt": "Remote engineering team in Austin, TX. Design and ship scalable services with JavaScript, React, Next.js, Node.js, SQL. Collaborate across product and SRE. Base salary range: $145,000 - $175,000 per year.",
         "snippet_expired": false,
@@ -2961,6 +3002,7 @@
         "pay_status": "comparable",
         "pay_exclusion_reason": null,
         "extracted_skills": [
+          "AWS",
           "PostgreSQL",
           "Python",
           "React",
@@ -2975,9 +3017,10 @@
           "outlook.activity_basis",
           "skills.overview",
           "skills.rank.1",
+          "skills.rank.2",
           "skills.rank.3",
-          "skills.rank.4",
-          "skills.rank.7"
+          "skills.rank.5",
+          "skills.rank.8"
         ],
         "snippet_excerpt": "Hybrid engineering team in Austin, TX. Design and ship scalable services with Python, TypeScript, React, Postgres, AWS. Collaborate across product and SRE. Base salary range: $155,000 - $185,000 per year.",
         "snippet_expired": false,
@@ -3004,6 +3047,7 @@
         "pay_status": "comparable",
         "pay_exclusion_reason": null,
         "extracted_skills": [
+          "Docker",
           "Java",
           "Kubernetes",
           "PostgreSQL",
@@ -3017,10 +3061,10 @@
           "demand.relevant_volume",
           "outlook.activity_basis",
           "skills.overview",
-          "skills.rank.10",
+          "skills.rank.1",
           "skills.rank.11",
-          "skills.rank.2",
-          "skills.rank.3"
+          "skills.rank.4",
+          "skills.rank.6"
         ],
         "snippet_excerpt": "On-site engineering team in Austin, TX. Design and ship scalable services with Java, Spring Boot, Kubernetes, PostgreSQL, Docker. Collaborate across product and SRE. Base salary range: $165,000 - $195,000 per year.",
         "snippet_expired": false,
@@ -3050,6 +3094,7 @@
           "AWS",
           "Go",
           "Kubernetes",
+          "Microservices",
           "Terraform"
         ],
         "extraction_status": "ok",
@@ -3063,8 +3108,8 @@
           "skills.overview",
           "skills.rank.12",
           "skills.rank.2",
-          "skills.rank.5",
-          "skills.rank.8"
+          "skills.rank.4",
+          "skills.rank.9"
         ],
         "snippet_excerpt": "Remote engineering team in Austin, TX. Design and ship scalable services with Go, Kubernetes, AWS, Terraform, Microservices. Collaborate across product and SRE. Base salary range: $175,000 - $205,000 per year.",
         "snippet_expired": false,
@@ -3093,6 +3138,7 @@
         "extracted_skills": [
           "GraphQL",
           "Node.js",
+          "PostgreSQL",
           "React",
           "TypeScript"
         ],
@@ -3106,9 +3152,10 @@
           "outlook.activity_basis",
           "skills.overview",
           "skills.rank.1",
-          "skills.rank.4",
-          "skills.rank.6",
-          "skills.rank.9"
+          "skills.rank.10",
+          "skills.rank.3",
+          "skills.rank.5",
+          "skills.rank.7"
         ],
         "snippet_excerpt": "Hybrid engineering team in Austin, TX. Design and ship scalable services with TypeScript, Node.js, React, GraphQL, PostgreSQL. Collaborate across product and SRE. Base salary range: $185,000 - $215,000 per year.",
         "snippet_expired": false,
@@ -3136,6 +3183,7 @@
         "pay_exclusion_reason": null,
         "extracted_skills": [
           "AWS",
+          "CI/CD",
           "Docker",
           "FastAPI",
           "Python"
@@ -3148,8 +3196,9 @@
           "demand.relevant_volume",
           "outlook.activity_basis",
           "skills.overview",
-          "skills.rank.5",
-          "skills.rank.7"
+          "skills.rank.2",
+          "skills.rank.6",
+          "skills.rank.8"
         ],
         "snippet_excerpt": "On-site engineering team in Austin, TX. Design and ship scalable services with Python, FastAPI, Docker, AWS, CI/CD. Collaborate across product and SRE. Base salary range: $115,000 - $145,000 per year.",
         "snippet_expired": false,
@@ -3179,7 +3228,8 @@
           "JavaScript",
           "Next.js",
           "Node.js",
-          "React"
+          "React",
+          "SQL"
         ],
         "extraction_status": "ok",
         "supported_fact_ids": [
@@ -3190,8 +3240,8 @@
           "demand.relevant_volume",
           "outlook.activity_basis",
           "skills.overview",
-          "skills.rank.1",
-          "skills.rank.6"
+          "skills.rank.3",
+          "skills.rank.7"
         ],
         "snippet_excerpt": "Remote engineering team in Austin, TX. Design and ship scalable services with JavaScript, React, Next.js, Node.js, SQL. Collaborate across product and SRE. Base salary range: $125,000 - $155,000 per year.",
         "snippet_expired": false,
@@ -3218,6 +3268,7 @@
         "pay_status": "comparable",
         "pay_exclusion_reason": null,
         "extracted_skills": [
+          "AWS",
           "PostgreSQL",
           "Python",
           "React",
@@ -3233,9 +3284,10 @@
           "outlook.activity_basis",
           "skills.overview",
           "skills.rank.1",
+          "skills.rank.2",
           "skills.rank.3",
-          "skills.rank.4",
-          "skills.rank.7"
+          "skills.rank.5",
+          "skills.rank.8"
         ],
         "snippet_excerpt": "Hybrid engineering team in Austin, TX. Design and ship scalable services with Python, TypeScript, React, Postgres, AWS. Collaborate across product and SRE. Base salary range: $135,000 - $165,000 per year.",
         "snippet_expired": false,
@@ -3262,6 +3314,7 @@
         "pay_status": "comparable",
         "pay_exclusion_reason": null,
         "extracted_skills": [
+          "Docker",
           "Java",
           "Kubernetes",
           "PostgreSQL",
@@ -3275,10 +3328,10 @@
           "demand.relevant_volume",
           "outlook.activity_basis",
           "skills.overview",
-          "skills.rank.10",
+          "skills.rank.1",
           "skills.rank.11",
-          "skills.rank.2",
-          "skills.rank.3"
+          "skills.rank.4",
+          "skills.rank.6"
         ],
         "snippet_excerpt": "On-site engineering team in Austin, TX. Design and ship scalable services with Java, Spring Boot, Kubernetes, PostgreSQL, Docker. Collaborate across product and SRE. Base salary range: $145,000 - $175,000 per year.",
         "snippet_expired": false,
@@ -3308,6 +3361,7 @@
           "AWS",
           "Go",
           "Kubernetes",
+          "Microservices",
           "Terraform"
         ],
         "extraction_status": "ok",
@@ -3321,8 +3375,8 @@
           "skills.overview",
           "skills.rank.12",
           "skills.rank.2",
-          "skills.rank.5",
-          "skills.rank.8"
+          "skills.rank.4",
+          "skills.rank.9"
         ],
         "snippet_excerpt": "Remote engineering team in Austin, TX. Design and ship scalable services with Go, Kubernetes, AWS, Terraform, Microservices. Collaborate across product and SRE. Base salary range: $155,000 - $185,000 per year.",
         "snippet_expired": false,
@@ -3351,6 +3405,7 @@
         "extracted_skills": [
           "GraphQL",
           "Node.js",
+          "PostgreSQL",
           "React",
           "TypeScript"
         ],
@@ -3364,9 +3419,10 @@
           "outlook.activity_basis",
           "skills.overview",
           "skills.rank.1",
-          "skills.rank.4",
-          "skills.rank.6",
-          "skills.rank.9"
+          "skills.rank.10",
+          "skills.rank.3",
+          "skills.rank.5",
+          "skills.rank.7"
         ],
         "snippet_excerpt": "Hybrid engineering team in Austin, TX. Design and ship scalable services with TypeScript, Node.js, React, GraphQL, PostgreSQL. Collaborate across product and SRE. Base salary range: $165,000 - $195,000 per year.",
         "snippet_expired": false,
@@ -3394,6 +3450,7 @@
         "pay_exclusion_reason": null,
         "extracted_skills": [
           "AWS",
+          "CI/CD",
           "Docker",
           "FastAPI",
           "Python"
@@ -3406,8 +3463,9 @@
           "demand.relevant_volume",
           "outlook.activity_basis",
           "skills.overview",
-          "skills.rank.5",
-          "skills.rank.7"
+          "skills.rank.2",
+          "skills.rank.6",
+          "skills.rank.8"
         ],
         "snippet_excerpt": "On-site engineering team in Austin, TX. Design and ship scalable services with Python, FastAPI, Docker, AWS, CI/CD. Collaborate across product and SRE. Full-time W2 rate: $58/hr (40 hours/week).",
         "snippet_expired": false,
@@ -3437,7 +3495,8 @@
           "JavaScript",
           "Next.js",
           "Node.js",
-          "React"
+          "React",
+          "SQL"
         ],
         "extraction_status": "ok",
         "supported_fact_ids": [
@@ -3447,8 +3506,8 @@
           "demand.relevant_volume",
           "outlook.activity_basis",
           "skills.overview",
-          "skills.rank.1",
-          "skills.rank.6"
+          "skills.rank.3",
+          "skills.rank.7"
         ],
         "snippet_excerpt": "Remote engineering team in Austin, TX. Design and ship scalable services with JavaScript, React, Next.js, Node.js, SQL. Collaborate across product and SRE. Full-time W2 rate: $65/hr (40 hours/week).",
         "snippet_expired": false,
@@ -3475,6 +3534,7 @@
         "pay_status": "comparable",
         "pay_exclusion_reason": null,
         "extracted_skills": [
+          "AWS",
           "PostgreSQL",
           "Python",
           "React",
@@ -3490,9 +3550,10 @@
           "outlook.activity_basis",
           "skills.overview",
           "skills.rank.1",
+          "skills.rank.2",
           "skills.rank.3",
-          "skills.rank.4",
-          "skills.rank.7"
+          "skills.rank.5",
+          "skills.rank.8"
         ],
         "snippet_excerpt": "Hybrid engineering team in Austin, TX. Design and ship scalable services with Python, TypeScript, React, Postgres, AWS. Collaborate across product and SRE. Full-time W2 rate: $72/hr (40 hours/week).",
         "snippet_expired": false,
@@ -3519,6 +3580,7 @@
         "pay_status": "comparable",
         "pay_exclusion_reason": null,
         "extracted_skills": [
+          "Docker",
           "Java",
           "Kubernetes",
           "PostgreSQL",
@@ -3532,10 +3594,10 @@
           "demand.relevant_volume",
           "outlook.activity_basis",
           "skills.overview",
-          "skills.rank.10",
+          "skills.rank.1",
           "skills.rank.11",
-          "skills.rank.2",
-          "skills.rank.3"
+          "skills.rank.4",
+          "skills.rank.6"
         ],
         "snippet_excerpt": "On-site engineering team in Austin, TX. Design and ship scalable services with Java, Spring Boot, Kubernetes, PostgreSQL, Docker. Collaborate across product and SRE. Full-time W2 rate: $79/hr (40 hours/week).",
         "snippet_expired": false,
@@ -3565,6 +3627,7 @@
           "AWS",
           "Go",
           "Kubernetes",
+          "Microservices",
           "Terraform"
         ],
         "extraction_status": "ok",
@@ -3578,8 +3641,8 @@
           "skills.overview",
           "skills.rank.12",
           "skills.rank.2",
-          "skills.rank.5",
-          "skills.rank.8"
+          "skills.rank.4",
+          "skills.rank.9"
         ],
         "snippet_excerpt": "Remote engineering team in Austin, TX. Design and ship scalable services with Go, Kubernetes, AWS, Terraform, Microservices. Collaborate across product and SRE. Full-time W2 rate: $86/hr (40 hours/week).",
         "snippet_expired": false,
@@ -3608,6 +3671,7 @@
         "extracted_skills": [
           "GraphQL",
           "Node.js",
+          "PostgreSQL",
           "React",
           "TypeScript"
         ],
@@ -3618,9 +3682,10 @@
           "outlook.activity_basis",
           "skills.overview",
           "skills.rank.1",
-          "skills.rank.4",
-          "skills.rank.6",
-          "skills.rank.9"
+          "skills.rank.10",
+          "skills.rank.3",
+          "skills.rank.5",
+          "skills.rank.7"
         ],
         "snippet_excerpt": "Hybrid engineering team in Austin, TX. Design and ship scalable services with TypeScript, Node.js, React, GraphQL, PostgreSQL. Collaborate across product and SRE. Generous equity, health benefits and 401k match.",
         "snippet_expired": false,
@@ -3648,6 +3713,7 @@
         "pay_exclusion_reason": "Excluded provider-predicted salary (not employer-disclosed).",
         "extracted_skills": [
           "AWS",
+          "CI/CD",
           "Docker",
           "FastAPI",
           "Python"
@@ -3658,8 +3724,9 @@
           "demand.relevant_volume",
           "outlook.activity_basis",
           "skills.overview",
-          "skills.rank.5",
-          "skills.rank.7"
+          "skills.rank.2",
+          "skills.rank.6",
+          "skills.rank.8"
         ],
         "snippet_excerpt": "On-site engineering team in Austin, TX. Design and ship scalable services with Python, FastAPI, Docker, AWS, CI/CD. Collaborate across product and SRE. Generous equity, health benefits and 401k match.",
         "snippet_expired": false,
@@ -3689,7 +3756,8 @@
           "JavaScript",
           "Next.js",
           "Node.js",
-          "React"
+          "React",
+          "SQL"
         ],
         "extraction_status": "ok",
         "supported_fact_ids": [
@@ -3697,8 +3765,8 @@
           "demand.relevant_volume",
           "outlook.activity_basis",
           "skills.overview",
-          "skills.rank.1",
-          "skills.rank.6"
+          "skills.rank.3",
+          "skills.rank.7"
         ],
         "snippet_excerpt": "Remote engineering team in Austin, TX. Design and ship scalable services with JavaScript, React, Next.js, Node.js, SQL. Collaborate across product and SRE. Generous equity, health benefits and 401k match.",
         "snippet_expired": false,
@@ -3725,6 +3793,7 @@
         "pay_status": "predicted_excluded",
         "pay_exclusion_reason": "Excluded provider-predicted salary (not employer-disclosed).",
         "extracted_skills": [
+          "AWS",
           "PostgreSQL",
           "Python",
           "React",
@@ -3738,9 +3807,10 @@
           "outlook.activity_basis",
           "skills.overview",
           "skills.rank.1",
+          "skills.rank.2",
           "skills.rank.3",
-          "skills.rank.4",
-          "skills.rank.7"
+          "skills.rank.5",
+          "skills.rank.8"
         ],
         "snippet_excerpt": "Hybrid engineering team in Austin, TX. Design and ship scalable services with Python, TypeScript, React, Postgres, AWS. Collaborate across product and SRE. Generous equity, health benefits and 401k match.",
         "snippet_expired": false,
@@ -3767,6 +3837,7 @@
         "pay_status": "predicted_excluded",
         "pay_exclusion_reason": "Excluded provider-predicted salary (not employer-disclosed).",
         "extracted_skills": [
+          "Docker",
           "Java",
           "Kubernetes",
           "PostgreSQL",
@@ -3778,10 +3849,10 @@
           "demand.relevant_volume",
           "outlook.activity_basis",
           "skills.overview",
-          "skills.rank.10",
+          "skills.rank.1",
           "skills.rank.11",
-          "skills.rank.2",
-          "skills.rank.3"
+          "skills.rank.4",
+          "skills.rank.6"
         ],
         "snippet_excerpt": "On-site engineering team in Austin, TX. Design and ship scalable services with Java, Spring Boot, Kubernetes, PostgreSQL, Docker. Collaborate across product and SRE. Generous equity, health benefits and 401k match.",
         "snippet_expired": false,
@@ -3811,6 +3882,7 @@
           "AWS",
           "Go",
           "Kubernetes",
+          "Microservices",
           "Terraform"
         ],
         "extraction_status": "ok",
@@ -3823,8 +3895,8 @@
           "skills.overview",
           "skills.rank.12",
           "skills.rank.2",
-          "skills.rank.5",
-          "skills.rank.8"
+          "skills.rank.4",
+          "skills.rank.9"
         ],
         "snippet_excerpt": "Remote engineering team in Austin, TX. Design and ship scalable services with Go, Kubernetes, AWS, Terraform, Microservices. Collaborate across product and SRE. Generous equity, health benefits and 401k match.",
         "snippet_expired": false,
@@ -3853,6 +3925,7 @@
         "extracted_skills": [
           "GraphQL",
           "Node.js",
+          "PostgreSQL",
           "React",
           "TypeScript"
         ],
@@ -3865,9 +3938,10 @@
           "outlook.activity_basis",
           "skills.overview",
           "skills.rank.1",
-          "skills.rank.4",
-          "skills.rank.6",
-          "skills.rank.9"
+          "skills.rank.10",
+          "skills.rank.3",
+          "skills.rank.5",
+          "skills.rank.7"
         ],
         "snippet_excerpt": "Hybrid engineering team in Austin, TX. Design and ship scalable services with TypeScript, Node.js, React, GraphQL, PostgreSQL. Collaborate across product and SRE. Compensation up to $190,000 depending on level.",
         "snippet_expired": false,
@@ -3895,6 +3969,7 @@
         "pay_exclusion_reason": "One-sided salary bound (missing min or max endpoint).",
         "extracted_skills": [
           "AWS",
+          "CI/CD",
           "Docker",
           "FastAPI",
           "Python"
@@ -3906,8 +3981,9 @@
           "demand.relevant_volume",
           "outlook.activity_basis",
           "skills.overview",
-          "skills.rank.5",
-          "skills.rank.7"
+          "skills.rank.2",
+          "skills.rank.6",
+          "skills.rank.8"
         ],
         "snippet_excerpt": "On-site engineering team in Austin, TX. Design and ship scalable services with Python, FastAPI, Docker, AWS, CI/CD. Collaborate across product and SRE. Compensation up to $190,000 depending on level.",
         "snippet_expired": false,
@@ -3937,7 +4013,8 @@
           "JavaScript",
           "Next.js",
           "Node.js",
-          "React"
+          "React",
+          "SQL"
         ],
         "extraction_status": "ok",
         "supported_fact_ids": [
@@ -3946,8 +4023,8 @@
           "demand.relevant_volume",
           "outlook.activity_basis",
           "skills.overview",
-          "skills.rank.1",
-          "skills.rank.6"
+          "skills.rank.3",
+          "skills.rank.7"
         ],
         "snippet_excerpt": "Remote engineering team in Austin, TX. Design and ship scalable services with JavaScript, React, Next.js, Node.js, SQL. Collaborate across product and SRE. Compensation up to $190,000 depending on level.",
         "snippet_expired": false,
@@ -3974,6 +4051,7 @@
         "pay_status": "missing",
         "pay_exclusion_reason": "No salary disclosed in posting.",
         "extracted_skills": [
+          "AWS",
           "PostgreSQL",
           "Python",
           "React",
@@ -3987,9 +4065,10 @@
           "outlook.activity_basis",
           "skills.overview",
           "skills.rank.1",
+          "skills.rank.2",
           "skills.rank.3",
-          "skills.rank.4",
-          "skills.rank.7"
+          "skills.rank.5",
+          "skills.rank.8"
         ],
         "snippet_excerpt": "Hybrid engineering team in Austin, TX. Design and ship scalable services with Python, TypeScript, React, Postgres, AWS. Collaborate across product and SRE. Competitive compensation package.",
         "snippet_expired": false,
@@ -4016,6 +4095,7 @@
         "pay_status": "missing",
         "pay_exclusion_reason": "No salary disclosed in posting.",
         "extracted_skills": [
+          "Docker",
           "Java",
           "Kubernetes",
           "PostgreSQL",
@@ -4027,10 +4107,10 @@
           "demand.relevant_volume",
           "outlook.activity_basis",
           "skills.overview",
-          "skills.rank.10",
+          "skills.rank.1",
           "skills.rank.11",
-          "skills.rank.2",
-          "skills.rank.3"
+          "skills.rank.4",
+          "skills.rank.6"
         ],
         "snippet_excerpt": "On-site engineering team in Austin, TX. Design and ship scalable services with Java, Spring Boot, Kubernetes, PostgreSQL, Docker. Collaborate across product and SRE. Competitive compensation package.",
         "snippet_expired": false,
@@ -4060,6 +4140,7 @@
           "AWS",
           "Go",
           "Kubernetes",
+          "Microservices",
           "Terraform"
         ],
         "extraction_status": "ok",
@@ -4071,8 +4152,8 @@
           "skills.overview",
           "skills.rank.12",
           "skills.rank.2",
-          "skills.rank.5",
-          "skills.rank.8"
+          "skills.rank.4",
+          "skills.rank.9"
         ],
         "snippet_excerpt": "Remote engineering team in Austin, TX. Design and ship scalable services with Go, Kubernetes, AWS, Terraform, Microservices. Collaborate across product and SRE. Competitive compensation package.",
         "snippet_expired": false,
@@ -4101,6 +4182,7 @@
         "extracted_skills": [
           "GraphQL",
           "Node.js",
+          "PostgreSQL",
           "React",
           "TypeScript"
         ],
@@ -4112,9 +4194,10 @@
           "outlook.activity_basis",
           "skills.overview",
           "skills.rank.1",
-          "skills.rank.4",
-          "skills.rank.6",
-          "skills.rank.9"
+          "skills.rank.10",
+          "skills.rank.3",
+          "skills.rank.5",
+          "skills.rank.7"
         ],
         "snippet_excerpt": "Hybrid engineering team in Austin, TX. Design and ship scalable services with TypeScript, Node.js, React, GraphQL, PostgreSQL. Collaborate across product and SRE. Competitive compensation package.",
         "snippet_expired": false,
@@ -4142,6 +4225,7 @@
         "pay_exclusion_reason": "No salary disclosed in posting.",
         "extracted_skills": [
           "AWS",
+          "CI/CD",
           "Docker",
           "FastAPI",
           "Python"
@@ -4152,8 +4236,9 @@
           "demand.relevant_volume",
           "outlook.activity_basis",
           "skills.overview",
-          "skills.rank.5",
-          "skills.rank.7"
+          "skills.rank.2",
+          "skills.rank.6",
+          "skills.rank.8"
         ],
         "snippet_excerpt": "On-site engineering team in Austin, TX. Design and ship scalable services with Python, FastAPI, Docker, AWS, CI/CD. Collaborate across product and SRE. Competitive compensation package.",
         "snippet_expired": false,
@@ -4183,7 +4268,8 @@
           "JavaScript",
           "Next.js",
           "Node.js",
-          "React"
+          "React",
+          "SQL"
         ],
         "extraction_status": "ok",
         "supported_fact_ids": [
@@ -4191,8 +4277,8 @@
           "demand.relevant_volume",
           "outlook.activity_basis",
           "skills.overview",
-          "skills.rank.1",
-          "skills.rank.6"
+          "skills.rank.3",
+          "skills.rank.7"
         ],
         "snippet_excerpt": "Remote engineering team in Austin, TX. Design and ship scalable services with JavaScript, React, Next.js, Node.js, SQL. Collaborate across product and SRE. Competitive compensation package.",
         "snippet_expired": false,
@@ -4219,6 +4305,7 @@
         "pay_status": "missing",
         "pay_exclusion_reason": "No salary disclosed in posting.",
         "extracted_skills": [
+          "AWS",
           "PostgreSQL",
           "Python",
           "React",
@@ -4231,9 +4318,10 @@
           "outlook.activity_basis",
           "skills.overview",
           "skills.rank.1",
+          "skills.rank.2",
           "skills.rank.3",
-          "skills.rank.4",
-          "skills.rank.7"
+          "skills.rank.5",
+          "skills.rank.8"
         ],
         "snippet_excerpt": "Hybrid engineering team in Austin, TX. Design and ship scalable services with Python, TypeScript, React, Postgres, AWS. Collaborate across product and SRE. Competitive compensation package.",
         "snippet_expired": false,
@@ -4260,6 +4348,7 @@
         "pay_status": "missing",
         "pay_exclusion_reason": "No salary disclosed in posting.",
         "extracted_skills": [
+          "Docker",
           "Java",
           "Kubernetes",
           "PostgreSQL",
@@ -4271,10 +4360,10 @@
           "demand.relevant_volume",
           "outlook.activity_basis",
           "skills.overview",
-          "skills.rank.10",
+          "skills.rank.1",
           "skills.rank.11",
-          "skills.rank.2",
-          "skills.rank.3"
+          "skills.rank.4",
+          "skills.rank.6"
         ],
         "snippet_excerpt": "On-site engineering team in Austin, TX. Design and ship scalable services with Java, Spring Boot, Kubernetes, PostgreSQL, Docker. Collaborate across product and SRE. Competitive compensation package.",
         "snippet_expired": false,
@@ -4304,6 +4393,7 @@
           "AWS",
           "Go",
           "Kubernetes",
+          "Microservices",
           "Terraform"
         ],
         "extraction_status": "ok",
@@ -4315,8 +4405,8 @@
           "skills.overview",
           "skills.rank.12",
           "skills.rank.2",
-          "skills.rank.5",
-          "skills.rank.8"
+          "skills.rank.4",
+          "skills.rank.9"
         ],
         "snippet_excerpt": "Remote engineering team in Austin, TX. Design and ship scalable services with Go, Kubernetes, AWS, Terraform, Microservices. Collaborate across product and SRE. Competitive compensation package.",
         "snippet_expired": false,
@@ -4345,6 +4435,7 @@
         "extracted_skills": [
           "GraphQL",
           "Node.js",
+          "PostgreSQL",
           "React",
           "TypeScript"
         ],
@@ -4356,9 +4447,10 @@
           "outlook.activity_basis",
           "skills.overview",
           "skills.rank.1",
-          "skills.rank.4",
-          "skills.rank.6",
-          "skills.rank.9"
+          "skills.rank.10",
+          "skills.rank.3",
+          "skills.rank.5",
+          "skills.rank.7"
         ],
         "snippet_excerpt": "Hybrid engineering team in Austin, TX. Design and ship scalable services with TypeScript, Node.js, React, GraphQL, PostgreSQL. Collaborate across product and SRE. Competitive compensation package.",
         "snippet_expired": false,

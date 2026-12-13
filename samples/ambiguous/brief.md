@@ -22,10 +22,10 @@ High observed employer competition: 46 relevant ads in the last 30 days across 1
 
 - **Recommended Job Title:** `Backend Software Engineer` — Most frequent in-scope title observed (8 of 46 relevant postings). (`recommendation.title`)
 - **Suggested Salary Band (USD, annual):** **$140,000 – $179,440/year (median $160,000)** — Observed middle 50% ($140,000–$179,440, median $160,000) across 27 comparable postings. (`compensation.median_and_band`)
-- **Skills to Lead With:** **React** (23/46, 50%, Medium), **Kubernetes** (16/46, 35%, Medium), **PostgreSQL** (16/46, 35%, Medium), **TypeScript** (16/46, 35%, Medium), **AWS** (15/46, 33%, Medium)
+- **Skills to Lead With:** **PostgreSQL** (24/46, 52%, Medium), **AWS** (23/46, 50%, Medium), **React** (23/46, 50%, Medium), **Kubernetes** (16/46, 35%, Medium), **TypeScript** (16/46, 35%, Medium)
 
 **Recommended Next Steps:**
-- Lead the job summary and screening questions with React, Kubernetes, PostgreSQL.
+- Lead the job summary and screening questions with PostgreSQL, AWS, React.
 
 ## Evidence-Backed Insights
 
@@ -47,9 +47,9 @@ Observed 46 unique relevant postings in Austin, Texas, US (17 in the last 7 days
 
 *Caveat:* Provider-predicted estimates are excluded so transparency reflects employer behavior.
 
-### Most-requested canonical skills — **Medium confidence** (23/46 · `skills.rank.1`)
+### Most-requested canonical skills — **Medium confidence** (24/46 · `skills.rank.1`)
 
-Most frequently evidenced skills in ad snippets (46/46 postings with usable text): React (23/46, 50%), Kubernetes (16/46, 35%), PostgreSQL (16/46, 35%), TypeScript (16/46, 35%), AWS (15/46, 33%).
+Most frequently evidenced skills in ad snippets (46/46 postings with usable text): PostgreSQL (24/46, 52%), AWS (23/46, 50%), React (23/46, 50%), Kubernetes (16/46, 35%), TypeScript (16/46, 35%).
 
 *Caveat:* Skill counts are extracted from job titles and search snippets only, so they represent a conservative lower bound on full job description requirements.
 
@@ -81,18 +81,18 @@ Most frequently evidenced skills in ad snippets (46/46 postings with usable text
 
 | Skill | Postings | Share | Confidence | Fact Ref |
 |---|---:|---:|---|---|
-| React | 23/46 | 50.0% | Medium | `skills.rank.1` |
-| Kubernetes | 16/46 | 34.8% | Medium | `skills.rank.2` |
-| PostgreSQL | 16/46 | 34.8% | Medium | `skills.rank.3` |
-| TypeScript | 16/46 | 34.8% | Medium | `skills.rank.4` |
-| AWS | 15/46 | 32.6% | Medium | `skills.rank.5` |
-| Node.js | 15/46 | 32.6% | Medium | `skills.rank.6` |
-| Python | 15/46 | 32.6% | Medium | `skills.rank.7` |
-| Go | 8/46 | 17.4% | Low | `skills.rank.8` |
-| GraphQL | 8/46 | 17.4% | Low | `skills.rank.9` |
-| Java | 8/46 | 17.4% | Low | `skills.rank.10` |
-| Spring Boot | 8/46 | 17.4% | Low | `skills.rank.11` |
-| Terraform | 8/46 | 17.4% | Low | `skills.rank.12` |
+| PostgreSQL | 24/46 | 52.2% | Medium | `skills.rank.1` |
+| AWS | 23/46 | 50.0% | Medium | `skills.rank.2` |
+| React | 23/46 | 50.0% | Medium | `skills.rank.3` |
+| Kubernetes | 16/46 | 34.8% | Medium | `skills.rank.4` |
+| TypeScript | 16/46 | 34.8% | Medium | `skills.rank.5` |
+| Docker | 15/46 | 32.6% | Medium | `skills.rank.6` |
+| Node.js | 15/46 | 32.6% | Medium | `skills.rank.7` |
+| Python | 15/46 | 32.6% | Medium | `skills.rank.8` |
+| Go | 8/46 | 17.4% | Low | `skills.rank.9` |
+| GraphQL | 8/46 | 17.4% | Low | `skills.rank.10` |
+| Java | 8/46 | 17.4% | Low | `skills.rank.11` |
+| Microservices | 8/46 | 17.4% | Low | `skills.rank.12` |
 
 ## Run Notes, Assumptions & Methodology
 

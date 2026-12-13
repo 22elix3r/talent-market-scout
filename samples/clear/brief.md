@@ -22,7 +22,7 @@ High observed employer competition: 43 relevant ads in the last 30 days across 1
 
 - **Recommended Job Title:** `Data Analyst` — Most frequent in-scope title observed (8 of 44 relevant postings). (`recommendation.title`)
 - **Suggested Salary Band (INR, annual):** **₹12.0 LPA (₹1,200,000) – ₹20.0 LPA (₹2,000,000)/year (median ₹15.2 LPA (₹1,520,000))** — Observed middle 50% (₹12.0 LPA (₹1,200,000)–₹20.0 LPA (₹2,000,000), median ₹15.2 LPA (₹1,520,000)) across 20 comparable postings. (`compensation.median_and_band`)
-- **Skills to Lead With:** **Reporting** (44/44, 100%, Medium), **SQL** (37/44, 84%, Medium), **Python** (30/44, 68%, Medium), **Excel** (22/44, 50%, Medium), **PostgreSQL** (15/44, 34%, Medium)
+- **Skills to Lead With:** **Reporting** (44/44, 100%, Medium), **SQL** (44/44, 100%, Medium), **Python** (30/44, 68%, Medium), **Excel** (22/44, 50%, Medium), **Tableau** (22/44, 50%, Medium)
 
 **Recommended Next Steps:**
 - Lead the job summary and screening questions with Reporting, SQL, Python.
@@ -49,7 +49,7 @@ Observed 44 unique relevant postings in Bengaluru, India (11 in the last 7 days,
 
 ### Most-requested canonical skills — **Medium confidence** (44/44 · `skills.rank.1`)
 
-Most frequently evidenced skills in ad snippets (44/44 postings with usable text): Reporting (44/44, 100%), SQL (37/44, 84%), Python (30/44, 68%), Excel (22/44, 50%), PostgreSQL (15/44, 34%).
+Most frequently evidenced skills in ad snippets (44/44 postings with usable text): Reporting (44/44, 100%), SQL (44/44, 100%), Python (30/44, 68%), Excel (22/44, 50%), Tableau (22/44, 50%).
 
 *Caveat:* Skill counts are extracted from job titles and search snippets only, so they represent a conservative lower bound on full job description requirements.
 
@@ -82,17 +82,17 @@ Most frequently evidenced skills in ad snippets (44/44 postings with usable text
 | Skill | Postings | Share | Confidence | Fact Ref |
 |---|---:|---:|---|---|
 | Reporting | 44/44 | 100.0% | Medium | `skills.rank.1` |
-| SQL | 37/44 | 84.1% | Medium | `skills.rank.2` |
+| SQL | 44/44 | 100.0% | Medium | `skills.rank.2` |
 | Python | 30/44 | 68.2% | Medium | `skills.rank.3` |
 | Excel | 22/44 | 50.0% | Medium | `skills.rank.4` |
-| PostgreSQL | 15/44 | 34.1% | Medium | `skills.rank.5` |
-| Power BI | 15/44 | 34.1% | Medium | `skills.rank.6` |
-| Tableau | 14/44 | 31.8% | Medium | `skills.rank.7` |
-| Looker | 8/44 | 18.2% | Low | `skills.rank.8` |
-| Apache Airflow | 7/44 | 15.9% | Low | `skills.rank.9` |
-| Apache Spark | 7/44 | 15.9% | Low | `skills.rank.10` |
-| BigQuery | 7/44 | 15.9% | Low | `skills.rank.11` |
-| Google Analytics 4 | 7/44 | 15.9% | Low | `skills.rank.12` |
+| Tableau | 22/44 | 50.0% | Medium | `skills.rank.5` |
+| PostgreSQL | 15/44 | 34.1% | Medium | `skills.rank.6` |
+| Power BI | 15/44 | 34.1% | Medium | `skills.rank.7` |
+| dbt | 8/44 | 18.2% | Low | `skills.rank.8` |
+| Looker | 8/44 | 18.2% | Low | `skills.rank.9` |
+| A/B Testing | 7/44 | 15.9% | Low | `skills.rank.10` |
+| Apache Airflow | 7/44 | 15.9% | Low | `skills.rank.11` |
+| Apache Spark | 7/44 | 15.9% | Low | `skills.rank.12` |
 
 ## Run Notes, Assumptions & Methodology
 

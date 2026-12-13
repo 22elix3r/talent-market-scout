@@ -1,0 +1,450 @@
+"""Unit tests for compensation math, skills, confidence, outlook, revisions, exports & security."""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from langgraph.checkpoint.memory import MemorySaver
+
+from scout import METHOD_VERSION
+from scout.analysis.compare import compare_brief_revisions
+from scout.analysis.composer import replay_brief_from_records
+from scout.analysis.metrics import compute_market_analysis
+from scout.analysis.skills import (
+    canonicalize_skill,
+    extract_verified_skills_from_text,
+    verify_skill_spans,
+)
+from scout.briefs.projections import build_export_preview, project_brief_for_audience
+from scout.briefs.revisions import apply_human_corrections_and_recompute
+from scout.contracts.api import CorrectionItem
+from scout.contracts.brief import MarketBrief
+from scout.contracts.graph_io import ExtractionRow, SearchPlan, SkillSpan
+from scout.contracts.provider import NormalizedPosting
+from scout.exports.json_export import render_brief_json
+from scout.exports.markdown_export import render_brief_markdown
+from scout.exports.pdf_export import render_brief_pdf
+from scout.graph.builder import build_scout_graph, make_initial_state
+from scout.graph.state import GraphRuntimeDeps
+from scout.providers.fixtures import FIXTURE_CONTRACT, FixtureJobsProvider
+from scout.providers.llm import ScriptedScoutModel
+from scout.security import (
+    hash_password,
+    minimize_outbound_text,
+    redact_secrets,
+    sanitize_untrusted_ad_text,
+    sanitize_url_for_logs,
+    validate_external_link,
+    verify_password,
+)
+from scout.settings import Settings
+
+
+def _make_plan(currency: str = "USD", country: str = "us") -> SearchPlan:
+    return SearchPlan(
+        primary_query="Software Engineer",
+        title_variants=["Software Engineer", "Backend Software Engineer"],
+        country_code=country,  # type: ignore[arg-type]
+        location_display="Austin, Texas, US" if country == "us" else "Bengaluru, India",
+        location_query="Austin" if country == "us" else "Bengaluru",
+        lookback_days=30,
+        currency=currency,  # type: ignore[arg-type]
+        approved=True,
+    )
+
+
+def test_worked_synthetic_pay_calculation_exact_match() -> None:
+    """Section 5 exact worked test: 8 ads -> 6/8 disclosed (75%), 5/8 comparable (62.5%), median 100k, IQR 90k-110k."""
+    as_of = datetime(2026, 12, 13, 12, 0, 0, tzinfo=UTC)
+    plan = _make_plan("USD", "us")
+
+    specs = [
+        ("p1", 80_000.0, 80_000.0, False, "Annual salary $80,000 per year."),
+        ("p2", 90_000.0, 90_000.0, False, "Annual salary $90,000 per year."),
+        ("p3", 100_000.0, 100_000.0, False, "Annual salary $100,000 per year."),
+        ("p4", 110_000.0, 110_000.0, False, "Annual salary $110,000 per year."),
+        ("p5", 120_000.0, 120_000.0, False, "Annual salary $120,000 per year."),
+        ("p6", 105_000.0, 115_000.0, True, "Competitive compensation."),  # predicted!
+        ("p7", None, None, False, "Pay listed as $95,000."),  # disclosed unknown period!
+        ("p8", None, None, False, "Salary commensurate with experience."),  # missing!
+    ]
+    postings: dict[str, NormalizedPosting] = {}
+    extractions: dict[str, ExtractionRow] = {}
+    for pid, lo, hi, pred, snip in specs:
+        postings[pid] = NormalizedPosting(
+            posting_id=pid,
+            provider="test",
+            provider_id=pid,
+            title_raw="Software Engineer",
+            title_normalized="software engineer",
+            employer_raw=f"Corp {pid}",
+            employer_normalized=f"corp {pid}",
+            location_raw="Austin, TX",
+            location_normalized="austin tx",
+            country_code="us",
+            created_at_utc=as_of - timedelta(days=5),
+            snippet_sanitized=snip,
+            salary_min=lo,
+            salary_max=hi,
+            salary_is_predicted=pred,
+            currency="USD",
+        )
+        extractions[pid] = ExtractionRow(
+            posting_id=pid, relevance="relevant", relevance_reason="Matches SWE"
+        )
+
+    analysis = compute_market_analysis(
+        postings=postings,
+        duplicate_records=[],
+        extractions=extractions,
+        plan=plan,
+        as_of=as_of,
+        raw_rows_fetched=8,
+        invalid_rows_dropped=0,
+        duplicate_rows_collapsed=0,
+        qa_history=[],
+        expansions_performed=[],
+        pages_fetched=1,
+        failed_pages=0,
+        truncated_retrieval=False,
+        assumptions=[],
+        warnings=[],
+        method_version=METHOD_VERSION,
+    )
+
+    c = analysis.compensation
+    assert c.relevant_count == 8
+    assert c.disclosed_count == 6
+    assert c.disclosure_rate == pytest.approx(0.75)
+    assert c.comparable_count == 5
+    assert c.comparable_coverage == pytest.approx(0.625)
+    assert c.median == pytest.approx(100_000.0)
+    assert c.p25 == pytest.approx(90_000.0)
+    assert c.p75 == pytest.approx(110_000.0)
+    assert c.predicted_excluded_count == 1
+
+    # Clicking median reveals 5 included IDs and explains all 3 exclusions
+    pay_fact = analysis.evidence.facts["compensation.median_and_band"]
+    assert sorted(pay_fact.supporting_posting_ids) == ["p1", "p2", "p3", "p4", "p5"]
+    assert set(pay_fact.excluded_explanations.keys()) == {"p6", "p7", "p8"}
+    assert "predicted" in pay_fact.excluded_explanations["p6"].lower()
+
+
+@pytest.mark.parametrize("sample_n", [0, 1, 4, 5])
+def test_edge_sample_sizes_0_1_4_5(sample_n: int) -> None:
+    as_of = datetime(2026, 12, 13, 12, 0, 0, tzinfo=UTC)
+    plan = _make_plan("USD", "us")
+    postings: dict[str, NormalizedPosting] = {}
+    extractions: dict[str, ExtractionRow] = {}
+    for i in range(sample_n):
+        pid = f"s{i + 1}"
+        sal = 100_000.0 + i * 10_000.0
+        postings[pid] = NormalizedPosting(
+            posting_id=pid,
+            provider="test",
+            provider_id=pid,
+            title_raw="Software Engineer",
+            title_normalized="software engineer",
+            employer_raw=f"Emp {i + 1}",
+            country_code="us",
+            created_at_utc=as_of - timedelta(days=3),
+            snippet_sanitized=f"Python and PostgreSQL role paying ${int(sal):,} per year.",
+            salary_min=sal,
+            salary_max=sal,
+            salary_is_predicted=False,
+            currency="USD",
+        )
+        extractions[pid] = ExtractionRow(
+            posting_id=pid,
+            relevance="relevant",
+            relevance_reason="Matches",
+            skills=extract_verified_skills_from_text("Software Engineer", postings[pid].snippet_sanitized),
+        )
+
+    brief = replay_brief_from_records(
+        postings=postings,
+        duplicate_records=[],
+        extractions=extractions,
+        plan=plan,
+        original_request="Software Engineer, Austin",
+        requested_role="Software Engineer",
+        requested_location="Austin",
+        currency_source="market_default",
+        run_id=f"sz_{sample_n}",
+        revision_number=1,
+        parent_revision_number=None,
+        mode="offline_demo",
+        model_id="scripted-offline-v1",
+        provider_contract=FIXTURE_CONTRACT,
+        as_of=as_of,
+        lookback_days_requested=30,
+        lookback_days_effective=30,
+        raw_rows_fetched=sample_n,
+        invalid_rows_dropped=0,
+        duplicate_rows_collapsed=0,
+        qa_history=[],
+        expansions_performed=[],
+        pages_fetched=1,
+        failed_pages=0,
+        truncated_retrieval=False,
+        assumptions=[],
+        warnings=[],
+    )
+    if sample_n == 0:
+        assert brief.status == "insufficient_evidence"
+        assert brief.recommendations.salary_band.available is False
+        assert brief.compensation.median is None
+    elif sample_n in {1, 4}:
+        assert brief.compensation.descriptive_only is True
+        assert brief.recommendations.salary_band.available is False
+    elif sample_n == 5:
+        assert brief.compensation.descriptive_only is False
+        assert brief.recommendations.salary_band.available is True
+
+
+def test_skill_aliases_java_vs_javascript_and_span_verification() -> None:
+    assert canonicalize_skill("Postgres") == "PostgreSQL"
+    assert canonicalize_skill("k8s") == "Kubernetes"
+    assert canonicalize_skill("Java") == "Java"
+    assert canonicalize_skill("JavaScript") == "JavaScript"
+
+    # Snippet mentions JavaScript ONLY -> must NOT extract Java!
+    js_only = extract_verified_skills_from_text(
+        "Frontend Engineer", "Build interfaces with JavaScript, React, Next.js and Postgres."
+    )
+    names = {s.canonical_skill for s in js_only}
+    assert "JavaScript" in names
+    assert "PostgreSQL" in names
+    assert "Java" not in names
+
+    # Fabricated span rejected by verify_skill_spans
+    verified = verify_skill_spans(
+        [
+            SkillSpan(raw_mention="Rust", quoted_span="Rust", source_field="snippet"),
+            SkillSpan(raw_mention="Postgres", quoted_span="Postgres", source_field="snippet"),
+        ],
+        title="Data Analyst",
+        snippet="Work with SQL and Postgres.",
+    )
+    assert [s.canonical_skill for s in verified] == ["PostgreSQL"]
+
+
+def test_outlook_favourable_and_instability_downgrade() -> None:
+    as_of = datetime(2026, 12, 13, 12, 0, 0, tzinfo=UTC)
+    plan = _make_plan("USD", "us")
+
+    # 12 recent ads, 3 distinct employers, 2 ads in past week, not truncated -> Favourable
+    postings: dict[str, NormalizedPosting] = {}
+    extractions: dict[str, ExtractionRow] = {}
+    for i in range(12):
+        pid = f"fav{i}"
+        age = 3 if i < 2 else 15
+        postings[pid] = NormalizedPosting(
+            posting_id=pid,
+            provider="test",
+            provider_id=pid,
+            title_raw="Software Engineer",
+            title_normalized="software engineer",
+            employer_raw=f"Employer {(i % 3) + 1}",
+            country_code="us",
+            created_at_utc=as_of - timedelta(days=age),
+            snippet_sanitized="Python and SQL.",
+        )
+        extractions[pid] = ExtractionRow(
+            posting_id=pid, relevance="relevant", relevance_reason="Match"
+        )
+    analysis = compute_market_analysis(
+        postings=postings,
+        duplicate_records=[],
+        extractions=extractions,
+        plan=plan,
+        as_of=as_of,
+        raw_rows_fetched=12,
+        invalid_rows_dropped=0,
+        duplicate_rows_collapsed=0,
+        qa_history=[],
+        expansions_performed=[],
+        pages_fetched=1,
+        failed_pages=0,
+        truncated_retrieval=False,
+        assumptions=[],
+        warnings=[],
+        method_version=METHOD_VERSION,
+    )
+    assert analysis.hiring_outlook.label == "Favourable"
+
+    # Instability check: 2 disjoint query variants with >=10 comparable ads differing >25% in median
+    inst_posts: dict[str, NormalizedPosting] = {}
+    inst_exts: dict[str, ExtractionRow] = {}
+    for i in range(12):
+        for variant, sal in (("Software Engineer", 100_000.0), ("Staff Architect", 220_000.0)):
+            pid = f"{variant[:3]}_{i}"
+            inst_posts[pid] = NormalizedPosting(
+                posting_id=pid,
+                provider="test",
+                provider_id=pid,
+                title_raw=variant,
+                title_normalized=variant.lower(),
+                employer_raw=f"Co {i}",
+                country_code="us",
+                created_at_utc=as_of - timedelta(days=5),
+                snippet_sanitized=f"Salary ${int(sal):,} per year.",
+                salary_min=sal,
+                salary_max=sal,
+                salary_is_predicted=False,
+                currency="USD",
+                query_variant=variant,
+            )
+            inst_exts[pid] = ExtractionRow(
+                posting_id=pid, relevance="relevant", relevance_reason="Match"
+            )
+    inst_analysis = compute_market_analysis(
+        postings=inst_posts,
+        duplicate_records=[],
+        extractions=inst_exts,
+        plan=plan,
+        as_of=as_of,
+        raw_rows_fetched=24,
+        invalid_rows_dropped=0,
+        duplicate_rows_collapsed=0,
+        qa_history=[],
+        expansions_performed=[],
+        pages_fetched=2,
+        failed_pages=0,
+        truncated_retrieval=False,
+        assumptions=[],
+        warnings=[],
+        method_version=METHOD_VERSION,
+    )
+    comp_ins = next(i for i in inst_analysis.insights if i.insight_id == "insight.compensation_band")
+    assert comp_ins.confidence == "Low"
+    assert comp_ins.confidence_detail.capped_or_downgraded_reason is not None
+
+
+@pytest.mark.asyncio
+async def test_201_postings_parallel_vs_sequential_parity_and_exports_and_corrections() -> None:
+    settings = Settings()
+    graph = build_scout_graph(checkpointer=MemorySaver())
+    deps = GraphRuntimeDeps(
+        provider=FixtureJobsProvider(), model=ScriptedScoutModel(), settings=settings
+    )
+
+    st_par = make_initial_state(
+        run_id="par201",
+        profile_id="p1",
+        request_text="High Volume 250 Software Engineer, Austin",
+        constraints={"target_relevant_postings": 205, "max_pages_per_round": 5},
+        sequential_analysis=False,
+    )
+    st_seq = make_initial_state(
+        run_id="par201",
+        profile_id="p1",
+        request_text="High Volume 250 Software Engineer, Austin",
+        constraints={"target_relevant_postings": 205, "max_pages_per_round": 5},
+        sequential_analysis=True,
+    )
+    r_par = await graph.ainvoke(st_par, config={"configurable": {"thread_id": "t_p201", "deps": deps}})
+    r_seq = await graph.ainvoke(st_seq, config={"configurable": {"thread_id": "t_s201", "deps": deps}})
+
+    b_par = MarketBrief.model_validate(r_par["brief"])
+    b_seq = MarketBrief.model_validate(r_seq["brief"])
+    assert b_par.demand.relevant_count >= 201
+    assert b_par.demand.relevant_count == b_seq.demand.relevant_count
+    assert b_par.compensation.median == b_seq.compensation.median
+    assert b_par.compensation.p25 == b_seq.compensation.p25
+    assert b_par.compensation.p75 == b_seq.compensation.p75
+
+    # JSON, Markdown and PDF render from same validated brief with mode & revision
+    j_str = render_brief_json(b_par, "assessment_full")
+    m_str = render_brief_markdown(b_par, "assessment_full")
+    pdf_bytes = render_brief_pdf(b_par, "assessment_full")
+    assert json.loads(j_str)["metadata"]["revision_number"] == 1
+    assert "Offline Demo" in m_str
+    assert pdf_bytes.startswith(b"%PDF-")
+
+    # Client handoff blocked until approved; once approved, omits private Q&A & raw snippets
+    preview_unapproved = build_export_preview(b_par, "client_handoff")
+    assert preview_unapproved.allowed is False
+    approved_brief = b_par.model_copy(
+        update={"metadata": b_par.metadata.model_copy(update={"approval_status": "approved"})}
+    )
+    preview_approved = build_export_preview(approved_brief, "client_handoff")
+    assert preview_approved.allowed is True
+    client_proj = project_brief_for_audience(approved_brief, "client_handoff")
+    assert client_proj.run_notes.qa_history == []
+    assert client_proj.run_notes.client_redaction_applied is True
+    assert all(p.snippet_excerpt is None for p in client_proj.evidence.postings.values())
+
+    # Human correction recomputes into v2 while preserving v1
+    postings_map = {
+        pid: NormalizedPosting.model_validate(v) for pid, v in r_par["postings"].items()
+    }
+    extractions_map = {
+        pid: ExtractionRow.model_validate(v) for pid, v in r_par["analyses"].items()
+    }
+    first_pid = sorted(postings_map.keys())[0]
+    v2_brief, _ov, _audit, diff = apply_human_corrections_and_recompute(
+        base_brief=approved_brief,
+        postings=postings_map,
+        duplicate_records=[],
+        extractions=extractions_map,
+        plan=SearchPlan.model_validate(r_par["plan"]),
+        provider_contract=FIXTURE_CONTRACT,
+        existing_overrides={},
+        corrections=[
+            CorrectionItem(
+                posting_id=first_pid,
+                override_inclusion="excluded",
+                source_reference="P001",
+                reason="Confirmed duplicate contractor posting during client call review.",
+            )
+        ],
+        new_revision_number=2,
+        analyst_note="Excluded confirmed staffing repost.",
+    )
+    assert v2_brief.metadata.revision_number == 2
+    assert v2_brief.metadata.approval_status == "unapproved"  # prior approval invalidated!
+    assert v2_brief.demand.relevant_count == approved_brief.demand.relevant_count - 1
+    assert any("Relevant postings changed" in d for d in diff)
+
+    # Compare incompatible currencies suppresses pay delta
+    r_in = await graph.ainvoke(
+        make_initial_state(run_id="in_1", profile_id="p1", request_text="Data Analyst, Bangalore"),
+        config={"configurable": {"thread_id": "t_cmp_in", "deps": deps}},
+    )
+    b_in = MarketBrief.model_validate(r_in["brief"])
+    cmp_res = compare_brief_revisions(b_in, b_par)
+    pay_row = next(m for m in cmp_res.metrics if "median" in m.metric_name.lower())
+    assert pay_row.comparable is False
+    assert pay_row.delta_display is None
+
+
+def test_security_and_sanitization_primitives() -> None:
+    pw_hash = hash_password("StrongLocalPass!2026")
+    assert pw_hash.startswith("$argon2id$")
+    assert verify_password("StrongLocalPass!2026", pw_hash) is True
+    assert verify_password("WrongPassword", pw_hash) is False
+
+    cleaned_url = sanitize_url_for_logs(
+        "https://api.adzuna.com/v1/api/jobs/us/search/1?app_id=myid123&app_key=mysecret456&what=swe"
+    )
+    assert "myid123" not in cleaned_url
+    assert "mysecret456" not in cleaned_url
+    assert "what=swe" in cleaned_url
+
+    redacted = redact_secrets(
+        "Failed calling sk-ant-api03-supersecretkey12345 with Bearer abcdef123456",
+        extra_secrets=["my_private_seed_token"],
+    )
+    assert "supersecretkey" not in redacted
+    assert "abcdef123456" not in redacted
+
+    minimized = minimize_outbound_text("Contact hiring@acme.com or +1 (512) 555-0199 for role.")
+    assert "hiring@acme.com" not in minimized
+    assert "555-0199" not in minimized
+
+    assert validate_external_link("https://www.adzuna.com/land/ad/123") is not None
+    assert validate_external_link("javascript:alert(1)") is None
+    assert "<script>" not in sanitize_untrusted_ad_text("<script>alert(1)</script><b>SQL</b>")

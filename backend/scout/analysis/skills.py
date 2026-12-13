@@ -139,7 +139,10 @@ _COMPILED_PATTERNS: list[tuple[str, str, re.Pattern[str]]] = []
 for _alias, _canonical in sorted(SKILL_ALIASES.items(), key=lambda kv: len(kv[0]), reverse=True):
     # Special handling for symbols like C++, C#, Next.js, Node.js, A/B testing, CI/CD
     escaped = re.escape(_alias)
-    pattern = re.compile(rf"(?<![A-Za-z0-9_+#.]){escaped}(?![A-Za-z0-9_+#.])", re.IGNORECASE)
+    pattern = re.compile(
+        rf"(?<![A-Za-z0-9_+#.])(?<!\.[A-Za-z0-9]){escaped}(?![A-Za-z0-9_+#])(?!\.[A-Za-z0-9])",
+        re.IGNORECASE,
+    )
     _COMPILED_PATTERNS.append((_alias, _canonical, pattern))
 
 

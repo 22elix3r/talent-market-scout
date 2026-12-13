@@ -1,0 +1,104 @@
+name: talent-market-scout
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${SCOUT_POSTGRES_USER:-scout}
+      POSTGRES_PASSWORD: ${SCOUT_POSTGRES_PASSWORD:-scout_local_dev}
+      POSTGRES_DB: ${SCOUT_POSTGRES_DB:-scout}
+    volumes:
+      - scout_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${SCOUT_POSTGRES_USER:-scout} -d ${SCOUT_POSTGRES_DB:-scout}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - scout_internal
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: talent-market-scout:local
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SCOUT_DATABASE_URL: postgresql+psycopg://${SCOUT_POSTGRES_USER:-scout}:${SCOUT_POSTGRES_PASSWORD:-scout_local_dev}@postgres:5432/${SCOUT_POSTGRES_DB:-scout}
+    command: ["uv", "run", "--no-sync", "alembic", "upgrade", "head"]
+    restart: "no"
+    networks:
+      - scout_internal
+
+  api:
+    image: talent-market-scout:local
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    # Publish ONLY to the local workstation loopback interface
+    ports:
+      - "127.0.0.1:${SCOUT_PORT:-8000}:8000"
+    environment:
+      SCOUT_ENV: local
+      SCOUT_HOST: 127.0.0.1
+      SCOUT_PORT: ${SCOUT_PORT:-8000}
+      SCOUT_DATABASE_URL: postgresql+psycopg://${SCOUT_POSTGRES_USER:-scout}:${SCOUT_POSTGRES_PASSWORD:-scout_local_dev}@postgres:5432/${SCOUT_POSTGRES_DB:-scout}
+      SCOUT_SECRET_KEY: ${SCOUT_SECRET_KEY:-dev-only-change-via-make-setup-0000000000}
+      SCOUT_DEFAULT_MODE: ${SCOUT_DEFAULT_MODE:-offline_demo}
+      SCOUT_ALLOW_LIVE_RESEARCH: ${SCOUT_ALLOW_LIVE_RESEARCH:-false}
+      SCOUT_CLAUDE_MODEL: ${SCOUT_CLAUDE_MODEL:-claude-sonnet-4-20250514}
+      SCOUT_SNIPPET_RETENTION_DAYS: ${SCOUT_SNIPPET_RETENTION_DAYS:-7}
+      SCOUT_RUN_RETENTION_DAYS: ${SCOUT_RUN_RETENTION_DAYS:-30}
+      SCOUT_PAUSE_EXPIRY_HOURS: ${SCOUT_PAUSE_EXPIRY_HOURS:-72}
+      SCOUT_MAX_ROWS_PER_RUN: ${SCOUT_MAX_ROWS_PER_RUN:-300}
+      SCOUT_MAX_MODEL_CALLS_PER_RUN: ${SCOUT_MAX_MODEL_CALLS_PER_RUN:-30}
+      SCOUT_MAX_RUN_COST_USD: ${SCOUT_MAX_RUN_COST_USD:-1.50}
+      SCOUT_MAX_DAILY_COST_USD: ${SCOUT_MAX_DAILY_COST_USD:-10.00}
+      LANGCHAIN_TRACING_V2: "false"
+    # API never receives live provider API keys directly — worker-only credentials boundary
+    networks:
+      - scout_internal
+
+  worker:
+    image: talent-market-scout:local
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    command: ["uv", "run", "--no-sync", "scout", "worker"]
+    environment:
+      SCOUT_ENV: local
+      SCOUT_DATABASE_URL: postgresql+psycopg://${SCOUT_POSTGRES_USER:-scout}:${SCOUT_POSTGRES_PASSWORD:-scout_local_dev}@postgres:5432/${SCOUT_POSTGRES_DB:-scout}
+      SCOUT_SECRET_KEY: ${SCOUT_SECRET_KEY:-dev-only-change-via-make-setup-0000000000}
+      SCOUT_DEFAULT_MODE: ${SCOUT_DEFAULT_MODE:-offline_demo}
+      SCOUT_ALLOW_LIVE_RESEARCH: ${SCOUT_ALLOW_LIVE_RESEARCH:-false}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      SCOUT_CLAUDE_MODEL: ${SCOUT_CLAUDE_MODEL:-claude-sonnet-4-20250514}
+      ADZUNA_APP_ID: ${ADZUNA_APP_ID:-}
+      ADZUNA_APP_KEY: ${ADZUNA_APP_KEY:-}
+      SCOUT_ADZUNA_BASE_URL: ${SCOUT_ADZUNA_BASE_URL:-https://api.adzuna.com}
+      SCOUT_BATCH_SIZE: ${SCOUT_BATCH_SIZE:-25}
+      SCOUT_BATCH_CONCURRENCY: ${SCOUT_BATCH_CONCURRENCY:-3}
+      SCOUT_SEQUENTIAL_ANALYSIS: ${SCOUT_SEQUENTIAL_ANALYSIS:-false}
+      SCOUT_MAX_ROWS_PER_RUN: ${SCOUT_MAX_ROWS_PER_RUN:-300}
+      SCOUT_MAX_MODEL_CALLS_PER_RUN: ${SCOUT_MAX_MODEL_CALLS_PER_RUN:-30}
+      SCOUT_MAX_RUN_COST_USD: ${SCOUT_MAX_RUN_COST_USD:-1.50}
+      SCOUT_MAX_DAILY_COST_USD: ${SCOUT_MAX_DAILY_COST_USD:-10.00}
+      LANGCHAIN_TRACING_V2: "false"
+    networks:
+      - scout_internal
+
+volumes:
+  scout_pgdata:
+
+networks:
+  scout_internal:
+    driver: bridge

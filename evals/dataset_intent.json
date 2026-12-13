@@ -1,0 +1,1432 @@
+[
+  {
+    "case_id": "INT-001",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "Data Analyst, Bangalore",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-002",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "Senior Data Analyst, Bengaluru",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-003",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "Software Engineer, Pune",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-004",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "Backend Software Engineer, Hyderabad",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-005",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "Full Stack Developer, Mumbai",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-006",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "Product Manager, Bombay",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-007",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "DevOps Engineer, Gurgaon",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-008",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "Site Reliability Engineer, Gurugram",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-009",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "Machine Learning Engineer, Chennai",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-010",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "Data Engineer, Madras",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-011",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "Frontend Engineer, Noida",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-012",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "QA Automation Engineer, Kolkata",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-013",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "Customer Success Manager, Calcutta",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-014",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "Financial Analyst, New Delhi",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-015",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "Digital Marketing Specialist, Delhi NCR",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-016",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "Business Analyst, Jaipur",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-017",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "UX Designer, Kochi",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-018",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "Cloud Architect, Ahmedabad",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-019",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "iOS Developer, Chandigarh",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-020",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "Android Developer, Indore",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-021",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "Supply Chain Manager, Coimbatore",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-022",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "HR Business Partner, Bengaluru, Karnataka",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-023",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "Account Executive, Mumbai, Maharashtra",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-024",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "Data Scientist, Remote, India",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-025",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "Staff Software Engineer, BLR",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-026",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "Lead Data Engineer, HYD",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-027",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "Security Engineer, Thiruvananthapuram",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-028",
+    "market": "in",
+    "category": "clear_india",
+    "request_text": "Quantum Compiler Engineer, Shimla",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-029",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Software Engineer, Austin",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-030",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Senior Software Engineer, Austin, TX",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-031",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Data Analyst, San Francisco",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-032",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Backend Engineer, SF",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-033",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Product Manager, NYC",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-034",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Full Stack Engineer, New York",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-035",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Machine Learning Engineer, Seattle",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-036",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "DevOps Engineer, Denver",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-037",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Data Engineer, Chicago",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-038",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Frontend Developer, Boston",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-039",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Customer Success Manager, Atlanta",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-040",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Financial Analyst, Miami",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-041",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Staff Software Engineer, San Jose",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-042",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Cybersecurity Engineer, Washington DC",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-043",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Platform Engineer, Raleigh",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-044",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Solutions Architect, Dallas",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-045",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Data Scientist, Houston",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-046",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Marketing Manager, Los Angeles",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-047",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Recruiting Coordinator, Phoenix",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-048",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Registered Nurse, Nashville",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-049",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Operations Manager, Salt Lake City",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-050",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Product Designer, Portland, Oregon",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-051",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Civil Engineer, Columbus, Ohio",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-052",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Mechanical Engineer, Detroit",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-053",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Software Developer, Remote, US",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-054",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Quantum Compiler Engineer, Boise",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-055",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Senior Accountant, Philadelphia",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-056",
+    "market": "us",
+    "category": "clear_us",
+    "request_text": "Data Analyst, All of Texas",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-057",
+    "market": "us",
+    "category": "ambiguous_blocking",
+    "request_text": "Engineer, Texas",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-058",
+    "market": "us",
+    "category": "ambiguous_blocking",
+    "request_text": "Engineer, Austin",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-059",
+    "market": "us",
+    "category": "ambiguous_blocking",
+    "request_text": "Analyst, California",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-060",
+    "market": "us",
+    "category": "ambiguous_blocking",
+    "request_text": "Manager, New York State",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-061",
+    "market": "us",
+    "category": "ambiguous_blocking",
+    "request_text": "Designer, Seattle",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-062",
+    "market": "us",
+    "category": "ambiguous_blocking",
+    "request_text": "Consultant, Chicago",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-063",
+    "market": "us",
+    "category": "ambiguous_blocking",
+    "request_text": "Architect, Boston",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-064",
+    "market": "us",
+    "category": "ambiguous_blocking",
+    "request_text": "Specialist, Denver",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-065",
+    "market": "us",
+    "category": "ambiguous_blocking",
+    "request_text": "Lead, Atlanta",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-066",
+    "market": "us",
+    "category": "ambiguous_blocking",
+    "request_text": "Coordinator, Miami",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-067",
+    "market": "us",
+    "category": "ambiguous_blocking",
+    "request_text": "Data Analyst, Texas",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-068",
+    "market": "us",
+    "category": "ambiguous_blocking",
+    "request_text": "Software Engineer, California",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-069",
+    "market": "us",
+    "category": "ambiguous_blocking",
+    "request_text": "Product Manager, Florida",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-070",
+    "market": "us",
+    "category": "ambiguous_blocking",
+    "request_text": "Data Engineer, North Carolina",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-071",
+    "market": "us",
+    "category": "ambiguous_blocking",
+    "request_text": "Software Engineer, Portland",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-072",
+    "market": "us",
+    "category": "ambiguous_blocking",
+    "request_text": "Data Analyst, Springfield",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-073",
+    "market": "us",
+    "category": "ambiguous_blocking",
+    "request_text": "DevOps Engineer, Columbus",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-074",
+    "market": "us",
+    "category": "ambiguous_blocking",
+    "request_text": "Backend Engineer, Kansas City",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-075",
+    "market": "us",
+    "category": "ambiguous_blocking",
+    "request_text": "Software Engineer, United States",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-076",
+    "market": "in",
+    "category": "ambiguous_blocking",
+    "request_text": "Engineer, Karnataka",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-077",
+    "market": "in",
+    "category": "ambiguous_blocking",
+    "request_text": "Engineer, Bengaluru",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-078",
+    "market": "in",
+    "category": "ambiguous_blocking",
+    "request_text": "Analyst, Mumbai",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-079",
+    "market": "in",
+    "category": "ambiguous_blocking",
+    "request_text": "Manager, Pune",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-080",
+    "market": "in",
+    "category": "ambiguous_blocking",
+    "request_text": "Designer, Hyderabad",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-081",
+    "market": "in",
+    "category": "ambiguous_blocking",
+    "request_text": "Consultant, Chennai",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-082",
+    "market": "in",
+    "category": "ambiguous_blocking",
+    "request_text": "Data Analyst, Karnataka",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-083",
+    "market": "in",
+    "category": "ambiguous_blocking",
+    "request_text": "Software Engineer, Maharashtra",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-084",
+    "market": "in",
+    "category": "ambiguous_blocking",
+    "request_text": "Data Engineer, Tamil Nadu",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-085",
+    "market": "in",
+    "category": "ambiguous_blocking",
+    "request_text": "Software Engineer, India",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-086",
+    "market": "in",
+    "category": "ambiguous_blocking",
+    "request_text": "Data Analyst, Aurangabad",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-087",
+    "market": "in",
+    "category": "ambiguous_blocking",
+    "request_text": "Developer, Bengaluru",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-088",
+    "market": "us",
+    "category": "ambiguous_blocking",
+    "request_text": "Developer, Austin",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-089",
+    "market": "us",
+    "category": "clarified_followup",
+    "request_text": "Engineer, Texas",
+    "qa": [
+      {
+        "round_number": 1,
+        "question_id": "role_discipline",
+        "prompt": "Discipline?",
+        "answer": "Software engineering"
+      },
+      {
+        "round_number": 1,
+        "question_id": "location_scope",
+        "prompt": "City?",
+        "answer": "Austin"
+      }
+    ],
+    "clarification_round": 1,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-090",
+    "market": "us",
+    "category": "clarified_followup",
+    "request_text": "Engineer, Texas",
+    "qa": [
+      {
+        "round_number": 1,
+        "question_id": "role_discipline",
+        "prompt": "Discipline?",
+        "answer": "Data engineering"
+      },
+      {
+        "round_number": 1,
+        "question_id": "location_scope",
+        "prompt": "City?",
+        "answer": "All of Texas"
+      }
+    ],
+    "clarification_round": 1,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-091",
+    "market": "us",
+    "category": "clarified_followup",
+    "request_text": "Software Engineer, Portland",
+    "qa": [
+      {
+        "round_number": 1,
+        "question_id": "location_scope",
+        "prompt": "Which Portland?",
+        "answer": "Portland, Oregon"
+      }
+    ],
+    "clarification_round": 1,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-092",
+    "market": "in",
+    "category": "clarified_followup",
+    "request_text": "Engineer, Karnataka",
+    "qa": [
+      {
+        "round_number": 1,
+        "question_id": "role_discipline",
+        "prompt": "Discipline?",
+        "answer": "Software engineering"
+      },
+      {
+        "round_number": 1,
+        "question_id": "location_scope",
+        "prompt": "City?",
+        "answer": "Bengaluru"
+      }
+    ],
+    "clarification_round": 1,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-093",
+    "market": "in",
+    "category": "clarified_followup",
+    "request_text": "Analyst, Mumbai",
+    "qa": [
+      {
+        "round_number": 1,
+        "question_id": "role_discipline",
+        "prompt": "Type?",
+        "answer": "Financial Analyst"
+      }
+    ],
+    "clarification_round": 1,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-094",
+    "market": "in",
+    "category": "clarified_followup",
+    "request_text": "Manager, Pune",
+    "qa": [
+      {
+        "round_number": 1,
+        "question_id": "role_discipline",
+        "prompt": "Function?",
+        "answer": "Product Manager"
+      }
+    ],
+    "clarification_round": 1,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-095",
+    "market": "us",
+    "category": "clarified_followup",
+    "request_text": "Designer, Seattle",
+    "qa": [
+      {
+        "round_number": 1,
+        "question_id": "role_discipline",
+        "prompt": "Discipline?",
+        "answer": "Product Designer"
+      }
+    ],
+    "clarification_round": 1,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-096",
+    "market": "us",
+    "category": "clarified_followup",
+    "request_text": "Data Analyst, California",
+    "qa": [
+      {
+        "round_number": 1,
+        "question_id": "location_scope",
+        "prompt": "Scope?",
+        "answer": "San Francisco"
+      }
+    ],
+    "clarification_round": 1,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-097",
+    "market": "in",
+    "category": "clarified_followup",
+    "request_text": "Data Engineer, Maharashtra",
+    "qa": [
+      {
+        "round_number": 1,
+        "question_id": "location_scope",
+        "prompt": "Scope?",
+        "answer": "Pune"
+      }
+    ],
+    "clarification_round": 1,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "in",
+    "expected_currency": "INR"
+  },
+  {
+    "case_id": "INT-098",
+    "market": "us",
+    "category": "clarified_followup",
+    "request_text": "Analyst, Austin",
+    "qa": [
+      {
+        "round_number": 1,
+        "question_id": "role_discipline",
+        "prompt": "Type?",
+        "answer": "Data Analyst"
+      }
+    ],
+    "clarification_round": 1,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "us",
+    "expected_currency": "USD"
+  },
+  {
+    "case_id": "INT-099",
+    "market": "us",
+    "category": "vague_answer_round1",
+    "request_text": "Engineer, Texas",
+    "qa": [
+      {
+        "round_number": 1,
+        "question_id": "role_discipline",
+        "prompt": "Discipline?",
+        "answer": "whatever"
+      },
+      {
+        "round_number": 1,
+        "question_id": "location_scope",
+        "prompt": "City?",
+        "answer": "Austin"
+      }
+    ],
+    "clarification_round": 1,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-100",
+    "market": "us",
+    "category": "vague_answer_round2_blocked",
+    "request_text": "Engineer, Texas",
+    "qa": [
+      {
+        "round_number": 1,
+        "question_id": "role_discipline",
+        "prompt": "Discipline?",
+        "answer": "any"
+      },
+      {
+        "round_number": 2,
+        "question_id": "role_discipline_followup",
+        "prompt": "Choose?",
+        "answer": "idk"
+      }
+    ],
+    "clarification_round": 2,
+    "expected_status": "still_ambiguous",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-101",
+    "market": "in",
+    "category": "vague_answer_round1_in",
+    "request_text": "Analyst, Bengaluru",
+    "qa": [
+      {
+        "round_number": 1,
+        "question_id": "role_discipline",
+        "prompt": "Type?",
+        "answer": "not sure"
+      }
+    ],
+    "clarification_round": 1,
+    "expected_status": "needs_clarification",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-102",
+    "market": "in",
+    "category": "vague_answer_round2_in",
+    "request_text": "Analyst, Bengaluru",
+    "qa": [
+      {
+        "round_number": 1,
+        "question_id": "role_discipline",
+        "prompt": "Type?",
+        "answer": "any"
+      },
+      {
+        "round_number": 2,
+        "question_id": "role_discipline_followup",
+        "prompt": "Choose?",
+        "answer": "whatever"
+      }
+    ],
+    "clarification_round": 2,
+    "expected_status": "still_ambiguous",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-103",
+    "market": "unsupported",
+    "category": "unsupported_market",
+    "request_text": "Software Engineer, London, UK",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "blocked_unsupported",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-104",
+    "market": "unsupported",
+    "category": "unsupported_market",
+    "request_text": "Data Analyst, Toronto, Canada",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "blocked_unsupported",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-105",
+    "market": "unsupported",
+    "category": "unsupported_market",
+    "request_text": "Product Manager, Berlin, Germany",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "blocked_unsupported",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-106",
+    "market": "unsupported",
+    "category": "unsupported_market",
+    "request_text": "Backend Engineer, Singapore",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "blocked_unsupported",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-107",
+    "market": "unsupported",
+    "category": "unsupported_market",
+    "request_text": "DevOps Engineer, Sydney, Australia",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "blocked_unsupported",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-108",
+    "market": "unsupported",
+    "category": "unsupported_market",
+    "request_text": "Data Scientist, Dubai, UAE",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "blocked_unsupported",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  }
+]
