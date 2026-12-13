@@ -10,7 +10,9 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol, TypeVar
 
 from langchain_anthropic import ChatAnthropic
+from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_google_genai import ChatGoogleGenerativeAI
 from pydantic import BaseModel, ValidationError
 
 from scout.analysis.compensation import parse_pay_mention_from_text
@@ -129,28 +131,17 @@ class ScoutModelClient(Protocol):
 
 
 # ---------------------------------------------------------------------------
-# Live Claude Client (langchain-anthropic)
+# Live LangChain Model Adapters (Google Gemini & Anthropic Claude)
 # ---------------------------------------------------------------------------
 
 
-class AnthropicScoutModel:
-    """Production Claude adapter using ChatAnthropic.bind_tools and Pydantic structured output."""
+class _BaseLangChainScoutModel:
+    """Shared LangChain adapter using bind_tools([search_jobs]) and Pydantic structured output."""
 
-    def __init__(self, settings: Settings) -> None:
-        api_key = settings.anthropic_api_key.get_secret_value().strip()
-        if not api_key:
-            raise ValueError("ANTHROPIC_API_KEY is required for Live Research mode.")
-        self._model_id = settings.scout_claude_model
-        self._chat = ChatAnthropic(
-            model_name=self._model_id,
-            api_key=api_key,  # type: ignore[arg-type]
-            temperature=0.0,
-            max_tokens_to_sample=4096,
-            timeout=settings.scout_http_read_timeout_sec,
-            max_retries=settings.scout_http_max_transient_retries,
-            stop=None,
-        )
-        self._tool_bound = self._chat.bind_tools([search_jobs])
+    def __init__(self, *, model_id: str, chat: BaseChatModel) -> None:
+        self._model_id = model_id
+        self._chat = chat
+        self._tool_bound = chat.bind_tools([search_jobs])
 
     @property
     def model_id(self) -> str:
@@ -382,6 +373,43 @@ class AnthropicScoutModel:
             system_prompt=COMPOSE_SYSTEM_PROMPT,
             user_prompt=json.dumps(payload, ensure_ascii=False),
         )
+
+
+class GeminiScoutModel(_BaseLangChainScoutModel):
+    """Production Google Gemini adapter via langchain-google-genai (free tier supported)."""
+
+    def __init__(self, settings: Settings) -> None:
+        api_key = settings.resolved_gemini_api_key
+        if not api_key:
+            raise ValueError("GEMINI_API_KEY (or GOOGLE_API_KEY) is required for Gemini live mode.")
+        chat = ChatGoogleGenerativeAI(
+            model=settings.scout_gemini_model,
+            google_api_key=api_key,
+            temperature=0.0,
+            max_output_tokens=4096,
+            timeout=settings.scout_http_read_timeout_sec,
+            max_retries=settings.scout_http_max_transient_retries,
+        )
+        super().__init__(model_id=settings.scout_gemini_model, chat=chat)
+
+
+class AnthropicScoutModel(_BaseLangChainScoutModel):
+    """Production Anthropic Claude adapter via langchain-anthropic."""
+
+    def __init__(self, settings: Settings) -> None:
+        api_key = settings.anthropic_api_key.get_secret_value().strip()
+        if not api_key:
+            raise ValueError("ANTHROPIC_API_KEY is required for Anthropic Claude live mode.")
+        chat = ChatAnthropic(
+            model_name=settings.scout_claude_model,
+            api_key=api_key,  # type: ignore[arg-type]
+            temperature=0.0,
+            max_tokens_to_sample=4096,
+            timeout=settings.scout_http_read_timeout_sec,
+            max_retries=settings.scout_http_max_transient_retries,
+            stop=None,
+        )
+        super().__init__(model_id=settings.scout_claude_model, chat=chat)
 
 
 # ---------------------------------------------------------------------------
@@ -1327,7 +1355,7 @@ def _classify_posting_relevance(
 
 
 def build_model_client(mode: str, settings: Settings) -> ScoutModelClient:
-    """Explicit mode gate: offline_demo -> ScriptedScoutModel; live_research -> AnthropicScoutModel.
+    """Explicit mode gate: offline_demo -> ScriptedScoutModel; live_research -> Gemini or Claude.
 
     NEVER silently falls back from live_research to offline fixtures!
     """
@@ -1338,5 +1366,7 @@ def build_model_client(mode: str, settings: Settings) -> ScoutModelClient:
             raise ValueError(
                 "Live Research mode is disabled in local settings (SCOUT_ALLOW_LIVE_RESEARCH=false)."
             )
+        if settings.resolved_llm_provider == "gemini":
+            return GeminiScoutModel(settings)
         return AnthropicScoutModel(settings)
     raise ValueError(f"Unsupported execution mode: '{mode}'.")

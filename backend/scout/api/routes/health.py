@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -76,9 +77,34 @@ async def readyz(
 
 @router.get("/api/v1/config", tags=["ops"])
 async def public_config(
+    db: DatabaseManager = Depends(get_app_db),
     settings: Settings = Depends(get_app_settings),
 ) -> dict[str, Any]:
     """Public mode & outbound-data transparency disclosure (zero secrets)."""
+    worker_live_ready: bool | None = None
+    worker_provider: str | None = None
+    worker_model: str | None = None
+    with contextlib.suppress(Exception):
+        async with db.session() as session:
+            hb = (
+                (
+                    await session.execute(
+                        select(WorkerHeartbeatRow).order_by(
+                            WorkerHeartbeatRow.last_heartbeat_at.desc()
+                        )
+                    )
+                )
+                .scalars()
+                .first()
+            )
+            if hb is not None and isinstance(hb.metadata_json, dict):
+                if "live_credentials_configured" in hb.metadata_json:
+                    worker_live_ready = bool(hb.metadata_json["live_credentials_configured"])
+                if hb.metadata_json.get("live_llm_provider"):
+                    worker_provider = str(hb.metadata_json["live_llm_provider"])
+                if hb.metadata_json.get("live_model_id"):
+                    worker_model = str(hb.metadata_json["live_model_id"])
+
     return {
         "default_mode": settings.scout_default_mode,
         "supported_markets": [
@@ -97,7 +123,11 @@ async def public_config(
             "run_days": settings.scout_run_retention_days,
             "pause_hours": settings.scout_pause_expiry_hours,
         },
-        "modes": settings.public_outbound_disclosure(),
+        "modes": settings.public_outbound_disclosure(
+            worker_live_ready=worker_live_ready,
+            worker_llm_provider=worker_provider,
+            worker_model_id=worker_model,
+        ),
     }
 
 

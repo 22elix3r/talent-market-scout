@@ -24,6 +24,21 @@ class ModelPricing:
 
 # Versioned pricing table; unknown models report None ("unknown") rather than fabricated spend.
 MODEL_PRICING_TABLE: dict[str, ModelPricing] = {
+    "gemini-2.5-flash": ModelPricing(
+        model_id="gemini-2.5-flash",
+        input_per_million_usd=0.0,
+        output_per_million_usd=0.0,
+    ),
+    "gemini-2.5-pro": ModelPricing(
+        model_id="gemini-2.5-pro",
+        input_per_million_usd=1.25,
+        output_per_million_usd=10.00,
+    ),
+    "gemini-2.0-flash": ModelPricing(
+        model_id="gemini-2.0-flash",
+        input_per_million_usd=0.0,
+        output_per_million_usd=0.0,
+    ),
     "claude-sonnet-4-20250514": ModelPricing(
         model_id="claude-sonnet-4-20250514",
         input_per_million_usd=3.00,
@@ -97,6 +112,10 @@ class Settings(BaseSettings):
     scout_allow_live_research: bool = False
 
     # Live provider credentials (worker-only at runtime)
+    scout_llm_provider: Literal["auto", "gemini", "anthropic"] = "auto"
+    gemini_api_key: SecretStr = SecretStr("")
+    google_api_key: SecretStr = SecretStr("")
+    scout_gemini_model: str = "gemini-2.5-flash"
     anthropic_api_key: SecretStr = SecretStr("")
     scout_claude_model: str = "claude-sonnet-4-20250514"
     adzuna_app_id: SecretStr = SecretStr("")
@@ -151,21 +170,88 @@ class Settings(BaseSettings):
         return url
 
     @property
+    def resolved_gemini_api_key(self) -> str:
+        """Return configured Gemini API key (accepts either GEMINI_API_KEY or GOOGLE_API_KEY)."""
+        return (
+            self.gemini_api_key.get_secret_value().strip()
+            or self.google_api_key.get_secret_value().strip()
+        )
+
+    @property
+    def resolved_llm_provider(self) -> Literal["gemini", "anthropic"]:
+        """Resolve active live LLM provider (explicit setting, else auto-detect from keys)."""
+        if self.scout_llm_provider == "gemini":
+            return "gemini"
+        if self.scout_llm_provider == "anthropic":
+            return "anthropic"
+        if self.resolved_gemini_api_key:
+            return "gemini"
+        if self.anthropic_api_key.get_secret_value().strip():
+            return "anthropic"
+        return "gemini"
+
+    @property
+    def active_live_model_id(self) -> str:
+        """Return configured model ID for the active live LLM provider."""
+        if self.resolved_llm_provider == "gemini":
+            return self.scout_gemini_model
+        return self.scout_claude_model
+
+    @property
     def live_credentials_configured(self) -> bool:
-        """True when all live provider credentials are present and non-empty."""
-        return bool(
-            self.anthropic_api_key.get_secret_value().strip()
-            and self.adzuna_app_id.get_secret_value().strip()
+        """True when Adzuna keys and the active LLM provider key are configured."""
+        has_adzuna = bool(
+            self.adzuna_app_id.get_secret_value().strip()
             and self.adzuna_app_key.get_secret_value().strip()
         )
+        if not has_adzuna:
+            return False
+        if self.resolved_llm_provider == "gemini":
+            return bool(self.resolved_gemini_api_key)
+        return bool(self.anthropic_api_key.get_secret_value().strip())
 
     @property
     def live_research_ready(self) -> bool:
         """True only when live mode is explicitly enabled AND keys exist."""
         return self.scout_allow_live_research and self.live_credentials_configured
 
-    def public_outbound_disclosure(self) -> dict[str, object]:
+    def public_outbound_disclosure(
+        self,
+        worker_live_ready: bool | None = None,
+        worker_llm_provider: str | None = None,
+        worker_model_id: str | None = None,
+    ) -> dict[str, object]:
         """Describe outbound destinations and fields sent in live mode (no secrets)."""
+        provider_kind = worker_llm_provider or self.resolved_llm_provider
+        model_id = worker_model_id or self.active_live_model_id
+        llm_dest = (
+            {
+                "provider": "Google Gemini",
+                "endpoint": "https://generativelanguage.googleapis.com/v1beta/models",
+                "fields_sent": [
+                    "minimized_hiring_request_without_contact_pii",
+                    "clarification_answers",
+                    "stripped_job_titles_and_snippets_for_extraction",
+                    "computed_fact_ids_for_brief_phrasing",
+                ],
+            }
+            if provider_kind == "gemini"
+            else {
+                "provider": "Anthropic Claude",
+                "endpoint": "https://api.anthropic.com/v1/messages",
+                "fields_sent": [
+                    "minimized_hiring_request_without_contact_pii",
+                    "clarification_answers",
+                    "stripped_job_titles_and_snippets_for_extraction",
+                    "computed_fact_ids_for_brief_phrasing",
+                ],
+            }
+        )
+        creds_ready = (
+            bool(worker_live_ready)
+            if worker_live_ready is not None
+            else self.live_credentials_configured
+        )
         return {
             "offline_demo": {
                 "outbound_network": False,
@@ -178,9 +264,10 @@ class Settings(BaseSettings):
             },
             "live_research": {
                 "enabled": self.scout_allow_live_research,
-                "credentials_configured": self.live_credentials_configured,
-                "ready": self.live_research_ready,
-                "model_id": self.scout_claude_model,
+                "credentials_configured": creds_ready,
+                "ready": self.scout_allow_live_research and creds_ready,
+                "llm_provider": provider_kind,
+                "model_id": model_id,
                 "destinations": [
                     {
                         "provider": "Adzuna Search API",
@@ -197,16 +284,7 @@ class Settings(BaseSettings):
                         ],
                         "attribution": "Powered by The Adzuna API (https://www.adzuna.co.uk/)",
                     },
-                    {
-                        "provider": "Anthropic Claude",
-                        "endpoint": "https://api.anthropic.com/v1/messages",
-                        "fields_sent": [
-                            "minimized_hiring_request_without_contact_pii",
-                            "clarification_answers",
-                            "stripped_job_titles_and_snippets_for_extraction",
-                            "computed_fact_ids_for_brief_phrasing",
-                        ],
-                    },
+                    llm_dest,
                 ],
                 "limits": {
                     "max_rows_per_run": self.scout_max_rows_per_run,

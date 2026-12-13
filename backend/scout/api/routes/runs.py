@@ -36,7 +36,13 @@ from scout.contracts.brief import MarketBrief
 from scout.contracts.graph_io import ClarifyingQuestion, SearchPlan
 from scout.settings import Settings
 from scout.storage.database import DatabaseManager
-from scout.storage.models import BriefRevisionRow, HumanCorrectionRow, RunRow, SourceObservationRow
+from scout.storage.models import (
+    BriefRevisionRow,
+    HumanCorrectionRow,
+    RunRow,
+    SourceObservationRow,
+    WorkerHeartbeatRow,
+)
 from scout.storage.preferences import PreferenceStoreService
 from scout.storage.repositories import (
     RepositoryError,
@@ -197,11 +203,32 @@ async def _validate_mode_and_admit(
                 message="Live Research mode is disabled in local settings (SCOUT_ALLOW_LIVE_RESEARCH=false).",
                 recovery_action="Enable SCOUT_ALLOW_LIVE_RESEARCH=true with valid API keys in .env, or choose Offline Demo.",
             )
-        if not settings.live_credentials_configured:
+        worker_creds_ok = settings.live_credentials_configured
+        if not worker_creds_ok:
+            # In Docker Compose, provider keys live strictly in the worker container;
+            # check the latest worker heartbeat readiness metadata without exposing secrets to API.
+            async with db.session() as session:
+                hb = (
+                    (
+                        await session.execute(
+                            select(WorkerHeartbeatRow).order_by(
+                                WorkerHeartbeatRow.last_heartbeat_at.desc()
+                            )
+                        )
+                    )
+                    .scalars()
+                    .first()
+                )
+                if hb is not None and isinstance(hb.metadata_json, dict):
+                    worker_creds_ok = bool(hb.metadata_json.get("live_credentials_configured"))
+        if not worker_creds_ok:
             raise_api_error(
                 status_code=400,
                 error_code="live_credentials_missing",
-                message="Live Research requires ANTHROPIC_API_KEY, ADZUNA_APP_ID and ADZUNA_APP_KEY.",
+                message=(
+                    "Live Research requires GEMINI_API_KEY (or ANTHROPIC_API_KEY) plus "
+                    "ADZUNA_APP_ID and ADZUNA_APP_KEY in the worker environment."
+                ),
                 recovery_action="Configure live credentials in .env (offline demo remains available without keys).",
             )
         async with db.session() as session:

@@ -61,6 +61,7 @@ export interface PublicConfigResponse {
       enabled: boolean;
       credentials_configured: boolean;
       ready: boolean;
+      llm_provider?: "gemini" | "anthropic";
       model_id: string;
       destinations: {
         provider: string;

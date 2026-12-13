@@ -262,7 +262,9 @@ async def test_tool_call_validation_corrective_turn_and_failure() -> None:
     # 2. Always invalid out-of-scope tool call -> fails planning cleanly, zero provider calls!
     deps_fail = _deps(model=ScriptedScoutModel(inject_always_invalid_tool=True))
     res_fail = await graph.ainvoke(
-        make_initial_state(run_id="tc_fail", profile_id="p", request_text="Data Analyst, Bangalore"),
+        make_initial_state(
+            run_id="tc_fail", profile_id="p", request_text="Data Analyst, Bangalore"
+        ),
         config={"configurable": {"thread_id": "t_tc_fail", "deps": deps_fail}},
     )
     assert res_fail["outcome"] == "failed"
@@ -280,7 +282,9 @@ async def test_missing_batch_id_retry_and_bad_brief_draft_fallback() -> None:
         )
     )
     res = await graph.ainvoke(
-        make_initial_state(run_id="repair_1", profile_id="p", request_text="Data Analyst, Bangalore"),
+        make_initial_state(
+            run_id="repair_1", profile_id="p", request_text="Data Analyst, Bangalore"
+        ),
         config={"configurable": {"thread_id": "t_repair_1", "deps": deps}},
     )
     brief = MarketBrief.model_validate(res["brief"])
@@ -334,7 +338,9 @@ async def test_provider_errors_distinguished_from_empty_search() -> None:
     # 4. 401 auth failure -> non-retryable failed
     r_auth = await graph.ainvoke(
         make_initial_state(
-            run_id="auth_1", profile_id="p", request_text="__simulate_auth_error__ Analyst, Bangalore"
+            run_id="auth_1",
+            profile_id="p",
+            request_text="__simulate_auth_error__ Analyst, Bangalore",
         ),
         config={"configurable": {"thread_id": "t_auth", "deps": deps}},
     )
@@ -343,7 +349,9 @@ async def test_provider_errors_distinguished_from_empty_search() -> None:
 
 def test_routing_edges_and_reducers_directly() -> None:
     assert route_after_interpret({"intent": {"status": "clear"}}) == "draft_plan"
-    assert route_after_interpret({"intent": {"status": "needs_clarification"}}) == "clarify_interrupt"
+    assert (
+        route_after_interpret({"intent": {"status": "needs_clarification"}}) == "clarify_interrupt"
+    )
     assert route_after_interpret({"intent": {"status": "blocked_unsupported"}}) == "blocked_return"
     assert route_after_plan({"request": {"review_plan_before_search": True}}) == "review_interrupt"
     assert route_after_plan({"request": {"review_plan_before_search": False}}) == "select_search"
@@ -368,11 +376,20 @@ def test_routing_edges_and_reducers_directly() -> None:
         lookback_days=30,
         currency="INR",
     )
-    _, err_tool = validate_tool_call_against_plan("web_scrape", {}, plan, ["Data Analyst"], 30, set(), 0, 6)
+    _, err_tool = validate_tool_call_against_plan(
+        "web_scrape", {}, plan, ["Data Analyst"], 30, set(), 0, 6
+    )
     assert err_tool and "Invented" in err_tool
     _, err_country = validate_tool_call_against_plan(
         "search_jobs",
-        {"country": "us", "query": "Data Analyst", "location": "Bengaluru", "max_days_old": 30, "page": 1, "page_size": 50},
+        {
+            "country": "us",
+            "query": "Data Analyst",
+            "location": "Bengaluru",
+            "max_days_old": 30,
+            "page": 1,
+            "page_size": 50,
+        },
         plan,
         ["Data Analyst"],
         30,
@@ -423,7 +440,10 @@ async def test_adzuna_adapter_contract_quarantine_and_errors() -> None:
                             "title": "Data Analyst",
                             "description": "SQL and Python",
                             "company": {"display_name": "Razorpay"},
-                            "location": {"display_name": "Bengaluru", "area": ["India", "Karnataka"]},
+                            "location": {
+                                "display_name": "Bengaluru",
+                                "area": ["India", "Karnataka"],
+                            },
                             "created": "2026-12-10T10:00:00Z",
                             "redirect_url": "https://www.adzuna.in/land/ad/adz-1",
                             "salary_min": 1200000,
@@ -466,3 +486,36 @@ async def test_adzuna_adapter_contract_quarantine_and_errors() -> None:
             await provider_cb.search_page("us", "Software Engineer", "Austin", 30, 3, 50, "fp4")
         with pytest.raises(ProviderCircuitOpenError):
             await provider_cb.search_page("us", "Software Engineer", "Austin", 30, 3, 50, "fp5")
+
+
+def test_gemini_and_anthropic_provider_selection_and_key_redaction() -> None:
+    from scout.providers.llm import AnthropicScoutModel, GeminiScoutModel, build_model_client
+    from scout.security import redact_secrets
+
+    gem_settings = Settings(
+        scout_allow_live_research=True,
+        scout_llm_provider="gemini",
+        gemini_api_key="AIzaSyFakeTestKeyForUnitVerification1234567",
+        adzuna_app_id="adz_id",
+        adzuna_app_key="adz_key",
+    )
+    assert gem_settings.resolved_llm_provider == "gemini"
+    assert gem_settings.live_research_ready is True
+    gem_model = build_model_client("live_research", gem_settings)
+    assert isinstance(gem_model, GeminiScoutModel)
+    assert gem_model.model_id == "gemini-2.5-flash"
+
+    ant_settings = Settings(
+        scout_allow_live_research=True,
+        scout_llm_provider="anthropic",
+        anthropic_api_key="sk-ant-fake-unit-test-key-123456",
+        adzuna_app_id="adz_id",
+        adzuna_app_key="adz_key",
+    )
+    assert ant_settings.resolved_llm_provider == "anthropic"
+    ant_model = build_model_client("live_research", ant_settings)
+    assert isinstance(ant_model, AnthropicScoutModel)
+
+    redacted = redact_secrets("Error calling AIzaSyFakeTestKeyForUnitVerification1234567")
+    assert "AIzaSyFakeTest" not in redacted
+    assert "[REDACTED_GEMINI_KEY]" in redacted

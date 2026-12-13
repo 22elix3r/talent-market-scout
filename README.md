@@ -24,7 +24,7 @@ Every recruiting campaign begins with the same client questions: *What title sho
 | Mode | Default | Keys Required | Outbound Network | Behavior |
 |---|---|---|---|---|
 | **Offline Demo** | Yes | None | Zero | Runs the complete LangGraph workflow, PostgreSQL checkpoints/store, worker queue, pause/resume protocol, calculators, evidence drawer, and exports using deterministic synthetic fixtures. |
-| **Live Research** | Opt-in per run | `ANTHROPIC_API_KEY`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | Adzuna + Anthropic Claude | Requires `SCOUT_ALLOW_LIVE_RESEARCH=true` and explicit per-run UI disclosure acknowledgement. Credentials are mounted in the worker container only. A live failure **never** silently switches to fixtures. |
+| **Live Research** | Opt-in per run | `GEMINI_API_KEY` (or `ANTHROPIC_API_KEY`), `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | Adzuna + Google Gemini or Anthropic Claude | Requires `SCOUT_ALLOW_LIVE_RESEARCH=true` and explicit per-run UI disclosure acknowledgement. Credentials are mounted in the worker container only. A live failure **never** silently switches to fixtures. |
 
 ---
 
@@ -52,7 +52,7 @@ flowchart TD
     P --> Q["render_outputs (JSON + Markdown + PDF)"]
 ```
 
-Tested Claude model ID recorded in configuration: `claude-sonnet-4-20250514` (`SCOUT_CLAUDE_MODEL`).
+Configured live models: `gemini-2.5-flash` (`SCOUT_GEMINI_MODEL`, free-tier friendly) and `claude-sonnet-4-20250514` (`SCOUT_CLAUDE_MODEL`).
 
 ---
 

@@ -29,6 +29,7 @@ _PHONE_RE = re.compile(
     r"(?<!\w)(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{3}\)?[\s.-]?)\d{3}[\s.-]?\d{4}(?!\w)"
 )
 _ANTHROPIC_KEY_RE = re.compile(r"sk-ant-[A-Za-z0-9\-_]{10,}")
+_GOOGLE_KEY_RE = re.compile(r"AIza[0-9A-Za-z\-_]{25,}")
 _BEARER_RE = re.compile(r"(?i)(bearer\s+)[A-Za-z0-9\-._~+/]+=*")
 _URL_SECRET_RE = re.compile(
     r"([?&](?:app_id|app_key|api_key|token|secret|password)=)[^&\s\"']+",
@@ -98,6 +99,7 @@ def sanitize_url_for_logs(url: str) -> str:
 def redact_secrets(text: str, extra_secrets: list[str] | None = None) -> str:
     """Redact API keys, bearer tokens, Adzuna query params and explicit secrets from logs."""
     result = _ANTHROPIC_KEY_RE.sub("[REDACTED_ANTHROPIC_KEY]", text)
+    result = _GOOGLE_KEY_RE.sub("[REDACTED_GEMINI_KEY]", result)
     result = _BEARER_RE.sub(r"\1[REDACTED]", result)
     result = _URL_SECRET_RE.sub(r"\1[REDACTED]", result)
     if extra_secrets:

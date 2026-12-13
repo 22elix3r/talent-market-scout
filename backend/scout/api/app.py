@@ -120,6 +120,8 @@ def create_app(
     @app.exception_handler(Exception)
     async def generic_exception_handler(_request: Request, exc: Exception) -> JSONResponse:
         secrets = [
+            cfg.gemini_api_key.get_secret_value(),
+            cfg.google_api_key.get_secret_value(),
             cfg.anthropic_api_key.get_secret_value(),
             cfg.adzuna_app_id.get_secret_value(),
             cfg.adzuna_app_key.get_secret_value(),

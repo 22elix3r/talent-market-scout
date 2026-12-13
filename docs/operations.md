@@ -39,10 +39,15 @@ docker compose exec -T api uv run --no-sync scout owner init
 
 By default Scout starts in **Offline Demo** mode (`SCOUT_ALLOW_LIVE_RESEARCH=false`). To enable **Live Research**:
 
-1. Edit `.env` (never commit `.env`!) and set:
+1. Edit `.env` (never commit `.env`!) and set either Google Gemini (free tier supported) or Anthropic Claude alongside your Adzuna credentials:
    ```dotenv
    SCOUT_ALLOW_LIVE_RESEARCH=true
-   ANTHROPIC_API_KEY=sk-ant-...
+   SCOUT_LLM_PROVIDER=gemini
+   GEMINI_API_KEY=AIza...
+   SCOUT_GEMINI_MODEL=gemini-2.5-flash
+   # Or use Claude:
+   # SCOUT_LLM_PROVIDER=anthropic
+   # ANTHROPIC_API_KEY=sk-ant-...
    ADZUNA_APP_ID=...
    ADZUNA_APP_KEY=...
    ```

@@ -47,6 +47,10 @@ export function RequestForm({
   const [liveAck, setLiveAck] = useState(false);
 
   const liveReady = Boolean(config?.modes.live_research.ready);
+  const liveLlmName =
+    config?.modes.live_research.llm_provider === "anthropic"
+      ? "Anthropic Claude"
+      : "Google Gemini";
 
   function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -136,8 +140,8 @@ export function RequestForm({
             </span>
           </div>
           <p className="mt-1 text-xs text-slate-600">
-            Sends approved search terms to Adzuna and minimized inputs to Claude. Never silently
-            switches to fixtures if a live provider fails.
+            Sends approved search terms to Adzuna and minimized inputs to {liveLlmName}. Never
+            silently switches to fixtures if a live provider fails.
           </p>
         </button>
       </div>
@@ -152,7 +156,7 @@ export function RequestForm({
               <p className="text-xs leading-relaxed">
                 This run will send approved job query terms to{" "}
                 <strong>Adzuna Search API</strong> and stripped request/snippet fields (with emails
-                and phone numbers redacted) to <strong>Anthropic Claude</strong> (
+                and phone numbers redacted) to <strong>{liveLlmName}</strong> (
                 <code className="font-mono-code">{config?.modes.live_research.model_id}</code>).
                 Enforced ceilings: max{" "}
                 {config?.modes.live_research.limits.max_rows_per_run ?? 300} rows,{" "}
@@ -174,8 +178,8 @@ export function RequestForm({
                   className="rounded border-amber-500"
                 />
                 <span>
-                  I understand outbound search terms and minimized text will be sent to Adzuna and
-                  Claude.
+                  I understand outbound search terms and minimized text will be sent to Adzuna and{" "}
+                  {liveLlmName}.
                 </span>
               </label>
             </div>

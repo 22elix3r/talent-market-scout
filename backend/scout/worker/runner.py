@@ -122,7 +122,12 @@ class ScoutWorker:
                         session,
                         worker_id=self.worker_id,
                         active_jobs=self._active_jobs,
-                        metadata={"pid": os.getpid()},
+                        metadata={
+                            "pid": os.getpid(),
+                            "live_credentials_configured": self.settings.live_credentials_configured,
+                            "live_llm_provider": self.settings.resolved_llm_provider,
+                            "live_model_id": self.settings.active_live_model_id,
+                        },
                     )
                     await session.commit()
             except Exception as exc:
@@ -693,6 +698,8 @@ class ScoutWorker:
 
     def _safe_error_message(self, exc: Exception) -> str:
         secrets = [
+            self.settings.gemini_api_key.get_secret_value(),
+            self.settings.google_api_key.get_secret_value(),
             self.settings.anthropic_api_key.get_secret_value(),
             self.settings.adzuna_app_id.get_secret_value(),
             self.settings.adzuna_app_key.get_secret_value(),
