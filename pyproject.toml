@@ -1,0 +1,90 @@
+[build-system]
+requires = ["hatchling>=1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "talent-market-scout"
+version = "1.0.0"
+description = "Human-in-the-loop LangGraph agent for evidence-backed talent market briefs"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "alembic>=1.14.1",
+    "argon2-cffi>=23.1.0",
+    "fastapi>=0.115.8",
+    "httpx>=0.28.1",
+    "langchain>=0.3.20",
+    "langchain-anthropic>=0.3.10",
+    "langchain-core>=0.3.45",
+    "langgraph>=0.4.0",
+    "langgraph-checkpoint-postgres>=2.0.19",
+    "psycopg[binary,pool]>=3.2.4",
+    "pydantic>=2.10.6",
+    "pydantic-settings>=2.7.1",
+    "reportlab>=4.3.0",
+    "rich>=13.9.4",
+    "sqlalchemy[asyncio]>=2.0.38",
+    "structlog>=25.1.0",
+    "typer>=0.15.1",
+    "uvicorn[standard]>=0.34.0",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=1.15.0",
+    "playwright>=1.50.0",
+    "pytest>=8.3.5",
+    "pytest-asyncio>=0.25.3",
+    "pytest-cov>=6.0.0",
+    "respx>=0.22.0",
+    "ruff>=0.9.9",
+]
+
+[project.scripts]
+scout = "scout.cli.main:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["backend/scout"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["backend", "tests", "evals", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "S", "ASYNC"]
+ignore = [
+    "S101",  # assert allowed in tests and invariants
+    "S104",  # explicit host binding checked in settings
+    "S105",  # false positives on token constant names
+    "S106",  # false positives on token arg names
+    "S603",  # subprocess calls in controlled local scripts
+    "S607",  # partial executable paths for pg_dump/openssl
+    "B008",  # FastAPI Depends() in function defaults
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S311", "S108"]
+"evals/**" = ["S311"]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "backend"
+packages = ["scout"]
+strict = false
+warn_return_any = true
+warn_unused_ignores = true
+disallow_untyped_defs = true
+no_implicit_optional = true
+check_untyped_defs = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+markers = [
+    "integration: requires local PostgreSQL database",
+    "browser: requires Playwright and running local server",
+    "perf: local performance and capacity benchmarks",
+    "live: opt-in live provider tests requiring API keys",
+]

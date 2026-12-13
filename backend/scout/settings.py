@@ -1,0 +1,232 @@
+"""Application settings, mode gates, budgets, pricing and retention configuration."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+@dataclass(frozen=True)
+class ModelPricing:
+    """Versioned model pricing table entry (USD per 1M tokens)."""
+
+    model_id: str
+    input_per_million_usd: float | None
+    output_per_million_usd: float | None
+    currency: str = "USD"
+    effective_date: str = "2026-12-01"
+
+
+# Versioned pricing table; unknown models report None ("unknown") rather than fabricated spend.
+MODEL_PRICING_TABLE: dict[str, ModelPricing] = {
+    "claude-sonnet-4-20250514": ModelPricing(
+        model_id="claude-sonnet-4-20250514",
+        input_per_million_usd=3.00,
+        output_per_million_usd=15.00,
+    ),
+    "claude-3-7-sonnet-20250219": ModelPricing(
+        model_id="claude-3-7-sonnet-20250219",
+        input_per_million_usd=3.00,
+        output_per_million_usd=15.00,
+    ),
+    "claude-3-5-haiku-20241022": ModelPricing(
+        model_id="claude-3-5-haiku-20241022",
+        input_per_million_usd=0.80,
+        output_per_million_usd=4.00,
+    ),
+    "scripted-offline-v1": ModelPricing(
+        model_id="scripted-offline-v1",
+        input_per_million_usd=0.0,
+        output_per_million_usd=0.0,
+    ),
+}
+
+
+def estimate_token_cost_usd(
+    model_id: str,
+    input_tokens: int,
+    output_tokens: int,
+) -> float | None:
+    """Return estimated cost in USD, or None when model pricing is unknown."""
+    entry = MODEL_PRICING_TABLE.get(model_id)
+    if entry is None or entry.input_per_million_usd is None or entry.output_per_million_usd is None:
+        return None
+    cost = (input_tokens / 1_000_000.0) * entry.input_per_million_usd + (
+        output_tokens / 1_000_000.0
+    ) * entry.output_per_million_usd
+    return round(cost, 6)
+
+
+class Settings(BaseSettings):
+    """Strongly typed local workstation settings."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    # Server & runtime
+    scout_env: Literal["local", "test"] = "local"
+    scout_host: str = "127.0.0.1"
+    scout_port: int = 8000
+    scout_static_dir: Path = Path("web/out")
+    scout_allowed_hosts: list[str] = Field(
+        default_factory=lambda: ["127.0.0.1", "localhost", "testserver"]
+    )
+
+    # PostgreSQL
+    scout_database_url: str = (
+        "postgresql+psycopg://scout:scout_local_dev@127.0.0.1:5432/scout"
+    )
+
+    # Security & sessions
+    scout_secret_key: SecretStr = SecretStr("dev-only-change-via-make-setup-0000000000")
+    scout_backup_passphrase: SecretStr = SecretStr("dev-only-backup-key-change-me")
+    scout_session_ttl_hours: int = 24
+    scout_cookie_secure: bool = False
+    scout_setup_code_file: Path = Path(".scout_setup_code")
+    scout_backup_dir: Path = Path("backups")
+
+    # Execution mode
+    scout_default_mode: Literal["offline_demo", "live_research"] = "offline_demo"
+    scout_allow_live_research: bool = False
+
+    # Live provider credentials (worker-only at runtime)
+    anthropic_api_key: SecretStr = SecretStr("")
+    scout_claude_model: str = "claude-sonnet-4-20250514"
+    adzuna_app_id: SecretStr = SecretStr("")
+    adzuna_app_key: SecretStr = SecretStr("")
+    scout_adzuna_base_url: str = "https://api.adzuna.com"
+
+    # Bounded search & analysis budgets
+    scout_default_target_postings: int = 40
+    scout_default_lookback_days: int = 30
+    scout_max_lookback_days: int = 60
+    scout_default_page_size: int = 50
+    scout_max_pages_per_round: int = 2
+    scout_max_expansions: int = 2
+    scout_max_rows_per_run: int = 300
+    scout_max_model_calls_per_run: int = 30
+    scout_max_run_cost_usd: float = 1.50
+    scout_max_daily_cost_usd: float = 10.00
+    scout_batch_size: int = 25
+    scout_batch_token_budget: int = 12_000
+    scout_batch_concurrency: int = 3
+    scout_sequential_analysis: bool = False
+
+    # Worker lease & polling
+    scout_worker_poll_interval_sec: float = 0.5
+    scout_worker_lease_seconds: int = 120
+    scout_worker_heartbeat_seconds: int = 10
+    scout_worker_max_retries: int = 3
+    scout_min_free_disk_mb: int = 256
+
+    # HTTP deadlines & retries
+    scout_http_connect_timeout_sec: float = 5.0
+    scout_http_read_timeout_sec: float = 20.0
+    scout_http_max_transient_retries: int = 2
+
+    # Data retention & privacy
+    scout_snippet_retention_days: int = 7
+    scout_run_retention_days: int = 30
+    scout_pause_expiry_hours: int = 72
+    scout_backup_retention_count: int = 7
+
+    # Telemetry strictly off by default
+    langchain_tracing_v2: bool = False
+
+    @property
+    def psycopg_dsn(self) -> str:
+        """Convert SQLAlchemy psycopg URL into raw libpq/psycopg3 DSN."""
+        url = self.scout_database_url
+        if url.startswith("postgresql+psycopg://"):
+            return "postgresql://" + url.removeprefix("postgresql+psycopg://")
+        if url.startswith("postgresql+asyncpg://"):
+            return "postgresql://" + url.removeprefix("postgresql+asyncpg://")
+        return url
+
+    @property
+    def live_credentials_configured(self) -> bool:
+        """True when all live provider credentials are present and non-empty."""
+        return bool(
+            self.anthropic_api_key.get_secret_value().strip()
+            and self.adzuna_app_id.get_secret_value().strip()
+            and self.adzuna_app_key.get_secret_value().strip()
+        )
+
+    @property
+    def live_research_ready(self) -> bool:
+        """True only when live mode is explicitly enabled AND keys exist."""
+        return self.scout_allow_live_research and self.live_credentials_configured
+
+    def public_outbound_disclosure(self) -> dict[str, object]:
+        """Describe outbound destinations and fields sent in live mode (no secrets)."""
+        return {
+            "offline_demo": {
+                "outbound_network": False,
+                "api_keys_required": False,
+                "description": (
+                    "Deterministic local fixtures running the full LangGraph pipeline, "
+                    "PostgreSQL persistence, pause/resume protocol, calculators and renderers "
+                    "with zero outbound requests."
+                ),
+            },
+            "live_research": {
+                "enabled": self.scout_allow_live_research,
+                "credentials_configured": self.live_credentials_configured,
+                "ready": self.live_research_ready,
+                "model_id": self.scout_claude_model,
+                "destinations": [
+                    {
+                        "provider": "Adzuna Search API",
+                        "endpoint": (
+                            f"{self.scout_adzuna_base_url}"
+                            "/v1/api/jobs/{country}/search/{page}"
+                        ),
+                        "fields_sent": [
+                            "country",
+                            "approved_search_query",
+                            "normalized_location",
+                            "max_days_old",
+                            "page",
+                            "results_per_page",
+                        ],
+                        "attribution": "Powered by The Adzuna API (https://www.adzuna.co.uk/)",
+                    },
+                    {
+                        "provider": "Anthropic Claude",
+                        "endpoint": "https://api.anthropic.com/v1/messages",
+                        "fields_sent": [
+                            "minimized_hiring_request_without_contact_pii",
+                            "clarification_answers",
+                            "stripped_job_titles_and_snippets_for_extraction",
+                            "computed_fact_ids_for_brief_phrasing",
+                        ],
+                    },
+                ],
+                "limits": {
+                    "max_rows_per_run": self.scout_max_rows_per_run,
+                    "max_model_calls_per_run": self.scout_max_model_calls_per_run,
+                    "max_run_cost_usd": self.scout_max_run_cost_usd,
+                    "max_daily_cost_usd": self.scout_max_daily_cost_usd,
+                },
+            },
+        }
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return cached process settings."""
+    return Settings()
+
+
+def clear_settings_cache() -> None:
+    """Clear settings cache (used in tests and config reload)."""
+    get_settings.cache_clear()
