@@ -1,0 +1,5199 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Talent Market Scout Local API",
+    "description": "Same-origin local REST API for Talent Market Scout \u2014 human-in-the-loop LangGraph research workspace.",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/healthz": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Healthz",
+        "description": "Process liveness probe (never touches DB or paid providers).",
+        "operationId": "healthz_healthz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Healthz Healthz Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Readyz",
+        "description": "Readiness probe verifying DB, migrations, disk space and recent worker heartbeat.",
+        "operationId": "readyz_readyz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Readyz Readyz Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/config": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Public Config",
+        "description": "Public mode & outbound-data transparency disclosure (zero secrets).",
+        "operationId": "public_config_api_v1_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Public Config Api V1 Config Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/diagnostics": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Get Diagnostics",
+        "description": "Authenticated local operator diagnostics without leaking secrets or raw prompts.",
+        "operationId": "get_diagnostics_api_v1_diagnostics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagnosticsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/diagnostics/bundle": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Download Redacted Diagnostic Bundle",
+        "description": "Download a sanitized diagnostic bundle (strictly free of credentials, prompts or snippets).",
+        "operationId": "download_redacted_diagnostic_bundle_api_v1_diagnostics_bundle_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/status": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Auth Status",
+        "operationId": "auth_status_api_v1_auth_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthStatusResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/setup": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Auth Setup",
+        "operationId": "auth_setup_api_v1_auth_setup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthSetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthStatusResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Auth Login",
+        "operationId": "auth_login_api_v1_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthStatusResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Auth Logout",
+        "operationId": "auth_logout_api_v1_auth_logout_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "type": "object",
+                  "title": "Response Auth Logout Api V1 Auth Logout Post"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs": {
+      "post": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Create Run",
+        "operationId": "create_run_api_v1_runs_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRunRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "List Runs",
+        "operationId": "list_runs_api_v1_runs_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Mode"
+            }
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country"
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Get Run",
+        "operationId": "get_run_api_v1_runs__run_id__get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Update Run Metadata",
+        "operationId": "update_run_metadata_api_v1_runs__run_id__patch",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameRunRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunSummaryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Delete Run",
+        "operationId": "delete_run_api_v1_runs__run_id__delete",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Delete Run Api V1 Runs  Run Id  Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}/events/poll": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Poll Run Events",
+        "description": "Polling fallback returning durable events strictly after `after_seq`.",
+        "operationId": "poll_run_events_api_v1_runs__run_id__events_poll_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "after_seq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "After Seq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RunEventPayload"
+                  },
+                  "title": "Response Poll Run Events Api V1 Runs  Run Id  Events Poll Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}/events": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Stream Run Events",
+        "description": "Server-Sent Events stream of durable stage progress resuming cleanly by sequence number.",
+        "operationId": "stream_run_events_api_v1_runs__run_id__events_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "after_seq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "After Seq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}/resume": {
+      "post": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Resume Run",
+        "operationId": "resume_run_api_v1_runs__run_id__resume_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeRunRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}/cancel": {
+      "post": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Cancel Run",
+        "operationId": "cancel_run_api_v1_runs__run_id__cancel_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}/retry": {
+      "post": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Retry Run",
+        "operationId": "retry_run_api_v1_runs__run_id__retry_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetryRunRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}/duplicate": {
+      "post": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Duplicate Run",
+        "description": "Duplicate a prior run into a brand-new thread linked via parent_run_id.",
+        "operationId": "duplicate_run_api_v1_runs__run_id__duplicate_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuplicateRunRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}/delete-preview": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Preview Delete Run",
+        "description": "Show exactly what will be removed before the user confirms run deletion.",
+        "operationId": "preview_delete_run_api_v1_runs__run_id__delete_preview_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Preview Delete Run Api V1 Runs  Run Id  Delete Preview Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}/revisions/{rev}": {
+      "get": {
+        "tags": [
+          "revisions"
+        ],
+        "summary": "Get Revision",
+        "operationId": "get_revision_api_v1_runs__run_id__revisions__rev__get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "rev",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rev"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketBrief"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}/revisions/{rev}/evidence": {
+      "get": {
+        "tags": [
+          "revisions"
+        ],
+        "summary": "Get Revision Evidence",
+        "description": "Serve paged evidence records filtered by fact_id and/or inclusion status.",
+        "operationId": "get_revision_evidence_api_v1_runs__run_id__revisions__rev__evidence_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "rev",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rev"
+            }
+          },
+          {
+            "name": "fact_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fact Id"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "included",
+                "excluded",
+                "uncertain",
+                "duplicate",
+                "unprocessed"
+              ],
+              "type": "string",
+              "default": "all",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidencePageResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}/revisions": {
+      "post": {
+        "tags": [
+          "revisions"
+        ],
+        "summary": "Create Corrected Revision",
+        "description": "Validate anchored human corrections, recompute deterministically into rev+1 and invalidate prior approvals.",
+        "operationId": "create_corrected_revision_api_v1_runs__run_id__revisions_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCorrectionRevisionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketBrief"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}/revisions/{rev}/approve": {
+      "post": {
+        "tags": [
+          "revisions"
+        ],
+        "summary": "Approve Revision",
+        "operationId": "approve_revision_api_v1_runs__run_id__revisions__rev__approve_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "rev",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rev"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveRevisionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}/revisions/{rev}/export/preview": {
+      "get": {
+        "tags": [
+          "revisions"
+        ],
+        "summary": "Preview Export",
+        "operationId": "preview_export_api_v1_runs__run_id__revisions__rev__export_preview_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "rev",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rev"
+            }
+          },
+          {
+            "name": "audience",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "assessment_full",
+                "client_handoff"
+              ],
+              "type": "string",
+              "default": "assessment_full",
+              "title": "Audience"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportPreviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}/revisions/{rev}/export": {
+      "get": {
+        "tags": [
+          "revisions"
+        ],
+        "summary": "Export Revision",
+        "description": "Validate audience & approval gates, then stream JSON, Markdown or print-ready PDF.",
+        "operationId": "export_revision_api_v1_runs__run_id__revisions__rev__export_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "rev",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rev"
+            }
+          },
+          {
+            "name": "audience",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "assessment_full",
+                "client_handoff"
+              ],
+              "type": "string",
+              "default": "assessment_full",
+              "title": "Audience"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "json",
+                "markdown",
+                "pdf"
+              ],
+              "type": "string",
+              "default": "json",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compare": {
+      "get": {
+        "tags": [
+          "revisions"
+        ],
+        "summary": "Compare Revisions",
+        "description": "Compare two profile-owned saved revisions side by side with compatibility guardrails.",
+        "operationId": "compare_revisions_api_v1_compare_get",
+        "parameters": [
+          {
+            "name": "left_run_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Left Run Id"
+            }
+          },
+          {
+            "name": "left_rev",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Left Rev"
+            }
+          },
+          {
+            "name": "right_run_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Right Run Id"
+            }
+          },
+          {
+            "name": "right_rev",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Right Rev"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefComparisonResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/preferences": {
+      "get": {
+        "tags": [
+          "preferences"
+        ],
+        "summary": "Get Preferences",
+        "operationId": "get_preferences_api_v1_preferences_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferenceSet"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "preferences"
+        ],
+        "summary": "Update Preferences",
+        "operationId": "update_preferences_api_v1_preferences_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferenceUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferenceSet"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "preferences"
+        ],
+        "summary": "Reset Preferences",
+        "operationId": "reset_preferences_api_v1_preferences_delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferenceSet"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApproveRevisionRequest": {
+        "properties": {
+          "reviewer_note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewer Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ApproveRevisionRequest",
+        "description": "Record explicit review approval against a specific revision number."
+      },
+      "AuthLoginRequest": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "AuthLoginRequest",
+        "description": "Authenticate local owner session."
+      },
+      "AuthSetupRequest": {
+        "properties": {
+          "setup_code": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 4,
+            "title": "Setup Code"
+          },
+          "username": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Username",
+            "default": "owner"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "setup_code",
+          "password"
+        ],
+        "title": "AuthSetupRequest",
+        "description": "Initialize local owner account using the terminal one-time setup code."
+      },
+      "AuthStatusResponse": {
+        "properties": {
+          "owner_initialized": {
+            "type": "boolean",
+            "title": "Owner Initialized"
+          },
+          "authenticated": {
+            "type": "boolean",
+            "title": "Authenticated"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          },
+          "csrf_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csrf Token"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "owner_initialized",
+          "authenticated"
+        ],
+        "title": "AuthStatusResponse",
+        "description": "Current local authentication & owner setup state."
+      },
+      "BriefComparisonResponse": {
+        "properties": {
+          "left_run_id": {
+            "type": "string",
+            "title": "Left Run Id"
+          },
+          "left_revision": {
+            "type": "integer",
+            "title": "Left Revision"
+          },
+          "right_run_id": {
+            "type": "string",
+            "title": "Right Run Id"
+          },
+          "right_revision": {
+            "type": "integer",
+            "title": "Right Revision"
+          },
+          "left_summary": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Left Summary"
+          },
+          "right_summary": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Right Summary"
+          },
+          "compatibility_warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Compatibility Warnings"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/CompareMetricDelta"
+            },
+            "type": "array",
+            "title": "Metrics"
+          },
+          "shared_skills": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Shared Skills"
+          },
+          "caveat": {
+            "type": "string",
+            "title": "Caveat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "left_run_id",
+          "left_revision",
+          "right_run_id",
+          "right_revision",
+          "left_summary",
+          "right_summary",
+          "compatibility_warnings",
+          "metrics",
+          "shared_skills",
+          "caveat"
+        ],
+        "title": "BriefComparisonResponse",
+        "description": "Side-by-side comparison of two saved revisions with strict comparability checks."
+      },
+      "BriefMetadata": {
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "title": "Schema Version"
+          },
+          "method_version": {
+            "type": "string",
+            "title": "Method Version"
+          },
+          "graph_version": {
+            "type": "string",
+            "title": "Graph Version"
+          },
+          "prompt_version": {
+            "type": "string",
+            "title": "Prompt Version"
+          },
+          "model_id": {
+            "type": "string",
+            "title": "Model Id"
+          },
+          "taxonomy_version": {
+            "type": "string",
+            "title": "Taxonomy Version"
+          },
+          "provider_contract_version": {
+            "type": "string",
+            "title": "Provider Contract Version"
+          },
+          "calculator_version": {
+            "type": "string",
+            "title": "Calculator Version"
+          },
+          "renderer_version": {
+            "type": "string",
+            "title": "Renderer Version"
+          },
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "revision_number": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Revision Number"
+          },
+          "parent_revision_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Revision Number"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "offline_demo",
+              "live_research"
+            ],
+            "title": "Mode"
+          },
+          "audience": {
+            "type": "string",
+            "enum": [
+              "assessment_full",
+              "client_handoff"
+            ],
+            "title": "Audience",
+            "default": "assessment_full"
+          },
+          "approval_status": {
+            "type": "string",
+            "enum": [
+              "unapproved",
+              "approved",
+              "invalidated"
+            ],
+            "title": "Approval Status",
+            "default": "unapproved"
+          },
+          "approved_at_utc": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At Utc"
+          },
+          "generated_at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At Utc"
+          },
+          "snippet_expires_at_utc": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snippet Expires At Utc"
+          },
+          "run_expires_at_utc": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Expires At Utc"
+          },
+          "evidence_expired": {
+            "type": "boolean",
+            "title": "Evidence Expired",
+            "default": false
+          },
+          "provenance_fingerprint": {
+            "type": "string",
+            "title": "Provenance Fingerprint"
+          },
+          "provider_attribution": {
+            "type": "string",
+            "title": "Provider Attribution"
+          },
+          "provider_attribution_url": {
+            "type": "string",
+            "title": "Provider Attribution Url"
+          },
+          "replayable": {
+            "type": "boolean",
+            "title": "Replayable",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "schema_version",
+          "method_version",
+          "graph_version",
+          "prompt_version",
+          "model_id",
+          "taxonomy_version",
+          "provider_contract_version",
+          "calculator_version",
+          "renderer_version",
+          "run_id",
+          "revision_number",
+          "mode",
+          "generated_at_utc",
+          "provenance_fingerprint",
+          "provider_attribution",
+          "provider_attribution_url"
+        ],
+        "title": "BriefMetadata",
+        "description": "Versioned provenance, mode, approval and expiry metadata for a brief revision."
+      },
+      "BriefScope": {
+        "properties": {
+          "original_request": {
+            "type": "string",
+            "title": "Original Request"
+          },
+          "requested_role": {
+            "type": "string",
+            "title": "Requested Role"
+          },
+          "effective_role": {
+            "type": "string",
+            "title": "Effective Role"
+          },
+          "title_variants_searched": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Title Variants Searched"
+          },
+          "requested_location": {
+            "type": "string",
+            "title": "Requested Location"
+          },
+          "normalized_location": {
+            "type": "string",
+            "title": "Normalized Location"
+          },
+          "country_code": {
+            "type": "string",
+            "enum": [
+              "in",
+              "us"
+            ],
+            "title": "Country Code"
+          },
+          "seniority": {
+            "type": "string",
+            "title": "Seniority"
+          },
+          "work_mode": {
+            "type": "string",
+            "title": "Work Mode"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "INR",
+              "USD"
+            ],
+            "title": "Currency"
+          },
+          "currency_source": {
+            "type": "string",
+            "enum": [
+              "explicit_request",
+              "saved_preference",
+              "market_default"
+            ],
+            "title": "Currency Source"
+          },
+          "source_name": {
+            "type": "string",
+            "title": "Source Name"
+          },
+          "collected_at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Collected At Utc"
+          },
+          "lookback_days_requested": {
+            "type": "integer",
+            "title": "Lookback Days Requested"
+          },
+          "lookback_days_effective": {
+            "type": "integer",
+            "title": "Lookback Days Effective"
+          },
+          "window_start_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Window Start Utc"
+          },
+          "window_end_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Window End Utc"
+          },
+          "sort_order": {
+            "type": "string",
+            "title": "Sort Order",
+            "default": "relevance"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "original_request",
+          "requested_role",
+          "effective_role",
+          "title_variants_searched",
+          "requested_location",
+          "normalized_location",
+          "country_code",
+          "seniority",
+          "work_mode",
+          "currency",
+          "currency_source",
+          "source_name",
+          "collected_at_utc",
+          "lookback_days_requested",
+          "lookback_days_effective",
+          "window_start_utc",
+          "window_end_utc"
+        ],
+        "title": "BriefScope",
+        "description": "Requested vs effective search scope and collection boundaries."
+      },
+      "ClarifyingQuestion": {
+        "properties": {
+          "question_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Question Id"
+          },
+          "field_name": {
+            "type": "string",
+            "enum": [
+              "role_discipline",
+              "location_scope",
+              "currency",
+              "seniority",
+              "work_mode"
+            ],
+            "title": "Field Name"
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 240,
+            "minLength": 5,
+            "title": "Prompt"
+          },
+          "rationale": {
+            "type": "string",
+            "maxLength": 240,
+            "title": "Rationale",
+            "default": ""
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "minItems": 2,
+            "title": "Options"
+          },
+          "allow_free_text": {
+            "type": "boolean",
+            "title": "Allow Free Text",
+            "default": true
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question_id",
+          "field_name",
+          "prompt",
+          "options"
+        ],
+        "title": "ClarifyingQuestion",
+        "description": "Single focused clarifying question rendered as selectable options + free text."
+      },
+      "CompareMetricDelta": {
+        "properties": {
+          "metric_name": {
+            "type": "string",
+            "title": "Metric Name"
+          },
+          "left_display": {
+            "type": "string",
+            "title": "Left Display"
+          },
+          "right_display": {
+            "type": "string",
+            "title": "Right Display"
+          },
+          "delta_display": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta Display"
+          },
+          "comparable": {
+            "type": "boolean",
+            "title": "Comparable"
+          },
+          "suppression_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suppression Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "metric_name",
+          "left_display",
+          "right_display",
+          "comparable"
+        ],
+        "title": "CompareMetricDelta",
+        "description": "Single row in a side-by-side comparison of two saved brief revisions."
+      },
+      "CompensationRecommendation": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "INR",
+              "USD"
+            ],
+            "title": "Currency"
+          },
+          "period": {
+            "type": "string",
+            "const": "annual",
+            "title": "Period",
+            "default": "annual"
+          },
+          "p25": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P25"
+          },
+          "median": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median"
+          },
+          "p75": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P75"
+          },
+          "comparable_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Comparable Count"
+          },
+          "directional_only": {
+            "type": "boolean",
+            "title": "Directional Only",
+            "default": true
+          },
+          "evidence_key": {
+            "type": "string",
+            "title": "Evidence Key"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "available",
+          "currency",
+          "comparable_count",
+          "evidence_key",
+          "explanation"
+        ],
+        "title": "CompensationRecommendation",
+        "description": "Recommended salary band when >=5 comparable observations exist."
+      },
+      "CompensationStats": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "enum": [
+              "INR",
+              "USD"
+            ],
+            "title": "Currency"
+          },
+          "period": {
+            "type": "string",
+            "const": "annual",
+            "title": "Period",
+            "default": "annual"
+          },
+          "relevant_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Relevant Count"
+          },
+          "disclosed_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Disclosed Count"
+          },
+          "disclosure_rate": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Disclosure Rate"
+          },
+          "comparable_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Comparable Count"
+          },
+          "comparable_coverage": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Comparable Coverage"
+          },
+          "predicted_excluded_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Predicted Excluded Count"
+          },
+          "other_excluded_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Other Excluded Count"
+          },
+          "min_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Value"
+          },
+          "p25": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P25"
+          },
+          "median": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median"
+          },
+          "p75": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P75"
+          },
+          "max_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Value"
+          },
+          "descriptive_only": {
+            "type": "boolean",
+            "title": "Descriptive Only",
+            "default": false
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
+          },
+          "annualization_notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Annualization Notes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "currency",
+          "relevant_count",
+          "disclosed_count",
+          "disclosure_rate",
+          "comparable_count",
+          "comparable_coverage",
+          "predicted_excluded_count",
+          "other_excluded_count"
+        ],
+        "title": "CompensationStats",
+        "description": "Structured compensation block with strict separation of disclosed vs comparable."
+      },
+      "ConfidenceRecord": {
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ],
+            "title": "Level"
+          },
+          "support_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Support Count"
+          },
+          "eligible_denominator": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Eligible Denominator"
+          },
+          "coverage_ratio": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Coverage Ratio"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "capped_or_downgraded_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capped Or Downgraded Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "level",
+          "support_count",
+          "eligible_denominator",
+          "coverage_ratio",
+          "reason"
+        ],
+        "title": "ConfidenceRecord",
+        "description": "Transparent per-insight confidence tag with denominator, coverage and reason."
+      },
+      "CorrectionItem": {
+        "properties": {
+          "posting_id": {
+            "type": "string",
+            "title": "Posting Id"
+          },
+          "override_inclusion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "included",
+                  "excluded",
+                  "uncertain"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Override Inclusion"
+          },
+          "override_skills_add": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Override Skills Add"
+          },
+          "override_skills_remove": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Override Skills Remove"
+          },
+          "override_annual_pay": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Override Annual Pay"
+          },
+          "override_pay_currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "INR",
+                  "USD"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Override Pay Currency"
+          },
+          "override_pay_exclude_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Override Pay Exclude Reason"
+          },
+          "source_reference": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Source Reference"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 5,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "posting_id",
+          "source_reference",
+          "reason"
+        ],
+        "title": "CorrectionItem",
+        "description": "Single anchored analyst override applied to a posting to build a new revision."
+      },
+      "CreateCorrectionRevisionRequest": {
+        "properties": {
+          "base_revision_number": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Base Revision Number"
+          },
+          "corrections": {
+            "items": {
+              "$ref": "#/components/schemas/CorrectionItem"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Corrections"
+          },
+          "analyst_note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 400
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analyst Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "base_revision_number",
+          "corrections"
+        ],
+        "title": "CreateCorrectionRevisionRequest",
+        "description": "Recompute a new immutable brief revision from anchored human corrections."
+      },
+      "CreateRunRequest": {
+        "properties": {
+          "request_text": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Request Text"
+          },
+          "seniority": {
+            "type": "string",
+            "enum": [
+              "intern",
+              "junior",
+              "mid",
+              "senior",
+              "lead",
+              "staff",
+              "manager",
+              "any"
+            ],
+            "title": "Seniority",
+            "default": "any"
+          },
+          "work_mode": {
+            "type": "string",
+            "enum": [
+              "any",
+              "remote",
+              "hybrid",
+              "onsite"
+            ],
+            "title": "Work Mode",
+            "default": "any"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "INR",
+                  "USD"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "lookback_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 60.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lookback Days"
+          },
+          "review_plan_before_search": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Plan Before Search"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "offline_demo",
+              "live_research"
+            ],
+            "title": "Mode",
+            "default": "offline_demo"
+          },
+          "live_disclosure_acknowledged": {
+            "type": "boolean",
+            "title": "Live Disclosure Acknowledged",
+            "default": false
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 140
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request_text"
+        ],
+        "title": "CreateRunRequest",
+        "description": "Start a new talent market research run."
+      },
+      "DemandStats": {
+        "properties": {
+          "relevant_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Relevant Count"
+          },
+          "posted_last_7_days": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Posted Last 7 Days"
+          },
+          "posted_last_30_days": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Posted Last 30 Days"
+          },
+          "valid_date_denominator": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Valid Date Denominator"
+          },
+          "distinct_known_employers": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Distinct Known Employers"
+          },
+          "missing_employer_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Missing Employer Count"
+          },
+          "top_employers": {
+            "items": {
+              "$ref": "#/components/schemas/EmployerSummary"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Top Employers"
+          },
+          "original_scope_relevant_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Original Scope Relevant Count"
+          },
+          "expanded_scope_relevant_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Expanded Scope Relevant Count"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "relevant_count",
+          "posted_last_7_days",
+          "posted_last_30_days",
+          "valid_date_denominator",
+          "distinct_known_employers",
+          "missing_employer_count",
+          "original_scope_relevant_count",
+          "expanded_scope_relevant_count"
+        ],
+        "title": "DemandStats",
+        "description": "Structured demand block for UI charts and deterministic exports."
+      },
+      "DiagnosticsResponse": {
+        "properties": {
+          "generated_at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At Utc"
+          },
+          "database_ready": {
+            "type": "boolean",
+            "title": "Database Ready"
+          },
+          "migration_head": {
+            "type": "string",
+            "title": "Migration Head"
+          },
+          "worker_alive": {
+            "type": "boolean",
+            "title": "Worker Alive"
+          },
+          "worker_last_heartbeat_utc": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worker Last Heartbeat Utc"
+          },
+          "worker_active_jobs": {
+            "type": "integer",
+            "title": "Worker Active Jobs"
+          },
+          "queue_depth": {
+            "type": "integer",
+            "title": "Queue Depth"
+          },
+          "oldest_queued_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Queued Seconds"
+          },
+          "free_disk_mb": {
+            "type": "number",
+            "title": "Free Disk Mb"
+          },
+          "total_runs": {
+            "type": "integer",
+            "title": "Total Runs"
+          },
+          "active_runs": {
+            "type": "integer",
+            "title": "Active Runs"
+          },
+          "stage_latency_ms_avg": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Stage Latency Ms Avg"
+          },
+          "retry_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Retry Counts"
+          },
+          "schema_failure_count": {
+            "type": "integer",
+            "title": "Schema Failure Count"
+          },
+          "source_coverage_summary": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Source Coverage Summary"
+          },
+          "usage_summary": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Usage Summary"
+          },
+          "pricing_metadata": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Pricing Metadata"
+          },
+          "mode_config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Mode Config"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "generated_at_utc",
+          "database_ready",
+          "migration_head",
+          "worker_alive",
+          "worker_active_jobs",
+          "queue_depth",
+          "free_disk_mb",
+          "total_runs",
+          "active_runs",
+          "stage_latency_ms_avg",
+          "retry_counts",
+          "schema_failure_count",
+          "source_coverage_summary",
+          "usage_summary",
+          "pricing_metadata",
+          "mode_config"
+        ],
+        "title": "DiagnosticsResponse",
+        "description": "Authenticated sanitized local operator diagnostics."
+      },
+      "DuplicateRunRequest": {
+        "properties": {
+          "request_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Text"
+          },
+          "seniority": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "intern",
+                  "junior",
+                  "mid",
+                  "senior",
+                  "lead",
+                  "staff",
+                  "manager",
+                  "any"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seniority"
+          },
+          "work_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "any",
+                  "remote",
+                  "hybrid",
+                  "onsite"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Mode"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "INR",
+                  "USD"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "lookback_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 60.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lookback Days"
+          },
+          "review_plan_before_search": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Plan Before Search"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "offline_demo",
+                  "live_research"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "live_disclosure_acknowledged": {
+            "type": "boolean",
+            "title": "Live Disclosure Acknowledged",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DuplicateRunRequest",
+        "description": "Clone an existing run into a new thread with optionally edited constraints."
+      },
+      "EmployerSummary": {
+        "properties": {
+          "employer_name": {
+            "type": "string",
+            "title": "Employer Name"
+          },
+          "posting_count": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Posting Count"
+          },
+          "share_of_relevant": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Share Of Relevant"
+          },
+          "evidence_key": {
+            "type": "string",
+            "title": "Evidence Key"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "employer_name",
+          "posting_count",
+          "share_of_relevant",
+          "evidence_key"
+        ],
+        "title": "EmployerSummary",
+        "description": "Compact observed employer posting count."
+      },
+      "EvidenceFact": {
+        "properties": {
+          "fact_id": {
+            "type": "string",
+            "title": "Fact Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "dimension": {
+            "type": "string",
+            "enum": [
+              "demand",
+              "compensation",
+              "skills",
+              "outlook",
+              "recommendation"
+            ],
+            "title": "Dimension"
+          },
+          "formula": {
+            "type": "string",
+            "title": "Formula"
+          },
+          "value_display": {
+            "type": "string",
+            "title": "Value Display"
+          },
+          "numeric_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numeric Value"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "supporting_posting_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Supporting Posting Ids"
+          },
+          "eligible_posting_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Eligible Posting Ids"
+          },
+          "excluded_explanations": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Excluded Explanations"
+          },
+          "normalization_notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Normalization Notes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fact_id",
+          "label",
+          "dimension",
+          "formula",
+          "value_display"
+        ],
+        "title": "EvidenceFact",
+        "description": "Exact formula, value, supporting IDs and exclusion explanations behind a reported number."
+      },
+      "EvidencePageResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "revision_number": {
+            "type": "integer",
+            "title": "Revision Number"
+          },
+          "fact_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fact Id"
+          },
+          "fact": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fact"
+          },
+          "status_filter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Filter"
+          },
+          "total_count": {
+            "type": "integer",
+            "title": "Total Count"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "revision_number",
+          "total_count",
+          "offset",
+          "limit",
+          "items"
+        ],
+        "title": "EvidencePageResponse",
+        "description": "Paged supporting records filtered by fact and inclusion status."
+      },
+      "EvidencePosting": {
+        "properties": {
+          "posting_id": {
+            "type": "string",
+            "title": "Posting Id"
+          },
+          "ref_code": {
+            "type": "string",
+            "title": "Ref Code"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "employer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employer"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "created_at_utc": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At Utc"
+          },
+          "redirect_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redirect Url"
+          },
+          "inclusion_status": {
+            "type": "string",
+            "enum": [
+              "included",
+              "excluded",
+              "uncertain",
+              "duplicate",
+              "unprocessed"
+            ],
+            "title": "Inclusion Status"
+          },
+          "inclusion_reason": {
+            "type": "string",
+            "title": "Inclusion Reason"
+          },
+          "query_variant": {
+            "type": "string",
+            "title": "Query Variant",
+            "default": ""
+          },
+          "query_round": {
+            "type": "integer",
+            "title": "Query Round",
+            "default": 0
+          },
+          "original_pay_display": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Pay Display"
+          },
+          "normalized_annual_pay": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Normalized Annual Pay"
+          },
+          "pay_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay Currency"
+          },
+          "pay_normalization_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay Normalization Method"
+          },
+          "pay_status": {
+            "type": "string",
+            "enum": [
+              "comparable",
+              "disclosed_non_comparable",
+              "predicted_excluded",
+              "missing",
+              "excluded"
+            ],
+            "title": "Pay Status",
+            "default": "missing"
+          },
+          "pay_exclusion_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay Exclusion Reason"
+          },
+          "extracted_skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Extracted Skills"
+          },
+          "extraction_status": {
+            "type": "string",
+            "title": "Extraction Status",
+            "default": "ok"
+          },
+          "supported_fact_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Supported Fact Ids"
+          },
+          "snippet_excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snippet Excerpt"
+          },
+          "snippet_expired": {
+            "type": "boolean",
+            "title": "Snippet Expired",
+            "default": false
+          },
+          "analyst_overridden": {
+            "type": "boolean",
+            "title": "Analyst Overridden",
+            "default": false
+          },
+          "analyst_override_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analyst Override Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "posting_id",
+          "ref_code",
+          "provider",
+          "title",
+          "inclusion_status",
+          "inclusion_reason"
+        ],
+        "title": "EvidencePosting",
+        "description": "Minimal auditable source record for evidence inspection and citations."
+      },
+      "EvidenceStore": {
+        "properties": {
+          "facts": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/EvidenceFact"
+            },
+            "type": "object",
+            "title": "Facts"
+          },
+          "postings": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/EvidencePosting"
+            },
+            "type": "object",
+            "title": "Postings"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "EvidenceStore",
+        "description": "Compact index of facts and minimal source postings."
+      },
+      "ExportPreviewResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "revision_number": {
+            "type": "integer",
+            "title": "Revision Number"
+          },
+          "audience": {
+            "type": "string",
+            "enum": [
+              "assessment_full",
+              "client_handoff"
+            ],
+            "title": "Audience"
+          },
+          "allowed": {
+            "type": "boolean",
+            "title": "Allowed"
+          },
+          "blocking_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocking Reason"
+          },
+          "approval_status": {
+            "type": "string",
+            "title": "Approval Status"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "offline_demo",
+              "live_research"
+            ],
+            "title": "Mode"
+          },
+          "attribution": {
+            "type": "string",
+            "title": "Attribution"
+          },
+          "redactions_applied": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Redactions Applied"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "revision_number",
+          "audience",
+          "allowed",
+          "approval_status",
+          "mode",
+          "attribution",
+          "redactions_applied",
+          "warnings"
+        ],
+        "title": "ExportPreviewResponse",
+        "description": "Redaction and attribution preview before downloading an export."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HiringOutlook": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "enum": [
+              "Favourable",
+              "Competitive",
+              "Hard to fill"
+            ],
+            "title": "Label"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ],
+            "title": "Confidence"
+          },
+          "is_planning_default": {
+            "type": "boolean",
+            "title": "Is Planning Default",
+            "default": false
+          },
+          "suppressed_in_client_view": {
+            "type": "boolean",
+            "title": "Suppressed In Client View",
+            "default": false
+          },
+          "supporting_fact_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Supporting Fact Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "reason",
+          "confidence",
+          "supporting_fact_ids"
+        ],
+        "title": "HiringOutlook",
+        "description": "Single anchored hiring-difficulty classification per brief."
+      },
+      "InsightItem": {
+        "properties": {
+          "insight_id": {
+            "type": "string",
+            "title": "Insight Id"
+          },
+          "dimension": {
+            "type": "string",
+            "enum": [
+              "demand",
+              "compensation",
+              "skills"
+            ],
+            "title": "Dimension"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "finding": {
+            "type": "string",
+            "title": "Finding"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ],
+            "title": "Confidence"
+          },
+          "confidence_detail": {
+            "$ref": "#/components/schemas/ConfidenceRecord"
+          },
+          "support_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Support Count"
+          },
+          "denominator": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Denominator"
+          },
+          "evidence_key": {
+            "type": "string",
+            "title": "Evidence Key"
+          },
+          "caveat": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caveat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "insight_id",
+          "dimension",
+          "title",
+          "finding",
+          "confidence",
+          "confidence_detail",
+          "support_count",
+          "denominator",
+          "evidence_key"
+        ],
+        "title": "InsightItem",
+        "description": "Single evidence-backed finding covering demand, compensation or skills."
+      },
+      "MarketBrief": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "partial",
+              "insufficient_evidence"
+            ],
+            "title": "Status"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/BriefMetadata"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/BriefScope"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "insights": {
+            "items": {
+              "$ref": "#/components/schemas/InsightItem"
+            },
+            "type": "array",
+            "minItems": 3,
+            "title": "Insights"
+          },
+          "demand": {
+            "$ref": "#/components/schemas/DemandStats"
+          },
+          "compensation": {
+            "$ref": "#/components/schemas/CompensationStats"
+          },
+          "skills": {
+            "$ref": "#/components/schemas/SkillsStats"
+          },
+          "recommendations": {
+            "$ref": "#/components/schemas/Recommendations"
+          },
+          "hiring_outlook": {
+            "$ref": "#/components/schemas/HiringOutlook"
+          },
+          "run_notes": {
+            "$ref": "#/components/schemas/RunNotes"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/EvidenceStore"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status",
+          "metadata",
+          "scope",
+          "summary",
+          "insights",
+          "demand",
+          "compensation",
+          "skills",
+          "recommendations",
+          "hiring_outlook",
+          "run_notes",
+          "evidence"
+        ],
+        "title": "MarketBrief",
+        "description": "Single source-of-truth brief object validated with cross-field traceability invariants."
+      },
+      "PlanEdit": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "edit_and_approve",
+              "cancel"
+            ],
+            "title": "Action",
+            "default": "approve"
+          },
+          "primary_query": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Query"
+          },
+          "title_variants": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 5,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Variants"
+          },
+          "location_display": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Display"
+          },
+          "lookback_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 60.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lookback Days"
+          },
+          "target_relevant_postings": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 250.0,
+                "minimum": 5.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Relevant Postings"
+          },
+          "max_provider_calls": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 12.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Provider Calls"
+          },
+          "lock_lookback": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lock Lookback"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PlanEdit",
+        "description": "User-supplied modifications during the Search Review interrupt."
+      },
+      "PreferenceSet": {
+        "properties": {
+          "remember_currency": {
+            "type": "boolean",
+            "title": "Remember Currency",
+            "default": false
+          },
+          "default_currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "INR",
+                  "USD"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Currency"
+          },
+          "remember_lookback_days": {
+            "type": "boolean",
+            "title": "Remember Lookback Days",
+            "default": false
+          },
+          "default_lookback_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 60.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Lookback Days"
+          },
+          "remember_review_plan": {
+            "type": "boolean",
+            "title": "Remember Review Plan",
+            "default": false
+          },
+          "review_plan_before_search": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Plan Before Search"
+          },
+          "updated_at_utc": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At Utc"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PreferenceSet",
+        "description": "Profile-scoped preferences persisted in the LangGraph PostgreSQL Store."
+      },
+      "PreferenceUpdateRequest": {
+        "properties": {
+          "remember_currency": {
+            "type": "boolean",
+            "title": "Remember Currency",
+            "default": false
+          },
+          "default_currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "INR",
+                  "USD"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Currency"
+          },
+          "remember_lookback_days": {
+            "type": "boolean",
+            "title": "Remember Lookback Days",
+            "default": false
+          },
+          "default_lookback_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 60.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Lookback Days"
+          },
+          "remember_review_plan": {
+            "type": "boolean",
+            "title": "Remember Review Plan",
+            "default": false
+          },
+          "review_plan_before_search": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Plan Before Search"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PreferenceUpdateRequest",
+        "description": "Explicit opt-in preference updates (never stores free-form prompts)."
+      },
+      "Recommendations": {
+        "properties": {
+          "recommended_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Title"
+          },
+          "title_rationale": {
+            "type": "string",
+            "title": "Title Rationale"
+          },
+          "title_evidence_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Evidence Key"
+          },
+          "salary_band": {
+            "$ref": "#/components/schemas/CompensationRecommendation"
+          },
+          "top_skills": {
+            "items": {
+              "$ref": "#/components/schemas/SkillRecommendation"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Top Skills"
+          },
+          "skills_gap_explanation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skills Gap Explanation"
+          },
+          "next_steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Next Steps"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title_rationale",
+          "salary_band"
+        ],
+        "title": "Recommendations",
+        "description": "Actionable CSM recommendations backed by evidence keys."
+      },
+      "RenameRunRequest": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 140,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "pinned": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RenameRunRequest",
+        "description": "Rename or pin/unpin a saved run in the library."
+      },
+      "ResumeRunRequest": {
+        "properties": {
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Expected Version"
+          },
+          "interrupt_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Interrupt Id"
+          },
+          "answers": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answers"
+          },
+          "plan_edit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanEdit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "expected_version",
+          "interrupt_id"
+        ],
+        "title": "ResumeRunRequest",
+        "description": "Resume a paused run at either the clarification or plan-review interrupt."
+      },
+      "RetryRunRequest": {
+        "properties": {
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Expected Version"
+          },
+          "acknowledge_additional_cost": {
+            "type": "boolean",
+            "title": "Acknowledge Additional Cost",
+            "default": false
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "expected_version"
+        ],
+        "title": "RetryRunRequest",
+        "description": "Retry a failed/retryable run after confirming potential additional cost."
+      },
+      "RevisionSummary": {
+        "properties": {
+          "revision_number": {
+            "type": "integer",
+            "title": "Revision Number"
+          },
+          "parent_revision_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Revision Number"
+          },
+          "approval_status": {
+            "type": "string",
+            "enum": [
+              "unapproved",
+              "approved",
+              "invalidated"
+            ],
+            "title": "Approval Status"
+          },
+          "approved_at_utc": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At Utc"
+          },
+          "created_at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At Utc"
+          },
+          "correction_count": {
+            "type": "integer",
+            "title": "Correction Count",
+            "default": 0
+          },
+          "diff_summary": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Diff Summary"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision_number",
+          "approval_status",
+          "created_at_utc"
+        ],
+        "title": "RevisionSummary",
+        "description": "Metadata for one immutable brief revision."
+      },
+      "RunDetailResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "parent_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Run Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "request_text": {
+            "type": "string",
+            "title": "Request Text"
+          },
+          "constraints": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Constraints"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "offline_demo",
+              "live_research"
+            ],
+            "title": "Mode"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "awaiting_answers",
+              "awaiting_approval",
+              "completed",
+              "partial",
+              "insufficient_evidence",
+              "retryable_error",
+              "failed",
+              "cancelled",
+              "expired"
+            ],
+            "title": "Status"
+          },
+          "pinned": {
+            "type": "boolean",
+            "title": "Pinned"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "current_stage": {
+            "type": "string",
+            "title": "Current Stage"
+          },
+          "last_checkpoint_node": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checkpoint Node"
+          },
+          "pending_interrupt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Interrupt Id"
+          },
+          "pending_interrupt_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "clarification",
+                  "plan_review"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Interrupt Kind"
+          },
+          "pending_questions": {
+            "items": {
+              "$ref": "#/components/schemas/ClarifyingQuestion"
+            },
+            "type": "array",
+            "title": "Pending Questions"
+          },
+          "proposed_plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "qa_history": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Qa History"
+          },
+          "applied_preferences": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Applied Preferences"
+          },
+          "progress_events": {
+            "items": {
+              "$ref": "#/components/schemas/RunEventPayload"
+            },
+            "type": "array",
+            "title": "Progress Events"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "recovery_action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Action"
+          },
+          "retry_cost_warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Cost Warning"
+          },
+          "revisions": {
+            "items": {
+              "$ref": "#/components/schemas/RevisionSummary"
+            },
+            "type": "array",
+            "title": "Revisions"
+          },
+          "latest_brief": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarketBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "usage": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Usage"
+          },
+          "created_at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At Utc"
+          },
+          "updated_at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At Utc"
+          },
+          "expires_at_utc": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At Utc"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "title",
+          "request_text",
+          "constraints",
+          "mode",
+          "status",
+          "pinned",
+          "version",
+          "current_stage",
+          "created_at_utc",
+          "updated_at_utc"
+        ],
+        "title": "RunDetailResponse",
+        "description": "Full run state snapshot safe for the browser."
+      },
+      "RunEventPayload": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          },
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "stage": {
+            "type": "string",
+            "title": "Stage"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "detail": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Detail"
+          },
+          "created_at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At Utc"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "seq",
+          "run_id",
+          "stage",
+          "message",
+          "created_at_utc"
+        ],
+        "title": "RunEventPayload",
+        "description": "Sequenced durable stage event for SSE streaming and polling."
+      },
+      "RunListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RunSummaryResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "total_matching": {
+            "type": "integer",
+            "title": "Total Matching"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "total_matching"
+        ],
+        "title": "RunListResponse",
+        "description": "Cursor-paginated research library list."
+      },
+      "RunNotes": {
+        "properties": {
+          "qa_history": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Qa History"
+          },
+          "approved_plan_edits": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Approved Plan Edits"
+          },
+          "raw_rows_fetched": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Raw Rows Fetched"
+          },
+          "invalid_rows_dropped": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Invalid Rows Dropped"
+          },
+          "duplicate_rows_collapsed": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Duplicate Rows Collapsed"
+          },
+          "unique_candidates": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Unique Candidates"
+          },
+          "relevant_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Relevant Count"
+          },
+          "excluded_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Excluded Count"
+          },
+          "uncertain_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Uncertain Count"
+          },
+          "unprocessed_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Unprocessed Count"
+          },
+          "exclusion_breakdown": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Exclusion Breakdown"
+          },
+          "expansions_performed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Expansions Performed"
+          },
+          "expansion_count": {
+            "type": "integer",
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Expansion Count"
+          },
+          "pages_fetched": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Pages Fetched"
+          },
+          "failed_pages": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Failed Pages"
+          },
+          "partial_search": {
+            "type": "boolean",
+            "title": "Partial Search",
+            "default": false
+          },
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Assumptions"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "method_version": {
+            "type": "string",
+            "title": "Method Version"
+          },
+          "analyst_notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Analyst Notes"
+          },
+          "client_redaction_applied": {
+            "type": "boolean",
+            "title": "Client Redaction Applied",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "raw_rows_fetched",
+          "invalid_rows_dropped",
+          "duplicate_rows_collapsed",
+          "unique_candidates",
+          "relevant_count",
+          "excluded_count",
+          "uncertain_count",
+          "unprocessed_count",
+          "expansion_count",
+          "pages_fetched",
+          "failed_pages",
+          "method_version"
+        ],
+        "title": "RunNotes",
+        "description": "Complete execution audit trail, reconciliation counts, Q&A, edits and caveats."
+      },
+      "RunSummaryResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "parent_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Run Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "request_text": {
+            "type": "string",
+            "title": "Request Text"
+          },
+          "effective_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Role"
+          },
+          "normalized_location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Normalized Location"
+          },
+          "country_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country Code"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "offline_demo",
+              "live_research"
+            ],
+            "title": "Mode"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "awaiting_answers",
+              "awaiting_approval",
+              "completed",
+              "partial",
+              "insufficient_evidence",
+              "retryable_error",
+              "failed",
+              "cancelled",
+              "expired"
+            ],
+            "title": "Status"
+          },
+          "pinned": {
+            "type": "boolean",
+            "title": "Pinned",
+            "default": false
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "current_stage": {
+            "type": "string",
+            "title": "Current Stage"
+          },
+          "latest_revision_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Revision Number"
+          },
+          "relevant_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relevant Count"
+          },
+          "hiring_outlook": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hiring Outlook"
+          },
+          "created_at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At Utc"
+          },
+          "updated_at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At Utc"
+          },
+          "expires_at_utc": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At Utc"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "title",
+          "request_text",
+          "mode",
+          "status",
+          "version",
+          "current_stage",
+          "created_at_utc",
+          "updated_at_utc"
+        ],
+        "title": "RunSummaryResponse",
+        "description": "Compact row for the Research Library."
+      },
+      "SearchPlan": {
+        "properties": {
+          "primary_query": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Primary Query"
+          },
+          "title_variants": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Title Variants"
+          },
+          "country_code": {
+            "type": "string",
+            "enum": [
+              "in",
+              "us"
+            ],
+            "title": "Country Code"
+          },
+          "location_display": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Location Display"
+          },
+          "location_query": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Location Query"
+          },
+          "location_locked": {
+            "type": "boolean",
+            "title": "Location Locked",
+            "default": true
+          },
+          "lookback_days": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Lookback Days",
+            "default": 30
+          },
+          "max_lookback_days": {
+            "type": "integer",
+            "maximum": 90.0,
+            "minimum": 7.0,
+            "title": "Max Lookback Days",
+            "default": 60
+          },
+          "lookback_locked": {
+            "type": "boolean",
+            "title": "Lookback Locked",
+            "default": false
+          },
+          "target_relevant_postings": {
+            "type": "integer",
+            "maximum": 250.0,
+            "minimum": 5.0,
+            "title": "Target Relevant Postings",
+            "default": 40
+          },
+          "page_size": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 10.0,
+            "title": "Page Size",
+            "default": 50
+          },
+          "max_pages_per_round": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Max Pages Per Round",
+            "default": 2
+          },
+          "max_expansions": {
+            "type": "integer",
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Max Expansions",
+            "default": 2
+          },
+          "max_provider_calls": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Max Provider Calls",
+            "default": 6
+          },
+          "seniority": {
+            "type": "string",
+            "enum": [
+              "intern",
+              "junior",
+              "mid",
+              "senior",
+              "lead",
+              "staff",
+              "manager",
+              "any"
+            ],
+            "title": "Seniority",
+            "default": "any"
+          },
+          "work_mode": {
+            "type": "string",
+            "enum": [
+              "any",
+              "remote",
+              "hybrid",
+              "onsite"
+            ],
+            "title": "Work Mode",
+            "default": "any"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "INR",
+              "USD"
+            ],
+            "title": "Currency",
+            "default": "USD"
+          },
+          "permitted_expansions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permitted Expansions"
+          },
+          "estimated_call_budget": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Estimated Call Budget",
+            "default": 4
+          },
+          "approved": {
+            "type": "boolean",
+            "title": "Approved",
+            "default": false
+          },
+          "user_edits_applied": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "User Edits Applied"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "primary_query",
+          "title_variants",
+          "country_code",
+          "location_display",
+          "location_query"
+        ],
+        "title": "SearchPlan",
+        "description": "Approved or proposed bounded search plan controlling tool execution."
+      },
+      "SkillRecommendation": {
+        "properties": {
+          "canonical_skill": {
+            "type": "string",
+            "title": "Canonical Skill"
+          },
+          "posting_count": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Posting Count"
+          },
+          "eligible_denominator": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Eligible Denominator"
+          },
+          "share": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Share"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ],
+            "title": "Confidence"
+          },
+          "evidence_key": {
+            "type": "string",
+            "title": "Evidence Key"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "canonical_skill",
+          "posting_count",
+          "eligible_denominator",
+          "share",
+          "confidence",
+          "evidence_key"
+        ],
+        "title": "SkillRecommendation",
+        "description": "Evidenced canonical skill recommended for the job description."
+      },
+      "SkillSummaryRow": {
+        "properties": {
+          "canonical_skill": {
+            "type": "string",
+            "title": "Canonical Skill"
+          },
+          "posting_count": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Posting Count"
+          },
+          "eligible_denominator": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Eligible Denominator"
+          },
+          "share": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Share"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ],
+            "title": "Confidence"
+          },
+          "evidence_key": {
+            "type": "string",
+            "title": "Evidence Key"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "canonical_skill",
+          "posting_count",
+          "eligible_denominator",
+          "share",
+          "confidence",
+          "evidence_key"
+        ],
+        "title": "SkillSummaryRow",
+        "description": "Ranked skill row with support count and denominator."
+      },
+      "SkillsStats": {
+        "properties": {
+          "relevant_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Relevant Count"
+          },
+          "analyzed_with_text_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Analyzed With Text Count"
+          },
+          "text_coverage": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Text Coverage"
+          },
+          "snippet_lower_bound_note": {
+            "type": "string",
+            "title": "Snippet Lower Bound Note"
+          },
+          "ranked_skills": {
+            "items": {
+              "$ref": "#/components/schemas/SkillSummaryRow"
+            },
+            "type": "array",
+            "title": "Ranked Skills"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "relevant_count",
+          "analyzed_with_text_count",
+          "text_coverage",
+          "snippet_lower_bound_note"
+        ],
+        "title": "SkillsStats",
+        "description": "Structured skills block showing analyzed denominator and text coverage."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+[
+  {
+    "round_number": 1,
+    "question_id": "role_discipline",
+    "prompt": "Which engineering discipline are you hiring for?",
+    "answer": "Software engineering",
+    "accepted": true,
+    "follow_up_reason": null
+  },
+  {
+    "round_number": 1,
+    "question_id": "location_scope",
+    "prompt": "All of Texas or a particular city?",
+    "answer": "Austin",
+    "accepted": true,
+    "follow_up_reason": null
+  }
+]

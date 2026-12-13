@@ -1,0 +1,434 @@
+"""Local CLI for Talent Market Scout: owner setup, interactive runs, samples, doctor & hygiene."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import stat
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import typer
+import uvicorn
+from langgraph.checkpoint.memory import MemorySaver
+from langgraph.types import Command
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+
+from scout.api.deps import check_free_disk_mb
+from scout.contracts.brief import MarketBrief
+from scout.exports.json_export import render_brief_json
+from scout.exports.markdown_export import render_brief_markdown
+from scout.exports.pdf_export import render_brief_pdf
+from scout.graph.builder import build_scout_graph, make_initial_state
+from scout.graph.state import GraphRuntimeDeps
+from scout.providers.llm import build_model_client
+from scout.settings import get_settings
+from scout.storage.database import DatabaseManager
+from scout.storage.repositories import (
+    create_one_time_setup_code,
+    create_profile_direct,
+    has_owner,
+    purge_expired_data,
+    reapply_post_restore_hygiene,
+    recover_owner_password,
+)
+from scout.worker.main import run_worker_main
+from scout.worker.runner import build_jobs_provider
+
+app = typer.Typer(
+    name="scout",
+    help="Talent Market Scout — local human-in-the-loop LangGraph talent market research CLI.",
+    no_args_is_help=True,
+)
+owner_app = typer.Typer(help="Local owner initialization and recovery commands.")
+app.add_typer(owner_app, name="owner")
+
+console = Console()
+
+
+@owner_app.command("init")
+def owner_init(
+    username: str = typer.Option("", help="Optionally initialize owner directly with username."),
+    password: str = typer.Option("", help="Optionally initialize owner directly with password."),
+) -> None:
+    """Generate a one-time setup code for the browser UI (or initialize owner directly)."""
+
+    async def _run() -> None:
+        settings = get_settings()
+        db = DatabaseManager(settings=settings)
+        try:
+            async with db.session() as session:
+                if await has_owner(session):
+                    console.print("[yellow]Local owner account is already initialized.[/yellow]")
+                    return
+                if username and password:
+                    prof = await create_profile_direct(
+                        session, username=username, password=password, is_owner=True
+                    )
+                    await session.commit()
+                    console.print(
+                        f"[green]Initialized local owner profile '{prof.username}' (id={prof.id}).[/green]"
+                    )
+                    return
+                code = await create_one_time_setup_code(session)
+                await session.commit()
+                code_file = settings.scout_setup_code_file
+                code_file.write_text(f"{code}\n", encoding="utf-8")
+                os.chmod(code_file, stat.S_IRUSR | stat.S_IWUSR)
+                console.print(
+                    Panel.fit(
+                        f"One-time setup code: [bold cyan]{code}[/bold cyan]\n"
+                        f"Saved with mode 0600 to {code_file}.\n"
+                        "Open http://127.0.0.1:8000 to create your local owner password.",
+                        title="Talent Market Scout · Local Owner Setup",
+                    )
+                )
+        finally:
+            await db.close()
+
+    asyncio.run(_run())
+
+
+@owner_app.command("recover")
+def owner_recover(
+    username: str = typer.Option("owner", prompt=True),
+    new_password: str = typer.Option(..., prompt=True, hide_input=True, confirmation_prompt=True),
+) -> None:
+    """Reset the local owner password and revoke all active sessions."""
+
+    async def _run() -> None:
+        settings = get_settings()
+        db = DatabaseManager(settings=settings)
+        try:
+            async with db.session() as session:
+                prof = await recover_owner_password(session, username, new_password)
+                await session.commit()
+                console.print(
+                    f"[green]Password updated for '{prof.username}' and all active sessions revoked.[/green]"
+                )
+        finally:
+            await db.close()
+
+    asyncio.run(_run())
+
+
+@app.command("run")
+def cli_run(
+    request_text: str = typer.Argument(..., help="Hiring request, e.g. 'Data Analyst, Bangalore'."),
+    mode: str = typer.Option("offline_demo", help="Execution mode: offline_demo or live_research."),
+    review: bool = typer.Option(
+        False, "--review", help="Pause for search plan review before fetching."
+    ),
+    currency: str | None = typer.Option(None, help="Optional currency override (INR or USD)."),
+    seniority: str = typer.Option("any", help="Optional seniority filter."),
+    work_mode: str = typer.Option("any", help="Optional work mode (any, remote, hybrid, onsite)."),
+    output_dir: Path | None = typer.Option(
+        None, help="Optional directory to save JSON, MD and PDF."
+    ),
+) -> None:
+    """Run the LangGraph Talent Market Scout agent interactively in your terminal."""
+
+    async def _execute() -> MarketBrief:
+        settings = get_settings()
+        provider = build_jobs_provider(mode, settings)
+        model = build_model_client(mode, settings)
+        graph = build_scout_graph(checkpointer=MemorySaver())
+
+        async def _print_stage(stage: str, message: str, _detail: dict[str, Any]) -> None:
+            console.print(f"[dim][{stage}][/dim] {message}")
+
+        deps = GraphRuntimeDeps(
+            provider=provider,
+            model=model,
+            settings=settings,
+            emit_event=_print_stage,
+        )
+        run_id = f"cli_{datetime.now(UTC).strftime('%Y%m%d%H%M%S')}"
+        thread_id = f"thr_{run_id}"
+        cfg: dict[str, Any] = {"configurable": {"thread_id": thread_id, "deps": deps}}
+
+        init_state = make_initial_state(
+            run_id=run_id,
+            profile_id="cli-local",
+            request_text=request_text,
+            mode=mode,
+            constraints={
+                "currency": currency,
+                "seniority": seniority,
+                "work_mode": work_mode,
+            },
+            review_plan_before_search=review,
+        )
+        result = await graph.ainvoke(init_state, config=cfg)
+
+        while "__interrupt__" in result:
+            kind = result.get("pending_interrupt_kind")
+            if kind == "clarification":
+                answers: dict[str, str] = {}
+                console.print("\n[bold yellow]Clarification needed before searching:[/bold yellow]")
+                for q in result.get("questions", []):
+                    opts = ", ".join(q.get("options", []))
+                    console.print(f"\n[bold]{q['prompt']}[/bold]")
+                    console.print(f"[dim]Options: {opts}[/dim]")
+                    answers[q["question_id"]] = typer.prompt("Your answer")
+                result = await graph.ainvoke(Command(resume={"answers": answers}), config=cfg)
+            elif kind == "plan_review":
+                plan = result.get("plan") or {}
+                console.print(
+                    Panel.fit(
+                        json.dumps(plan, indent=2),
+                        title="Proposed Search Plan",
+                    )
+                )
+                approve = typer.confirm(
+                    "Approve this search plan and fetch postings?", default=True
+                )
+                action = "approve" if approve else "cancel"
+                result = await graph.ainvoke(
+                    Command(resume={"plan_edit": {"action": action}}), config=cfg
+                )
+            else:
+                break
+
+        if result.get("brief") is None:
+            console.print(
+                f"[red]Run finished without a brief: {result.get('outcome')} — "
+                f"{result.get('outcome_detail')}[/red]"
+            )
+            raise typer.Exit(code=1)
+
+        brief = MarketBrief.model_validate(result["brief"])
+        return brief
+
+    brief = asyncio.run(_execute())
+    md = render_brief_markdown(brief)
+    console.print("\n" + md)
+
+    if output_dir is not None:
+        output_dir.mkdir(parents=True, exist_ok=True)
+        (output_dir / "brief.json").write_text(render_brief_json(brief), encoding="utf-8")
+        (output_dir / "brief.md").write_text(md, encoding="utf-8")
+        (output_dir / "brief.pdf").write_bytes(render_brief_pdf(brief))
+        console.print(f"[green]Saved brief.json, brief.md and brief.pdf to {output_dir}[/green]")
+
+
+@app.command("samples")
+def generate_samples(
+    mode: str = typer.Option(
+        "offline_demo", help="Mode to generate samples: offline_demo or live_research."
+    ),
+    out_root: Path = typer.Option(
+        Path("samples"), help="Output directory for clear/ and ambiguous/."
+    ),
+) -> None:
+    """Generate validated samples/clear/ and samples/ambiguous/ artifacts from the LangGraph agent."""
+
+    async def _gen() -> None:
+        settings = get_settings()
+        provider = build_jobs_provider(mode, settings)
+        model = build_model_client(mode, settings)
+        graph = build_scout_graph(checkpointer=MemorySaver())
+        deps = GraphRuntimeDeps(provider=provider, model=model, settings=settings)
+        fixed_as_of = (
+            datetime(2026, 12, 13, 12, 0, 0, tzinfo=UTC)
+            if mode == "offline_demo"
+            else datetime.now(UTC)
+        )
+
+        # 1. Clear run: Data Analyst, Bangalore
+        clear_dir = out_root / "clear"
+        clear_dir.mkdir(parents=True, exist_ok=True)
+        clear_req = {
+            "request_text": "Data Analyst, Bangalore",
+            "seniority": "any",
+            "work_mode": "any",
+            "currency": None,
+            "mode": mode,
+        }
+        st_clear = make_initial_state(
+            run_id="sample_clear_bangalore",
+            profile_id="sample-runner",
+            request_text=str(clear_req["request_text"]),
+            mode=mode,
+            as_of=fixed_as_of,
+        )
+        res_clear = await graph.ainvoke(
+            st_clear, config={"configurable": {"thread_id": "sample_thr_clear", "deps": deps}}
+        )
+        brief_clear = MarketBrief.model_validate(res_clear["brief"])
+        (clear_dir / "request.json").write_text(
+            json.dumps(clear_req, indent=2) + "\n", encoding="utf-8"
+        )
+        (clear_dir / "qa.json").write_text("[]\n", encoding="utf-8")
+        (clear_dir / "brief.json").write_text(render_brief_json(brief_clear), encoding="utf-8")
+        (clear_dir / "brief.md").write_text(render_brief_markdown(brief_clear), encoding="utf-8")
+
+        # 2. Ambiguous run: Engineer, Texas -> pause -> Software engineering + Austin
+        amb_dir = out_root / "ambiguous"
+        amb_dir.mkdir(parents=True, exist_ok=True)
+        amb_req = {
+            "request_text": "Engineer, Texas",
+            "seniority": "any",
+            "work_mode": "any",
+            "currency": None,
+            "mode": mode,
+        }
+        st_amb = make_initial_state(
+            run_id="sample_ambiguous_texas",
+            profile_id="sample-runner",
+            request_text=str(amb_req["request_text"]),
+            mode=mode,
+            as_of=fixed_as_of,
+        )
+        cfg_amb = {"configurable": {"thread_id": "sample_thr_amb", "deps": deps}}
+        paused = await graph.ainvoke(st_amb, config=cfg_amb)
+        assert "__interrupt__" in paused, "Expected clarification interrupt on 'Engineer, Texas'"
+        res_amb = await graph.ainvoke(
+            Command(
+                resume={
+                    "answers": {
+                        "role_discipline": "Software engineering",
+                        "location_scope": "Austin",
+                    }
+                }
+            ),
+            config=cfg_amb,
+        )
+        brief_amb = MarketBrief.model_validate(res_amb["brief"])
+        (amb_dir / "request.json").write_text(
+            json.dumps(amb_req, indent=2) + "\n", encoding="utf-8"
+        )
+        (amb_dir / "qa.json").write_text(
+            json.dumps(brief_amb.run_notes.qa_history, indent=2) + "\n", encoding="utf-8"
+        )
+        (amb_dir / "brief.json").write_text(render_brief_json(brief_amb), encoding="utf-8")
+        (amb_dir / "brief.md").write_text(render_brief_markdown(brief_amb), encoding="utf-8")
+
+        console.print(
+            f"[green]Generated samples in {out_root}/clear and {out_root}/ambiguous (mode={mode}).[/green]"
+        )
+
+    asyncio.run(_gen())
+
+
+@app.command("doctor")
+def doctor() -> None:
+    """Check local prerequisites, database readiness, disk space and mode config (no secrets shown)."""
+
+    async def _check() -> None:
+        settings = get_settings()
+        table = Table(title="Talent Market Scout · Local Doctor")
+        table.add_column("Check")
+        table.add_column("Status")
+        table.add_column("Detail")
+
+        free_mb = check_free_disk_mb(".")
+        disk_ok = free_mb >= settings.scout_min_free_disk_mb
+        table.add_row(
+            "Local disk space",
+            "[green]OK[/green]" if disk_ok else "[red]LOW[/red]",
+            f"{free_mb:.0f} MB free (min {settings.scout_min_free_disk_mb} MB)",
+        )
+        table.add_row(
+            "Default mode",
+            "[green]OK[/green]",
+            f"{settings.scout_default_mode} (live enabled={settings.scout_allow_live_research}, "
+            f"keys configured={settings.live_credentials_configured})",
+        )
+        table.add_row(
+            "Static UI build",
+            "[green]OK[/green]"
+            if (settings.scout_static_dir / "index.html").exists()
+            else "[yellow]MISSING[/yellow]",
+            str(settings.scout_static_dir),
+        )
+
+        db = DatabaseManager(settings=settings)
+        try:
+            db_ok, head = await db.check_ready()
+            table.add_row(
+                "PostgreSQL & Alembic",
+                "[green]OK[/green]" if db_ok and head != "unmigrated" else "[red]NOT READY[/red]",
+                f"reachable={db_ok}, migration={head}",
+            )
+            if db_ok:
+                async with db.session() as session:
+                    initialized = await has_owner(session)
+                table.add_row(
+                    "Local owner account",
+                    "[green]INITIALIZED[/green]"
+                    if initialized
+                    else "[yellow]SETUP NEEDED[/yellow]",
+                    "Run `scout owner init` if needed.",
+                )
+        finally:
+            await db.close()
+
+        console.print(table)
+
+    asyncio.run(_check())
+
+
+@app.command("purge-expired")
+def cli_purge_expired() -> None:
+    """Enforce snippet TTL, abandoned pause expiry and run retention."""
+
+    async def _run() -> None:
+        settings = get_settings()
+        db = DatabaseManager(settings=settings)
+        try:
+            async with db.session() as session:
+                stats = await purge_expired_data(session)
+                await session.commit()
+                console.print(f"[green]Retention purge complete: {stats}[/green]")
+        finally:
+            await db.close()
+
+    asyncio.run(_run())
+
+
+@app.command("post-restore-hygiene")
+def cli_post_restore_hygiene(
+    tombstones_file: Path | None = typer.Option(
+        None, help="Optional JSON file of deletion tombstones."
+    ),
+) -> None:
+    """Revoke all sessions, cancel queued billable jobs and reapply deletions after DB restore."""
+
+    tombstones = (
+        json.loads(tombstones_file.read_text(encoding="utf-8"))
+        if tombstones_file and tombstones_file.exists()
+        else None
+    )
+
+    async def _run() -> None:
+        settings = get_settings()
+        db = DatabaseManager(settings=settings)
+        try:
+            async with db.session() as session:
+                stats = await reapply_post_restore_hygiene(session, external_tombstones=tombstones)
+                await session.commit()
+                console.print(f"[green]Post-restore hygiene complete: {stats}[/green]")
+        finally:
+            await db.close()
+
+    asyncio.run(_run())
+
+
+@app.command("api")
+def cli_api(
+    host: str = typer.Option("127.0.0.1", help="Bind host (loopback recommended)."),
+    port: int = typer.Option(8000, help="Bind port."),
+) -> None:
+    """Start the FastAPI local server serving API + static Next.js UI."""
+    uvicorn.run("scout.api.app:create_app", factory=True, host=host, port=port)
+
+
+@app.command("worker")
+def cli_worker() -> None:
+    """Start the durable PostgreSQL LangGraph worker."""
+    asyncio.run(run_worker_main())
