@@ -98,7 +98,7 @@ Most frequently evidenced skills in ad snippets (46/46 postings with usable text
 
 - **Sample reconciliation:** 50 raw rows → 0 invalid + 2 duplicates + 48 unique candidates (46 relevant, 2 excluded, 0 uncertain, 0 unprocessed)
 - **Search execution:** 1 pages fetched (0 failed) · 0 expansion(s)
-- **Method & provenance:** Method `2026.12.1` · Schema `1.0.0` · Model `scripted-offline-v1` · Fingerprint `6786319fc12f4683587ab75189a0eb01`
+- **Method & provenance:** Method `2026.12.1` · Schema `1.0.0` · Model `scripted-offline-v1` · Fingerprint `6786319fc12f4683587ab75189a0eb01` · Integrity: `verified` (5 checks)
 - **Assumptions:**
   - Defaulted compensation currency to USD for United States.
 

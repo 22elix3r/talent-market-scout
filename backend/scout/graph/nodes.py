@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from langchain_core.runnables import RunnableConfig
@@ -40,9 +40,20 @@ from scout.providers.tools import query_fingerprint, validate_tool_call_against_
 
 def _get_deps(config: RunnableConfig) -> GraphRuntimeDeps:
     deps = (config.get("configurable") or {}).get("deps")
-    if not isinstance(deps, GraphRuntimeDeps):
-        raise RuntimeError("GraphRuntimeDeps missing from config['configurable']['deps'].")
-    return deps
+    if isinstance(deps, GraphRuntimeDeps):
+        return deps
+    # LangGraph Studio / direct invocation fallback: construct safe offline_demo deps
+    from scout.providers.fixtures import FixtureJobsProvider
+    from scout.providers.llm import ScriptedScoutModel
+    from scout.settings import get_settings
+
+    settings = get_settings()
+    return GraphRuntimeDeps(
+        provider=FixtureJobsProvider(),
+        model=ScriptedScoutModel(),
+        settings=settings,
+        sequential_analysis=settings.scout_sequential_analysis,
+    )
 
 
 async def _emit(
@@ -877,7 +888,7 @@ async def normalize_dedupe_node(state: ScoutState, config: RunnableConfig) -> di
     raw_postings = [RawPosting.model_validate(r) for r in raw_dicts]
 
     plan = SearchPlan.model_validate(state["plan"])
-    as_of = datetime.fromisoformat(state["as_of"])
+    as_of = datetime.fromisoformat(state["as_of"]) if state.get("as_of") else datetime.now(UTC)
     effective_lookback = int(state.get("effective_lookback_days") or plan.lookback_days)
     round_index = int(state.get("expansions", 0))
 
@@ -1228,7 +1239,7 @@ async def compute_metrics_node(state: ScoutState, config: RunnableConfig) -> dic
     )
 
     plan = SearchPlan.model_validate(state["plan"])
-    as_of = datetime.fromisoformat(state["as_of"])
+    as_of = datetime.fromisoformat(state["as_of"]) if state.get("as_of") else datetime.now(UTC)
     postings = {
         pid: NormalizedPosting.model_validate(p) for pid, p in (state.get("postings") or {}).items()
     }
@@ -1288,7 +1299,7 @@ async def compose_brief_node(state: ScoutState, config: RunnableConfig) -> dict[
     plan = SearchPlan.model_validate(state["plan"])
     intent = IntentDecision.model_validate(state["intent"])
     req = state.get("request") or {}
-    as_of = datetime.fromisoformat(state["as_of"])
+    as_of = datetime.fromisoformat(state["as_of"]) if state.get("as_of") else datetime.now(UTC)
     postings = {
         pid: NormalizedPosting.model_validate(p) for pid, p in (state.get("postings") or {}).items()
     }

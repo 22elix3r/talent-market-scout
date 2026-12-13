@@ -397,7 +397,42 @@
     "warnings": [],
     "method_version": "2026.12.1",
     "analyst_notes": [],
-    "client_redaction_applied": false
+    "client_redaction_applied": false,
+    "execution_trace": [
+      "interpret_request",
+      "draft_plan",
+      "select_search",
+      "execute_search",
+      "normalize_dedupe",
+      "analyze_batch:1/2",
+      "analyze_batch:2/2",
+      "merge_analyses",
+      "compute_metrics",
+      "compose_brief"
+    ],
+    "search_attempts": [
+      {
+        "call_id": "call_aeda69cf28",
+        "fingerprint": "ab40a3d7ffdf5034883f2ac3",
+        "round_index": 0,
+        "country": "in",
+        "query": "Data Analyst",
+        "location": "Bengaluru",
+        "max_days_old": 30,
+        "page": 1,
+        "page_size": 50,
+        "status": "ok",
+        "raw_count": 50,
+        "invalid_count": 0,
+        "duplicate_count": 2,
+        "new_unique_count": 48,
+        "total_reported_count": 52,
+        "has_more_pages": true,
+        "latency_ms": 15,
+        "retries_used": 0,
+        "error_detail": null
+      }
+    ]
   },
   "evidence": {
     "facts": {

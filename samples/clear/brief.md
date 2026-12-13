@@ -98,7 +98,7 @@ Most frequently evidenced skills in ad snippets (44/44 postings with usable text
 
 - **Sample reconciliation:** 50 raw rows → 0 invalid + 2 duplicates + 48 unique candidates (44 relevant, 4 excluded, 0 uncertain, 0 unprocessed)
 - **Search execution:** 1 pages fetched (0 failed) · 0 expansion(s)
-- **Method & provenance:** Method `2026.12.1` · Schema `1.0.0` · Model `scripted-offline-v1` · Fingerprint `f180df878724fb3ba9a416d937000234`
+- **Method & provenance:** Method `2026.12.1` · Schema `1.0.0` · Model `scripted-offline-v1` · Fingerprint `f180df878724fb3ba9a416d937000234` · Integrity: `verified` (5 checks)
 - **Assumptions:**
   - Normalized location alias: Bangalore -> Bengaluru, India.
   - Defaulted compensation currency to INR for India.

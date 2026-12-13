@@ -18,6 +18,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
+from scout.analysis.integrity import verify_brief_integrity
 from scout.api.deps import check_free_disk_mb
 from scout.contracts.brief import MarketBrief
 from scout.exports.json_export import render_brief_json
@@ -123,7 +124,9 @@ def cli_run(
     review: bool = typer.Option(
         False, "--review", help="Pause for search plan review before fetching."
     ),
-    currency: str | None = typer.Option(None, help="Optional currency override (INR or USD)."),
+    currency: str | None = typer.Option(
+        None, help="Optional currency override (INR, USD, GBP, CAD, or AUD)."
+    ),
     seniority: str = typer.Option("any", help="Optional seniority filter."),
     work_mode: str = typer.Option("any", help="Optional work mode (any, remote, hybrid, onsite)."),
     output_dir: Path | None = typer.Option(
@@ -205,8 +208,14 @@ def cli_run(
         return brief
 
     brief = asyncio.run(_execute())
+    integrity = verify_brief_integrity(brief)
     md = render_brief_markdown(brief)
     console.print("\n" + md)
+    console.print(
+        f"[green]Evidence integrity verified ({len(integrity.checks_run)}/{len(integrity.checks_run)} checks).[/green]"
+        if integrity.passed
+        else f"[red]Integrity discrepancies: {integrity.discrepancies}[/red]"
+    )
 
     if output_dir is not None:
         output_dir.mkdir(parents=True, exist_ok=True)
@@ -417,6 +426,28 @@ def cli_post_restore_hygiene(
             await db.close()
 
     asyncio.run(_run())
+
+
+@app.command("verify")
+def cli_verify(
+    brief_path: Path = typer.Argument(..., help="Path to a rendered MarketBrief JSON file."),
+) -> None:
+    """Independently verify that every metric in a saved brief JSON reconciles with its evidence."""
+    if not brief_path.exists():
+        console.print(f"[red]File not found: {brief_path}[/red]")
+        raise typer.Exit(code=2)
+    brief = MarketBrief.model_validate_json(brief_path.read_text(encoding="utf-8"))
+    result = verify_brief_integrity(brief)
+    if result.passed:
+        console.print(
+            f"[green]PASS[/green] {brief_path}: {len(result.checks_run)} independent checks passed "
+            f"({result.verified_counts})."
+        )
+        return
+    console.print(f"[red]FAIL[/red] {brief_path}:")
+    for issue in result.discrepancies:
+        console.print(f"  - {issue}")
+    raise typer.Exit(code=1)
 
 
 @app.command("api")
