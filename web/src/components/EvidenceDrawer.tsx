@@ -579,7 +579,11 @@ export function EvidenceDrawer({
       <aside
         data-evidence-drawer="true"
         aria-labelledby="evidence-drawer-title"
-        className="w-[416px] xl:w-[448px] shrink-0 border border-[var(--hairline)] rounded-2xl shadow-[var(--shadow-sheet)] overflow-hidden sticky top-20 max-h-[calc(100vh-6rem)]"
+        style={{
+          top: "calc(var(--sticky-offset, 108px) + 16px)",
+          maxHeight: "calc(100vh - var(--sticky-offset, 108px) - 32px)",
+        }}
+        className="w-[416px] xl:w-[448px] shrink-0 border border-[var(--hairline)] rounded-2xl shadow-[var(--shadow-sheet)] overflow-hidden sticky"
       >
         {drawerInner}
       </aside>

@@ -14,6 +14,10 @@ interface ScopedComparison {
   data: BriefComparisonResponse;
 }
 
+function formatModeLabel(rawMode: unknown): string {
+  return String(rawMode) === "live_research" ? "Live Research" : "Offline Demo";
+}
+
 export function CompareBriefs() {
   const [runs, setRuns] = useState<RunSummaryResponse[]>([]);
   const [leftId, setLeftId] = useState("");
@@ -224,33 +228,15 @@ export function CompareBriefs() {
       )}
 
       {result && (
-        <div className="space-y-6 pt-2">
-          {/* Show filters, source and sample sizes first */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-            {[
-              { label: `Left · Rev v${result.left_revision}`, data: result.left_summary },
-              { label: `Right · Rev v${result.right_revision}`, data: result.right_summary },
-            ].map((side) => (
-              <div key={side.label} className="rounded-xl bg-[var(--canvas)] p-4 space-y-1">
-                <span className="font-mono-code font-medium text-[var(--accent)]">
-                  {side.label}
-                </span>
-                <p className="text-sm font-medium text-[var(--ink)]">
-                  {String(side.data.role)} — {String(side.data.location)}
-                </p>
-                <p className="text-[var(--ink-secondary)] tabular-nums">
-                  {String(side.data.source)} · {String(side.data.mode)} ·{" "}
-                  {String(side.data.window_days)}d · {String(side.data.currency)} · N=
-                  {String(side.data.relevant_count)}
-                </p>
-              </div>
-            ))}
-          </div>
-
+        <div className="space-y-5 pt-2">
           {result.compatibility_warnings.length > 0 && (
             <div className="rounded-xl border border-[var(--warn-border)] bg-[var(--warn-bg)] p-4 text-xs text-[var(--warn-ink)] space-y-1.5">
               <div className="flex items-center gap-2 font-medium text-[var(--ink)]">
-                <AlertTriangle className="w-4 h-4 text-[var(--warn-ink)]" strokeWidth={1.5} aria-hidden="true" />
+                <AlertTriangle
+                  className="w-4 h-4 text-[var(--warn-ink)] shrink-0"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <span>Comparability guardrails triggered</span>
               </div>
               <ul className="list-disc pl-5 text-[var(--ink-secondary)] space-y-1">
@@ -261,36 +247,89 @@ export function CompareBriefs() {
             </div>
           )}
 
-          {/* Metric Comparison Table */}
+          {/* Metric Comparison Table with revision, window, currency, and sample size attached directly to each column */}
           <div className="overflow-x-auto border-t border-b border-[var(--hairline)]">
-            <table className="w-full text-left text-sm border-collapse">
-              <thead className="border-b border-[var(--hairline)] text-xs text-[var(--ink-muted)]">
+            <table className="w-full text-left text-sm border-collapse min-w-[640px]">
+              <thead className="border-b border-[var(--hairline)] bg-[var(--canvas)]">
                 <tr>
-                  <th className="py-3 pr-4 font-medium">Metric</th>
-                  <th className="py-3 px-4 font-medium">Left</th>
-                  <th className="py-3 px-4 font-medium">Right</th>
-                  <th className="py-3 pl-4 font-medium">Observed delta</th>
+                  <th scope="col" className="py-3 pr-4 pl-2 align-bottom text-xs font-medium text-[var(--ink-muted)] w-[24%]">
+                    Metric
+                  </th>
+                  <th
+                    scope="col"
+                    data-compare-col="left"
+                    className="py-3 px-4 align-bottom w-[25%]"
+                  >
+                    <span className="block text-xs font-mono-code font-medium text-[var(--accent)]">
+                      Left · v{result.left_revision}
+                    </span>
+                    <span className="block text-sm font-medium text-[var(--ink)] mt-0.5 leading-snug">
+                      {String(result.left_summary.role)} — {String(result.left_summary.location)}
+                    </span>
+                    <span className="block text-xs font-mono-code font-normal text-[var(--ink-secondary)] tabular-nums mt-1">
+                      {String(result.left_summary.window_days)}d ·{" "}
+                      {String(result.left_summary.currency)} · N=
+                      {String(result.left_summary.relevant_count)}
+                    </span>
+                    <span className="block text-xs font-normal text-[var(--ink-muted)] mt-0.5">
+                      {formatModeLabel(result.left_summary.mode)} ·{" "}
+                      {String(result.left_summary.source)}
+                    </span>
+                  </th>
+                  <th
+                    scope="col"
+                    data-compare-col="right"
+                    className="py-3 px-4 align-bottom w-[25%]"
+                  >
+                    <span className="block text-xs font-mono-code font-medium text-[var(--accent)]">
+                      Right · v{result.right_revision}
+                    </span>
+                    <span className="block text-sm font-medium text-[var(--ink)] mt-0.5 leading-snug">
+                      {String(result.right_summary.role)} — {String(result.right_summary.location)}
+                    </span>
+                    <span className="block text-xs font-mono-code font-normal text-[var(--ink-secondary)] tabular-nums mt-1">
+                      {String(result.right_summary.window_days)}d ·{" "}
+                      {String(result.right_summary.currency)} · N=
+                      {String(result.right_summary.relevant_count)}
+                    </span>
+                    <span className="block text-xs font-normal text-[var(--ink-muted)] mt-0.5">
+                      {formatModeLabel(result.right_summary.mode)} ·{" "}
+                      {String(result.right_summary.source)}
+                    </span>
+                  </th>
+                  <th scope="col" className="py-3 pl-4 pr-2 align-bottom text-xs font-medium text-[var(--ink-muted)] w-[26%]">
+                    Observed delta
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--hairline)] tabular-nums">
                 {result.metrics.map((m) => (
                   <tr key={m.metric_name}>
-                    <td className="py-3 pr-4 font-medium text-[var(--ink)]">{m.metric_name}</td>
-                    <td className="py-3 px-4 font-mono-code text-xs text-[var(--ink-secondary)]">
+                    <td className="py-3 pr-4 pl-2 align-top font-medium text-[var(--ink)]">
+                      {m.metric_name}
+                    </td>
+                    <td className="py-3 px-4 align-top font-mono-code text-xs text-[var(--ink-secondary)]">
                       {m.left_display}
                     </td>
-                    <td className="py-3 px-4 font-mono-code text-xs text-[var(--ink-secondary)]">
+                    <td className="py-3 px-4 align-top font-mono-code text-xs text-[var(--ink-secondary)]">
                       {m.right_display}
                     </td>
-                    <td className="py-3 pl-4">
+                    <td className="py-3 pl-4 pr-2 align-top">
                       {m.comparable && m.delta_display ? (
                         <span className="font-mono-code text-xs font-medium text-[var(--accent)]">
                           {m.delta_display}
                         </span>
                       ) : (
-                        <span className="text-xs text-[var(--ink-muted)]">
-                          Suppressed — {m.suppression_reason}
-                        </span>
+                        <div className="space-y-0.5 text-xs">
+                          <span className="block font-medium text-[var(--ink-secondary)]">
+                            Suppressed
+                          </span>
+                          {m.suppression_reason && (
+                            <span className="block text-[var(--ink-muted)] leading-4">
+                              {m.suppression_reason}
+                            </span>
+                          )}
+                        </div>
                       )}
                     </td>
                   </tr>
@@ -301,14 +340,22 @@ export function CompareBriefs() {
 
           {result.shared_skills && result.shared_skills.length > 0 && (
             <div className="space-y-2">
-              <h2 className="text-xs font-medium text-[var(--ink-muted)]">Shared skills</h2>
+              <h2 className="text-xs font-medium text-[var(--ink-muted)]">
+                Shared skills across both samples
+              </h2>
               <div className="flex flex-wrap gap-2">
                 {result.shared_skills.map((s, idx) => (
                   <span
                     key={`${String(s.skill || idx)}`}
                     className="rounded-md bg-[var(--surface-subtle)] px-2.5 py-1 text-xs text-[var(--ink)] tabular-nums"
                   >
-                    {String(s.skill || "")}
+                    <span className="font-medium">{String(s.skill || "")}</span>
+                    {s.left_denominator !== undefined && s.right_denominator !== undefined && (
+                      <span className="font-mono-code text-[var(--ink-muted)] ml-1.5">
+                        {String(s.left_count ?? 0)}/{String(s.left_denominator)} vs{" "}
+                        {String(s.right_count ?? 0)}/{String(s.right_denominator)}
+                      </span>
+                    )}
                   </span>
                 ))}
               </div>

@@ -584,7 +584,7 @@ def test_playwright_ui_audit_regressions() -> None:
                 "button", name="Compare", exact=True
             )
 
-            # UI-03: Compare 14d Austin vs 30d Bengaluru -> trailing-30d delta suppressed & labeled
+            # UI-03 + Compare Context: Compare 14d Austin vs 30d Bengaluru -> context attached to columns, no duplicate cards, suppression reason at delta
             left_sel.select_option(austin_opt)
             right_sel.select_option(blr_opt)
             with page.expect_response(
@@ -595,10 +595,18 @@ def test_playwright_ui_audit_regressions() -> None:
             page.get_by_text("Different effective date windows (14d vs 30d)").wait_for(
                 timeout=8_000
             )
+            left_col_text = page.locator("th[data-compare-col='left']").inner_text()
+            right_col_text = page.locator("th[data-compare-col='right']").inner_text()
+            assert "v1" in left_col_text and "14d" in left_col_text and "USD" in left_col_text and "N=" in left_col_text
+            assert "v2" in right_col_text or "v1" in right_col_text
+            assert "30d" in right_col_text and "INR" in right_col_text and "N=" in right_col_text
+            # No duplicate summary cards above the table
+            assert page.get_by_text("Left · v1").count() == 1
             rec30_tr = page.locator("tr", has_text="Trailing 30-day ads")
             rec30_text = rec30_tr.inner_text()
             assert "(14d window)" in rec30_text
             assert "Suppressed" in rec30_text
+            assert "fewer than 30 days" in rec30_text
             assert "+18 ads" not in rec30_text
 
             # UI-04: Late response guard + immediate clear when switching Left from Austin to Sydney
@@ -633,9 +641,101 @@ def test_playwright_ui_audit_regressions() -> None:
             syd_rec30 = page.locator("tr", has_text="Trailing 30-day ads").inner_text()
             assert "ads" in syd_rec30 and "Suppressed" not in syd_rec30
 
-            # UI-05: Library delete confirmation moves focus into modal, traps Tab, restores on Escape
+            # Mobile 390px Compare keeps page width clean (table scrolls internally)
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(100)
+            assert not page.evaluate(
+                "document.documentElement.scrollWidth > document.documentElement.clientWidth + 2"
+            )
+            page.set_viewport_size({"width": 1440, "height": 900})
+            page.wait_for_timeout(100)
+
+            # Workspace Context Bar + Brief Jump Navigation + Desktop Evidence Panel Clearance
+            page.get_by_role("button", name="Workspace").click()
+            ctx_bar = page.locator("[data-workspace-context-bar='true']")
+            ctx_bar.wait_for(timeout=8_000)
+            assert "DevOps Engineer" in ctx_bar.inner_text()
+            assert "Sydney" in ctx_bar.inner_text()
+            assert "Completed" in ctx_bar.inner_text()
+            approval_group = ctx_bar.locator("[data-approval-export-group='true']")
+            assert "Approve v1" in approval_group.inner_text()
+            assert "PDF & Client Handoff" in approval_group.inner_text()
+
+            # Compact section jump links keep target headings visible below sticky chrome
+            brief_nav = page.get_by_role("navigation", name="Brief sections")
+            for jump_label, target_id in [
+                ("Evidence", "brief-evidence"),
+                ("Draft JD", "brief-draft-jd"),
+                ("Run notes", "brief-run-notes"),
+            ]:
+                brief_nav.get_by_role("link", name=jump_label).click()
+                page.wait_for_timeout(150)
+                clearance = page.evaluate(
+                    """(tid) => {
+                    const bar = document.querySelector('[data-workspace-context-bar="true"]');
+                    const target = document.getElementById(tid);
+                    if (!bar || !target) return null;
+                    return {
+                      barBottom: bar.getBoundingClientRect().bottom,
+                      targetTop: target.getBoundingClientRect().top,
+                    };
+                }""",
+                    target_id,
+                )
+                assert clearance is not None
+                assert clearance["targetTop"] >= clearance["barBottom"] - 2, (
+                    f"Jump target #{target_id} clipped behind sticky header: {clearance}"
+                )
+
+            # Desktop Evidence panel sits beside brief and clears sticky header
+            page.get_by_role("button", name="Open inspector").click()
+            aside = page.locator("aside[data-evidence-drawer='true']")
+            aside.wait_for(timeout=8_000)
+            aside_clearance = page.evaluate(
+                """() => {
+                const bar = document.querySelector('[data-workspace-context-bar="true"]');
+                const el = document.querySelector('aside[data-evidence-drawer="true"]');
+                if (!bar || !el) return null;
+                return {
+                  barBottom: bar.getBoundingClientRect().bottom,
+                  asideTop: el.getBoundingClientRect().top,
+                  asideLeft: el.getBoundingClientRect().left,
+                };
+            }"""
+            )
+            assert aside_clearance is not None
+            assert aside_clearance["asideTop"] >= aside_clearance["barBottom"] - 2
+            assert aside_clearance["asideLeft"] > 500
+            page.keyboard.press("Escape")
+
+            # Library Return-to-Work: create a paused clarification run, find it in Library, and resume cleanly
+            page.get_by_role("button", name="New search").click()
+            page.get_by_role("button", name="Engineer, Texas").click()
+            page.get_by_role("button", name="Research market").click()
+            page.get_by_role("heading", name="Quick clarification before searching").wait_for(
+                timeout=15_000
+            )
+
+            # Paused context bar shows paused status & scope without stale Sydney/Bengaluru brief metadata
+            paused_ctx = page.locator("[data-workspace-context-bar='true']")
+            paused_ctx.wait_for(timeout=5_000)
+            paused_ctx_text = paused_ctx.inner_text()
+            assert "Needs clarification" in paused_ctx_text
+            assert "DevOps Engineer" not in paused_ctx_text
+            assert "PDF & Client Handoff" not in paused_ctx_text
+            assert page.get_by_label("Select brief revision").count() == 0
+
+            # Switch to Library: verify structured desktop columns, paused callout, Needs input view, and delete modal
             page.get_by_role("button", name="Library").click()
             page.get_by_role("heading", name="Research library").wait_for(timeout=8_000)
+            page.locator("table").wait_for(timeout=8_000)
+            headers = page.locator("table thead th").all_inner_texts()
+            assert headers == ["Role", "Market", "Status", "Revision", "Last updated", "Actions"]
+            paused_callout = page.locator("[data-paused-callout='true']")
+            paused_callout.wait_for(timeout=8_000)
+            assert "Answer questions" in paused_callout.inner_text()
+
+            # UI-05: Library delete confirmation moves focus into modal, traps Tab, restores on Escape
             page.get_by_role("button", name="Delete run").first.click()
             del_dialog = page.get_by_role("dialog")
             del_dialog.wait_for(timeout=8_000)
@@ -654,6 +754,25 @@ def test_playwright_ui_audit_regressions() -> None:
             assert page.evaluate(
                 "document.activeElement?.getAttribute('aria-label')"
             ) == "Delete run"
+
+            # Mobile 390px stacked Library layout renders cleanly with zero overflow
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(100)
+            assert not page.evaluate(
+                "document.documentElement.scrollWidth > document.documentElement.clientWidth + 2"
+            )
+            page.set_viewport_size({"width": 1440, "height": 900})
+            page.wait_for_timeout(100)
+
+            # Filter to Needs input and click Answer questions to reopen paused thread directly
+            page.get_by_role("button", name="Needs input (1)").click()
+            page.locator("table tbody tr").get_by_role("button", name="Answer questions").click()
+            page.get_by_role("heading", name="Quick clarification before searching").wait_for(
+                timeout=10_000
+            )
+            reopened_ctx = page.locator("[data-workspace-context-bar='true']").inner_text()
+            assert "Needs clarification" in reopened_ctx
+            assert "PDF & Client Handoff" not in reopened_ctx
 
             assert external_requests == [], (
                 f"Offline mode made external requests: {external_requests}"

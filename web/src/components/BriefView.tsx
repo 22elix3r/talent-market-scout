@@ -1,20 +1,8 @@
 "use client";
 
-import {
-  AlertTriangle,
-  ArrowRight,
-  Check,
-  Copy,
-  Download,
-  ExternalLink,
-  FileDown,
-  FileText,
-  Plus,
-} from "lucide-react";
-import { useState } from "react";
+import { AlertTriangle, ArrowRight, ExternalLink, PanelRightOpen } from "lucide-react";
 import { DraftJDComparator } from "@/components/DraftJDComparator";
 import { ExecutionTracePanel } from "@/components/ExecutionTracePanel";
-import { scoutApi } from "@/lib/api-client";
 import type { MarketBrief, RevisionSummary, RunDetailResponse } from "@/lib/api-types";
 import {
   confidenceTextClasses,
@@ -31,57 +19,29 @@ interface BriefViewProps {
   brief: MarketBrief;
   selectedRevision: number;
   selectedFactId: string | null;
-  onSelectRevision: (rev: number) => void;
+  drawerOpen: boolean;
   onInspectFact: (factId: string, triggerEl?: HTMLElement | null) => void;
   onOpenAllEvidence: (triggerEl?: HTMLElement | null) => void;
-  onOpenExportModal: (triggerEl?: HTMLElement | null) => void;
-  onApproveRevision: () => void;
-  onNewSearch: () => void;
-  approving: boolean;
-  switchingRevision?: boolean;
 }
 
-async function copyTextSafe(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // Fallback below
-  }
-  try {
-    const el = document.createElement("textarea");
-    el.value = text;
-    el.setAttribute("readonly", "");
-    el.style.position = "fixed";
-    el.style.opacity = "0";
-    document.body.appendChild(el);
-    el.select();
-    const ok = document.execCommand("copy");
-    document.body.removeChild(el);
-    return ok;
-  } catch {
-    return false;
-  }
-}
+const SECTION_LINKS = [
+  { href: "#brief-summary", label: "Summary" },
+  { href: "#brief-compensation", label: "Compensation" },
+  { href: "#brief-skills", label: "Skills" },
+  { href: "#brief-evidence", label: "Evidence" },
+  { href: "#brief-draft-jd", label: "Draft JD" },
+  { href: "#brief-run-notes", label: "Run notes" },
+] as const;
 
 export function BriefView({
   run,
   brief,
   selectedRevision,
   selectedFactId,
-  onSelectRevision,
+  drawerOpen,
   onInspectFact,
   onOpenAllEvidence,
-  onOpenExportModal,
-  onApproveRevision,
-  onNewSearch,
-  approving,
-  switchingRevision = false,
 }: BriefViewProps) {
-  const [copied, setCopied] = useState(false);
-
   const comp = brief.compensation;
   const demand = brief.demand;
   const skills = brief.skills;
@@ -89,25 +49,6 @@ export function BriefView({
   const rn = brief.run_notes;
   const revisions: RevisionSummary[] = run.revisions || [];
   const activeRevMeta = revisions.find((r) => r.revision_number === selectedRevision);
-
-  async function handleCopyBrief() {
-    let text = brief.summary;
-    try {
-      text = await scoutApi.fetchExportText(
-        run.run_id,
-        selectedRevision,
-        "assessment_full",
-        "markdown"
-      );
-    } catch {
-      // Fallback to executive summary
-    }
-    const ok = await copyTextSafe(text);
-    if (ok) {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
-  }
 
   // Compute pay bar positions safely
   const hasPayChart =
@@ -134,101 +75,6 @@ export function BriefView({
       aria-labelledby="brief-title"
       className="bg-[var(--surface)] border border-[var(--hairline)] rounded-2xl shadow-[var(--shadow-sheet)] overflow-hidden"
     >
-      {/* Top Action & Revision Bar */}
-      <div className="no-print px-6 sm:px-8 py-3 border-b border-[var(--hairline)] flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          {revisions.length > 0 && (
-            <label className="inline-flex items-center gap-2 text-[var(--ink-muted)]">
-              <span>Revision</span>
-              <select
-                aria-label="Select brief revision"
-                value={selectedRevision}
-                disabled={switchingRevision || approving}
-                onChange={(e) => onSelectRevision(Number(e.target.value))}
-                className="h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 text-xs font-mono-code font-medium text-[var(--ink)] hover:border-[var(--border-strong)] disabled:opacity-50 transition-colors duration-150"
-              >
-                {revisions.map((r) => (
-                  <option key={r.revision_number} value={r.revision_number}>
-                    v{r.revision_number} ({r.approval_status})
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-
-          {brief.metadata.approval_status === "approved" ? (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--positive-ink)]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[var(--positive-ink)]" aria-hidden="true" />
-              <span>Approved</span>
-            </span>
-          ) : (
-            <button
-              type="button"
-              disabled={approving || switchingRevision || brief.metadata.evidence_expired}
-              onClick={onApproveRevision}
-              className="inline-flex items-center gap-1.5 h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-subtle)] px-3 text-xs font-medium text-[var(--ink)] disabled:opacity-45 transition-colors duration-150 cursor-pointer"
-            >
-              <Check className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
-              <span>{approving ? "Approving..." : `Approve v${selectedRevision}`}</span>
-            </button>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1">
-          <button
-            type="button"
-            onClick={handleCopyBrief}
-            className="inline-flex items-center gap-1.5 h-8 rounded-lg px-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
-          >
-            {copied ? (
-              <Check className="w-4 h-4 text-[var(--positive-ink)]" strokeWidth={1.5} aria-hidden="true" />
-            ) : (
-              <Copy className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
-            )}
-            <span>{copied ? "Copied" : "Copy brief"}</span>
-          </button>
-
-          <a
-            href={scoutApi.exportUrl(run.run_id, selectedRevision, "assessment_full", "markdown")}
-            download
-            className="inline-flex items-center gap-1.5 h-8 rounded-lg px-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150"
-          >
-            <FileText className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
-            <span>Markdown</span>
-          </a>
-
-          <a
-            href={scoutApi.exportUrl(run.run_id, selectedRevision, "assessment_full", "json")}
-            download
-            className="inline-flex items-center gap-1.5 h-8 rounded-lg px-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150"
-          >
-            <Download className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
-            <span>JSON</span>
-          </a>
-
-          <span className="hidden sm:inline-block h-4 w-px bg-[var(--hairline)] mx-1" aria-hidden="true" />
-
-          <button
-            type="button"
-            disabled={switchingRevision}
-            onClick={(e) => onOpenExportModal(e.currentTarget)}
-            className="inline-flex items-center gap-1.5 h-8 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-50 px-3 text-xs font-medium text-white active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer"
-          >
-            <FileDown className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
-            <span>PDF &amp; Client Handoff</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onNewSearch}
-            className="inline-flex items-center gap-1.5 h-8 rounded-lg px-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
-          >
-            <Plus className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
-            <span>New search</span>
-          </button>
-        </div>
-      </div>
-
       <div className="p-6 sm:p-8 space-y-8">
         {/* Revision Diff Banner (when viewing a corrected revision v2+) */}
         {activeRevMeta && activeRevMeta.diff_summary && activeRevMeta.diff_summary.length > 0 && (
@@ -246,46 +92,83 @@ export function BriefView({
         )}
 
         {/* Brief Header: Role, Place, Source, Data Window, Collection Time */}
-        <header className="space-y-2">
-          <p className="text-xs text-[var(--ink-muted)]">
-            Talent market brief · {brief.scope.source_name}
-          </p>
-          <h1
-            id="brief-title"
-            className="text-2xl sm:text-[30px] font-medium text-[var(--ink)] tracking-[-0.02em] leading-tight"
-          >
-            {brief.scope.effective_role} — {brief.scope.normalized_location}
-          </h1>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--ink-muted)] tabular-nums pt-1">
-            <span>
-              Request{" "}
-              <span className="font-medium text-[var(--ink)]">{brief.scope.original_request}</span>
-            </span>
-            {brief.scope.requested_location.toLowerCase() !==
-              brief.scope.normalized_location.toLowerCase() && (
+        <header className="space-y-3">
+          <div className="space-y-2">
+            <p className="text-xs text-[var(--ink-muted)]">
+              Talent market brief · {brief.scope.source_name}
+            </p>
+            <h1
+              id="brief-title"
+              className="text-2xl sm:text-[30px] font-medium text-[var(--ink)] tracking-[-0.02em] leading-tight"
+            >
+              {brief.scope.effective_role} — {brief.scope.normalized_location}
+            </h1>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--ink-muted)] tabular-nums pt-0.5">
               <span>
-                Normalized {brief.scope.requested_location} →{" "}
+                Request{" "}
                 <span className="font-medium text-[var(--ink)]">
-                  {brief.scope.normalized_location}
+                  {brief.scope.original_request}
                 </span>
               </span>
-            )}
-            <span>
-              Window{" "}
-              <span className="font-medium text-[var(--ink)]">
-                Last {brief.scope.lookback_days_effective} days
+              {brief.scope.requested_location.toLowerCase() !==
+                brief.scope.normalized_location.toLowerCase() && (
+                <span>
+                  Normalized {brief.scope.requested_location} →{" "}
+                  <span className="font-medium text-[var(--ink)]">
+                    {brief.scope.normalized_location}
+                  </span>
+                </span>
+              )}
+              <span>
+                Window{" "}
+                <span className="font-medium text-[var(--ink)]">
+                  Last {brief.scope.lookback_days_effective} days
+                </span>
               </span>
-            </span>
-            <span>
-              Currency <span className="font-medium text-[var(--ink)]">{brief.scope.currency}</span>{" "}
-              ({brief.scope.currency_source.replace(/_/g, " ")})
-            </span>
-            <span>
-              Collected{" "}
-              <span className="font-medium text-[var(--ink)]">
-                {formatDateTime(brief.scope.collected_at_utc)}
+              <span>
+                Currency{" "}
+                <span className="font-medium text-[var(--ink)]">{brief.scope.currency}</span> (
+                {brief.scope.currency_source.replace(/_/g, " ")})
               </span>
-            </span>
+              <span>
+                Collected{" "}
+                <span className="font-medium text-[var(--ink)]">
+                  {formatDateTime(brief.scope.collected_at_utc)}
+                </span>
+              </span>
+            </div>
+          </div>
+
+          {/* Compact section jump navigation + quick Evidence Inspector trigger */}
+          <div className="no-print pt-3 border-t border-[var(--hairline)] flex flex-wrap items-center justify-between gap-2">
+            <nav
+              aria-label="Brief sections"
+              className="flex items-center gap-1 overflow-x-auto max-w-full pb-0.5"
+            >
+              {SECTION_LINKS.map((item) => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className="inline-flex items-center h-7 rounded-md px-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] whitespace-nowrap transition-colors duration-150"
+                >
+                  {item.label}
+                </a>
+              ))}
+            </nav>
+
+            <button
+              type="button"
+              onClick={(e) => onOpenAllEvidence(e.currentTarget)}
+              aria-pressed={drawerOpen}
+              className={`inline-flex items-center gap-1.5 h-7 rounded-md px-2.5 text-xs font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                drawerOpen
+                  ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                  : "text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+              }`}
+            >
+              <PanelRightOpen className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
+              <span>{drawerOpen ? "Inspector open" : "Open inspector"}</span>
+            </button>
           </div>
         </header>
 
@@ -316,7 +199,12 @@ export function BriefView({
         )}
 
         {/* Executive Summary + Quiet Hiring Outlook */}
-        <section aria-labelledby="summary-heading" className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <section
+          id="brief-summary"
+          tabIndex={-1}
+          aria-labelledby="summary-heading"
+          className="brief-section-target grid grid-cols-1 lg:grid-cols-3 gap-6 focus:outline-none"
+        >
           <div className="lg:col-span-2 space-y-2">
             <h2 id="summary-heading" className="text-xs font-medium text-[var(--ink-muted)]">
               Executive summary
@@ -362,10 +250,12 @@ export function BriefView({
           </div>
         </section>
 
-        {/* Joveo-style Connected KPI Strip (flat hairline dividers, numbers only) */}
+        {/* Demand & Compensation Evidence: Connected KPI Strip + Pay Distribution Scale */}
         <section
+          id="brief-compensation"
+          tabIndex={-1}
           aria-labelledby="comp-section-heading"
-          className="space-y-6 pt-6 border-t border-[var(--hairline)]"
+          className="brief-section-target space-y-6 pt-6 border-t border-[var(--hairline)] focus:outline-none"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="comp-section-heading" className="text-base font-medium text-[var(--ink)]">
@@ -402,7 +292,8 @@ export function BriefView({
                   : "No comparable pay"}
               </p>
               <span className="mt-2 block text-xs text-[var(--ink-secondary)] tabular-nums">
-                {comp.comparable_count} of {comp.relevant_count} ads ({formatPct(comp.comparable_coverage)})
+                {comp.comparable_count} of {comp.relevant_count} ads (
+                {formatPct(comp.comparable_coverage)})
               </span>
             </button>
 
@@ -420,7 +311,8 @@ export function BriefView({
                 {comp.relevant_count > 0 ? formatPct(comp.disclosure_rate) : "Unavailable"}
               </p>
               <span className="mt-2 block text-xs text-[var(--ink-secondary)] tabular-nums">
-                {comp.disclosed_count} of {comp.relevant_count} postings · {comp.predicted_excluded_count} predicted excluded
+                {comp.disclosed_count} of {comp.relevant_count} postings ·{" "}
+                {comp.predicted_excluded_count} predicted excluded
               </span>
             </button>
 
@@ -433,22 +325,26 @@ export function BriefView({
                   : "hover:bg-[var(--canvas)]"
               }`}
             >
-              <span className="block text-xs text-[var(--ink-muted)]">Observed relevant demand</span>
+              <span className="block text-xs text-[var(--ink-muted)]">
+                Observed relevant demand
+              </span>
               <p className="mt-2 text-2xl sm:text-[28px] font-medium text-[var(--ink)] leading-none tabular-nums">
                 {demand.relevant_count} ads
               </p>
               <span className="mt-2 block text-xs text-[var(--ink-secondary)] tabular-nums">
-                {demand.posted_last_7_days} in 7d · {demand.posted_last_30_days} in 30d · {demand.distinct_known_employers} employers
+                {demand.posted_last_7_days} in 7d · {demand.posted_last_30_days} in 30d ·{" "}
+                {demand.distinct_known_employers} employers
               </span>
             </button>
           </div>
 
-          {/* Signature Visual Moment 1: Calibrated Pay Distribution Scale */}
+          {/* Calibrated Pay Distribution Scale */}
           {hasPayChart ? (
             <div className="rounded-xl bg-[var(--canvas)] p-5 space-y-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="text-xs font-medium text-[var(--ink)]">
-                  Pay distribution scale · P25–P75 and median across {comp.comparable_count} comparable postings
+                  Pay distribution scale · P25–P75 and median across {comp.comparable_count}{" "}
+                  comparable postings
                 </span>
                 {comp.descriptive_only && (
                   <span className="text-xs text-[var(--warn-ink)]">
@@ -462,7 +358,6 @@ export function BriefView({
                 aria-label={`Annual ${comp.currency} pay distribution across ${comp.comparable_count} comparable postings: minimum ${formatMoneyExact(comp.min_value, comp.currency)}, 25th percentile ${formatMoneyExact(comp.p25, comp.currency)}, median ${formatMoneyExact(comp.median, comp.currency)}, 75th percentile ${formatMoneyExact(comp.p75, comp.currency)}, maximum ${formatMoneyExact(comp.max_value, comp.currency)}.`}
                 className="relative h-10 flex items-center"
               >
-                {/* Min / Max whiskers + full track */}
                 <div className="w-full h-2 bg-[#e4e7ec] rounded-sm relative">
                   <span
                     className="absolute left-0 top-1/2 -translate-y-1/2 w-px h-4 bg-[var(--border-strong)]"
@@ -472,7 +367,6 @@ export function BriefView({
                     className="absolute right-0 top-1/2 -translate-y-1/2 w-px h-4 bg-[var(--border-strong)]"
                     aria-hidden="true"
                   />
-                  {/* P25–P75 middle 50% band in Joveo Cobalt */}
                   <div
                     className="absolute top-1/2 -translate-y-1/2 h-3.5 rounded-[3px] bg-[var(--accent)]"
                     style={{
@@ -480,7 +374,6 @@ export function BriefView({
                       width: `${Math.max(pctPos(comp.p75 as number) - pctPos(comp.p25 as number), 2)}%`,
                     }}
                   />
-                  {/* Median tick */}
                   <div
                     className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-[3px] h-7 bg-[var(--ink)] rounded-full ring-2 ring-[var(--canvas)]"
                     style={{ left: `${pctPos(comp.median as number)}%` }}
@@ -488,7 +381,6 @@ export function BriefView({
                 </div>
               </div>
 
-              {/* Aligned 5-column tabular readout */}
               <dl className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs tabular-nums">
                 <div>
                   <dt className="text-[var(--ink-muted)]">Min</dt>
@@ -537,7 +429,7 @@ export function BriefView({
           )}
         </section>
 
-        {/* Recommended Campaign Positioning — clean border-light 3-column summary */}
+        {/* Recommended Campaign Positioning */}
         <section
           aria-labelledby="rec-heading"
           className="space-y-4 pt-6 border-t border-[var(--hairline)]"
@@ -546,7 +438,6 @@ export function BriefView({
             Recommended campaign positioning
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Recommended Title */}
             <div className="flex flex-col justify-between space-y-3">
               <div>
                 <span className="text-xs text-[var(--ink-muted)]">Recommended job title</span>
@@ -569,7 +460,6 @@ export function BriefView({
               )}
             </div>
 
-            {/* Suggested Pay Band */}
             <div className="flex flex-col justify-between space-y-3 md:border-l md:border-[var(--hairline)] md:pl-6">
               <div>
                 <span className="text-xs text-[var(--ink-muted)]">
@@ -608,7 +498,6 @@ export function BriefView({
               </button>
             </div>
 
-            {/* Skills to Lead With */}
             <div className="flex flex-col justify-between space-y-3 md:border-l md:border-[var(--hairline)] md:pl-6">
               <div>
                 <span className="text-xs text-[var(--ink-muted)]">Top skills to emphasize</span>
@@ -641,12 +530,18 @@ export function BriefView({
           </div>
         </section>
 
-        {/* Signature Visual Moment 2: Joveo-style Ranked Skills Bar Table + Observed Employers */}
-        <section className="grid grid-cols-1 lg:grid-cols-5 gap-8 pt-6 border-t border-[var(--hairline)]">
-          {/* Ranked Skills — inspired by Joveo AI Analytics flat bar list */}
+        {/* Ranked Skills Bar Table + Observed Employers */}
+        <section
+          id="brief-skills"
+          tabIndex={-1}
+          aria-labelledby="skills-section-heading"
+          className="brief-section-target grid grid-cols-1 lg:grid-cols-5 gap-8 pt-6 border-t border-[var(--hairline)] focus:outline-none"
+        >
           <div className="lg:col-span-3 space-y-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-base font-medium text-[var(--ink)]">Ranked skills</h2>
+              <h2 id="skills-section-heading" className="text-base font-medium text-[var(--ink)]">
+                Ranked skills
+              </h2>
               <span className="text-xs font-mono-code text-[var(--ink-muted)] tabular-nums">
                 Text coverage {skills.analyzed_with_text_count}/{skills.relevant_count} (
                 {formatPct(skills.text_coverage)})
@@ -665,9 +560,7 @@ export function BriefView({
                         type="button"
                         onClick={(e) => onInspectFact(sk.evidence_key, e.currentTarget)}
                         className={`w-full text-left py-3 px-2 -mx-2 rounded-lg transition-colors duration-150 cursor-pointer ${
-                          isSelected
-                            ? "bg-[var(--accent-soft)]"
-                            : "hover:bg-[var(--canvas)]"
+                          isSelected ? "bg-[var(--accent-soft)]" : "hover:bg-[var(--canvas)]"
                         }`}
                       >
                         <div className="flex items-baseline justify-between gap-3 text-sm">
@@ -704,7 +597,6 @@ export function BriefView({
             )}
           </div>
 
-          {/* Compact Observed Employers — flat aligned list */}
           <div className="lg:col-span-2 space-y-3">
             <div className="flex items-baseline justify-between gap-2">
               <h2 className="text-base font-medium text-[var(--ink)]">Top observed employers</h2>
@@ -750,10 +642,12 @@ export function BriefView({
           </div>
         </section>
 
-        {/* Traceable Findings — flat hairline-divided list (no stacked card clutter or badge boxes) */}
+        {/* Traceable Findings & Evidence */}
         <section
+          id="brief-evidence"
+          tabIndex={-1}
           aria-labelledby="insights-heading"
-          className="space-y-4 pt-6 border-t border-[var(--hairline)]"
+          className="brief-section-target space-y-4 pt-6 border-t border-[var(--hairline)] focus:outline-none"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="insights-heading" className="text-base font-medium text-[var(--ink)]">
@@ -816,6 +710,7 @@ export function BriefView({
 
         {/* Client Draft Job Ad Comparator */}
         <DraftJDComparator
+          sectionId="brief-draft-jd"
           runId={run.run_id}
           revisionNumber={selectedRevision}
           brief={brief}
@@ -831,8 +726,10 @@ export function BriefView({
 
         {/* Run Notes, Q&A, Reconciliation, Assumptions & Attribution */}
         <section
+          id="brief-run-notes"
+          tabIndex={-1}
           aria-labelledby="run-notes-heading"
-          className="space-y-5 pt-6 border-t border-[var(--hairline)] text-xs text-[var(--ink-secondary)]"
+          className="brief-section-target space-y-5 pt-6 border-t border-[var(--hairline)] text-xs text-[var(--ink-secondary)] focus:outline-none"
         >
           <h2 id="run-notes-heading" className="text-base font-medium text-[var(--ink)]">
             Run notes, reconciliation &amp; caveats

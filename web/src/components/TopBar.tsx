@@ -45,7 +45,7 @@ export function TopBar({
   onLogout,
 }: TopBarProps) {
   return (
-    <header className="no-print sticky top-0 z-30 bg-[var(--surface)] border-b border-[var(--hairline)]">
+    <header className="no-print bg-[var(--surface)] border-b border-[var(--hairline)]">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-0">
         {/* Brand & mode */}
         <div className="h-14 flex items-center gap-3">

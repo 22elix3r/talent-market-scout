@@ -15,6 +15,7 @@ import { ScoutApiError, scoutApi } from "@/lib/api-client";
 import type { DraftJDComparisonResponse, MarketBrief } from "@/lib/api-types";
 
 interface DraftJDComparatorProps {
+  sectionId?: string;
   runId: string;
   revisionNumber: number;
   brief: MarketBrief;
@@ -101,6 +102,7 @@ function titleAlignmentMeta(alignment: string): { label: string; textClass: stri
 }
 
 export function DraftJDComparator({
+  sectionId,
   runId,
   revisionNumber,
   brief,
@@ -273,8 +275,10 @@ export function DraftJDComparator({
 
   return (
     <section
+      id={sectionId}
+      tabIndex={sectionId ? -1 : undefined}
       aria-labelledby="jd-compare-heading"
-      className="no-print pt-6 border-t border-[var(--hairline)] space-y-4"
+      className="brief-section-target no-print pt-6 border-t border-[var(--hairline)] space-y-4 focus:outline-none"
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl">

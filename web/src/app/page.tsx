@@ -14,6 +14,7 @@ import { RequestForm } from "@/components/RequestForm";
 import { ResearchLibrary } from "@/components/ResearchLibrary";
 import { ResearchProgress } from "@/components/ResearchProgress";
 import { type NavTab, TopBar } from "@/components/TopBar";
+import { WorkspaceContextBar } from "@/components/WorkspaceContextBar";
 import {
   type PublicConfigResponse,
   ScoutApiError,
@@ -78,10 +79,30 @@ export default function ScoutWorkspacePage() {
   // Export & Client Handoff modal + focus return ref
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const exportTriggerRef = useRef<HTMLElement | null>(null);
+  const stickyChromeRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     activeRunIdRef.current = activeRun?.run_id ?? null;
   }, [activeRun?.run_id]);
+
+  // Keep --sticky-offset synced with combined TopBar + WorkspaceContextBar height
+  useEffect(() => {
+    if (!auth?.authenticated) return;
+    const el = stickyChromeRef.current;
+    if (!el) return;
+    const updateOffset = () => {
+      const height = Math.ceil(el.getBoundingClientRect().height);
+      document.documentElement.style.setProperty("--sticky-offset", `${height}px`);
+    };
+    updateOffset();
+    const ro = new ResizeObserver(updateOffset);
+    ro.observe(el);
+    window.addEventListener("resize", updateOffset);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", updateOffset);
+    };
+  }, [auth?.authenticated, activeTab, activeRun?.run_id, activeRun?.status, Boolean(activeBrief)]);
 
   const loadRun = useCallback(
     async (runId: string, options?: { preserveRevision?: number }) => {
@@ -525,20 +546,41 @@ export default function ScoutWorkspacePage() {
   }
 
   const activeMode = activeRun?.mode || config?.default_mode || "offline_demo";
+  // Only treat activeBrief as synchronized when it belongs to activeRun
+  const syncedBrief =
+    activeRun && activeBrief && activeBrief.metadata.run_id === activeRun.run_id
+      ? activeBrief
+      : null;
   // Single synchronized revision number derived directly from the displayed brief
-  const synchronizedRevision = activeBrief
-    ? activeBrief.metadata.revision_number
+  const synchronizedRevision = syncedBrief
+    ? syncedBrief.metadata.revision_number
     : selectedRevision;
 
   return (
     <div className="min-h-screen flex flex-col">
-      <TopBar
-        activeTab={activeTab}
-        onSelectTab={(tab) => setActiveTab(tab)}
-        activeMode={activeMode}
-        username={auth.username || "owner"}
-        onLogout={() => void handleLogout()}
-      />
+      <div ref={stickyChromeRef} className="no-print sticky top-0 z-30 bg-[var(--surface)]">
+        <TopBar
+          activeTab={activeTab}
+          onSelectTab={(tab) => setActiveTab(tab)}
+          activeMode={activeMode}
+          username={auth.username || "owner"}
+          onLogout={() => void handleLogout()}
+        />
+
+        {activeTab === "workspace" && activeRun && (
+          <WorkspaceContextBar
+            run={activeRun}
+            brief={syncedBrief}
+            selectedRevision={synchronizedRevision}
+            approving={approving}
+            switchingRevision={switchingRevision}
+            onSelectRevision={(rev) => void handleSelectRevision(rev)}
+            onApproveRevision={() => void handleApproveRevision()}
+            onOpenExportModal={handleOpenExportModal}
+            onNewSearch={() => handleNewSearch(false)}
+          />
+        )}
+      </div>
 
       <main
         id="main-content"
@@ -585,7 +627,7 @@ export default function ScoutWorkspacePage() {
 
               {/* State 3: Research Progress / Error / Cancelled */}
               {activeRun &&
-                !activeBrief &&
+                !syncedBrief &&
                 activeRun.status !== "awaiting_answers" &&
                 activeRun.status !== "awaiting_approval" && (
                   <ResearchProgress
@@ -600,30 +642,25 @@ export default function ScoutWorkspacePage() {
                 )}
 
               {/* State 4: Validated Market Brief */}
-              {activeRun && activeBrief && (
+              {activeRun && syncedBrief && (
                 <BriefView
                   run={activeRun}
-                  brief={activeBrief}
+                  brief={syncedBrief}
                   selectedRevision={synchronizedRevision}
                   selectedFactId={drawerOpen ? selectedFactId : null}
-                  onSelectRevision={(rev) => void handleSelectRevision(rev)}
+                  drawerOpen={drawerOpen}
                   onInspectFact={handleInspectFact}
                   onOpenAllEvidence={handleOpenAllEvidence}
-                  onOpenExportModal={handleOpenExportModal}
-                  onApproveRevision={() => void handleApproveRevision()}
-                  onNewSearch={() => handleNewSearch(false)}
-                  approving={approving}
-                  switchingRevision={switchingRevision}
                 />
               )}
             </div>
 
             {/* Signature Interaction: Evidence Drawer */}
-            {activeRun && activeBrief && (
+            {activeRun && syncedBrief && (
               <EvidenceDrawer
                 runId={activeRun.run_id}
                 revisionNumber={synchronizedRevision}
-                currency={activeBrief.compensation.currency}
+                currency={syncedBrief.compensation.currency}
                 factId={selectedFactId}
                 open={drawerOpen}
                 onClose={handleCloseDrawer}
@@ -637,12 +674,14 @@ export default function ScoutWorkspacePage() {
           <ResearchLibrary
             onOpenRun={(runId) => {
               setActiveTab("workspace");
+              setActiveBrief(null);
               setDrawerOpen(false);
               setExportModalOpen(false);
               void loadRun(runId);
             }}
             onDuplicatedRun={(runId) => {
               setActiveTab("workspace");
+              setActiveBrief(null);
               setDrawerOpen(false);
               setExportModalOpen(false);
               void loadRun(runId);
@@ -662,7 +701,7 @@ export default function ScoutWorkspacePage() {
         {activeTab === "diagnostics" && <DiagnosticsPanel />}
       </main>
 
-      {activeRun && activeBrief && (
+      {activeRun && syncedBrief && (
         <ExportModal
           runId={activeRun.run_id}
           revisionNumber={synchronizedRevision}
