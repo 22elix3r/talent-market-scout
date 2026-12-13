@@ -1,10 +1,16 @@
 "use client";
 
 import { CopyPlus, FolderOpen, Pencil, Pin, Search, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ScoutApiError, scoutApi } from "@/lib/api-client";
 import type { RunSummaryResponse } from "@/lib/api-types";
-import { formatDateTime, humanizeStatus, statusBadgeClasses } from "@/lib/format";
+import {
+  formatDateTime,
+  humanizeStatus,
+  statusDotClasses,
+  statusTextClasses,
+} from "@/lib/format";
+import { useModalDialog } from "@/lib/useModalDialog";
 
 interface ResearchLibraryProps {
   onOpenRun: (runId: string) => void;
@@ -13,6 +19,7 @@ interface ResearchLibraryProps {
 
 export function ResearchLibrary({ onOpenRun, onDuplicatedRun }: ResearchLibraryProps) {
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [modeFilter, setModeFilter] = useState("");
   const [runs, setRuns] = useState<RunSummaryResponse[]>([]);
@@ -31,13 +38,32 @@ export function ResearchLibrary({ onOpenRun, onDuplicatedRun }: ResearchLibraryP
     note: string;
   } | null>(null);
 
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const deleteDialogRef = useRef<HTMLDivElement | null>(null);
+  const cancelDeleteBtnRef = useRef<HTMLButtonElement | null>(null);
+  const deleteTriggerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query), 200);
+    return () => clearTimeout(t);
+  }, [query]);
+
+  useModalDialog({
+    active: Boolean(deleteTarget),
+    containerRef: deleteDialogRef,
+    initialFocusRef: cancelDeleteBtnRef,
+    returnFocusRef: deleteTriggerRef,
+    fallbackFocusRef: searchInputRef,
+    onClose: () => setDeleteTarget(null),
+  });
+
   const loadRuns = useCallback(
     async (cursor?: string) => {
       setLoading(true);
       setError(null);
       try {
         const res = await scoutApi.listRuns({
-          q: query || undefined,
+          q: debouncedQuery || undefined,
           status: statusFilter || undefined,
           mode: modeFilter || undefined,
           limit: 25,
@@ -47,12 +73,12 @@ export function ResearchLibrary({ onOpenRun, onDuplicatedRun }: ResearchLibraryP
         setTotal(res.total_matching);
         setNextCursor(res.next_cursor || null);
       } catch (err) {
-        setError(err instanceof ScoutApiError ? err.message : "Failed to load research library.");
+        setError(err instanceof ScoutApiError ? err.message : "Failed to load research library");
       } finally {
         setLoading(false);
       }
     },
-    [query, statusFilter, modeFilter]
+    [debouncedQuery, statusFilter, modeFilter]
   );
 
   useEffect(() => {
@@ -64,7 +90,7 @@ export function ResearchLibrary({ onOpenRun, onDuplicatedRun }: ResearchLibraryP
       await scoutApi.updateRunMeta(run.run_id, { pinned: !run.pinned });
       await loadRuns();
     } catch (err) {
-      setError(err instanceof ScoutApiError ? err.message : "Failed to update pin.");
+      setError(err instanceof ScoutApiError ? err.message : "Failed to update pin");
     }
   }
 
@@ -75,7 +101,7 @@ export function ResearchLibrary({ onOpenRun, onDuplicatedRun }: ResearchLibraryP
       setRenamingId(null);
       await loadRuns();
     } catch (err) {
-      setError(err instanceof ScoutApiError ? err.message : "Failed to rename run.");
+      setError(err instanceof ScoutApiError ? err.message : "Failed to rename run");
     }
   }
 
@@ -84,16 +110,17 @@ export function ResearchLibrary({ onOpenRun, onDuplicatedRun }: ResearchLibraryP
       const dup = await scoutApi.duplicateRun(run.run_id, { mode: "offline_demo" });
       onDuplicatedRun(dup.run_id);
     } catch (err) {
-      setError(err instanceof ScoutApiError ? err.message : "Failed to duplicate run.");
+      setError(err instanceof ScoutApiError ? err.message : "Failed to duplicate run");
     }
   }
 
-  async function openDeletePreview(runId: string) {
+  async function openDeletePreview(runId: string, triggerEl?: HTMLElement | null) {
+    deleteTriggerRef.current = triggerEl || (document.activeElement as HTMLElement | null);
     try {
       const preview = await scoutApi.getDeletePreview(runId);
       setDeleteTarget(preview);
     } catch (err) {
-      setError(err instanceof ScoutApiError ? err.message : "Failed to preview deletion.");
+      setError(err instanceof ScoutApiError ? err.message : "Failed to preview deletion");
     }
   }
 
@@ -104,26 +131,29 @@ export function ResearchLibrary({ onOpenRun, onDuplicatedRun }: ResearchLibraryP
       setDeleteTarget(null);
       await loadRuns();
     } catch (err) {
-      setError(err instanceof ScoutApiError ? err.message : "Failed to delete run.");
+      setError(err instanceof ScoutApiError ? err.message : "Failed to delete run");
     }
   }
 
   return (
     <section
       aria-labelledby="library-heading"
-      className="bg-white border border-slate-200 rounded-xl shadow-sm p-6 sm:p-8 space-y-5"
+      className="bg-[var(--surface)] border border-[var(--hairline)] rounded-2xl shadow-[var(--shadow-sheet)] p-6 sm:p-8 space-y-6"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
-          <h1 id="library-heading" className="text-2xl font-bold text-[#0F1D3A]">
+          <h1
+            id="library-heading"
+            className="text-2xl font-medium text-[var(--ink)] tracking-[-0.02em]"
+          >
             Research library
           </h1>
-          <p className="text-sm text-slate-600 mt-0.5">
+          <p className="text-sm text-[var(--ink-secondary)] mt-1">
             Reopen any saved brief or paused question thread with zero provider calls, or duplicate
             a prior search into a fresh thread.
           </p>
         </div>
-        <span className="text-xs font-semibold text-slate-500 tabular-nums">
+        <span className="text-xs font-mono-code text-[var(--ink-muted)] tabular-nums">
           {total} saved run{total === 1 ? "" : "s"}
         </span>
       </div>
@@ -135,16 +165,18 @@ export function ResearchLibrary({ onOpenRun, onDuplicatedRun }: ResearchLibraryP
             Search runs by role, title or geography
           </label>
           <Search
-            className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
+            className="w-4 h-4 text-[var(--ink-muted)] absolute left-3 top-1/2 -translate-y-1/2"
+            strokeWidth={1.5}
             aria-hidden="true"
           />
           <input
+            ref={searchInputRef}
             id="lib-search"
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter by role, city or request…"
-            className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2 text-sm text-[#0F1D3A]"
+            placeholder="Filter by role or city"
+            className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] hover:border-[var(--border-strong)] transition-colors duration-150"
           />
         </div>
 
@@ -156,7 +188,7 @@ export function ResearchLibrary({ onOpenRun, onDuplicatedRun }: ResearchLibraryP
             id="lib-status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F1D3A]"
+            className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors duration-150"
           >
             <option value="">All statuses</option>
             <option value="completed">Completed</option>
@@ -177,7 +209,7 @@ export function ResearchLibrary({ onOpenRun, onDuplicatedRun }: ResearchLibraryP
             id="lib-mode"
             value={modeFilter}
             onChange={(e) => setModeFilter(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F1D3A]"
+            className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors duration-150"
           >
             <option value="">All modes</option>
             <option value="offline_demo">Offline Demo</option>
@@ -187,54 +219,80 @@ export function ResearchLibrary({ onOpenRun, onDuplicatedRun }: ResearchLibraryP
       </div>
 
       {error && (
-        <div role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">
+        <div
+          role="alert"
+          className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger-ink)]"
+        >
           {error}
         </div>
       )}
 
-      {/* Delete confirmation box */}
+      {/* Accessible Delete Confirmation Modal */}
       {deleteTarget && (
         <div
-          role="dialog"
-          aria-modal="true"
-          className="rounded-xl border border-rose-300 bg-rose-50 p-4 space-y-2 text-xs text-rose-950"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDeleteTarget(null);
+          }}
+          className="fixed inset-0 z-50 bg-slate-950/40 flex items-center justify-center p-4 overflow-hidden"
         >
-          <p className="font-bold text-sm">Delete &ldquo;{deleteTarget.title}&rdquo;?</p>
-          <p>
-            This permanently removes <strong>{deleteTarget.observations_to_remove}</strong>{" "}
-            observations, <strong>{deleteTarget.revisions_to_remove}</strong> brief revision(s), and
-            all LangGraph checkpoints for this thread. {deleteTarget.note}
-          </p>
-          <div className="flex gap-2 pt-1">
-            <button
-              type="button"
-              onClick={confirmDelete}
-              className="rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-semibold px-3.5 py-1.5 cursor-pointer"
-            >
-              Confirm permanent deletion
-            </button>
-            <button
-              type="button"
-              onClick={() => setDeleteTarget(null)}
-              className="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 font-medium text-slate-700 cursor-pointer"
-            >
-              Cancel
-            </button>
+          <div
+            ref={deleteDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-run-title"
+            tabIndex={-1}
+            className="animate-modal-enter w-full max-w-md max-h-[calc(100dvh-32px)] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--hairline)] bg-[var(--surface)] shadow-[var(--shadow-float)] p-6 space-y-4 focus:outline-none"
+          >
+            <h2 id="delete-run-title" className="text-base font-medium text-[var(--ink)]">
+              Delete &ldquo;{deleteTarget.title}&rdquo;?
+            </h2>
+            <p className="text-xs text-[var(--ink-secondary)] leading-5">
+              This permanently removes{" "}
+              <strong className="font-medium text-[var(--ink)]">
+                {deleteTarget.observations_to_remove}
+              </strong>{" "}
+              observations,{" "}
+              <strong className="font-medium text-[var(--ink)]">
+                {deleteTarget.revisions_to_remove}
+              </strong>{" "}
+              brief revision(s), and all LangGraph checkpoints for this thread. {deleteTarget.note}
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                ref={cancelDeleteBtnRef}
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void confirmDelete()}
+                className="h-9 rounded-lg bg-[var(--danger-ink)] hover:opacity-90 text-white text-xs font-medium px-4 cursor-pointer"
+              >
+                Confirm permanent deletion
+              </button>
+            </div>
           </div>
         </div>
       )}
 
-      {/* Runs List */}
-      <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
+      {/* Clean Flat Hairline-Divided Runs List (no boxed pills per row) */}
+      <div className="divide-y divide-[var(--hairline)] border-t border-b border-[var(--hairline)]">
         {runs.map((run) => (
           <div
             key={run.run_id}
-            className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-slate-50/70"
+            className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-3"
           >
             <div className="space-y-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 {run.pinned && (
-                  <Pin className="w-3.5 h-3.5 text-[#3730A3] shrink-0" aria-label="Pinned" />
+                  <Pin
+                    className="w-4 h-4 text-[var(--accent)] shrink-0"
+                    strokeWidth={1.5}
+                    aria-label="Pinned"
+                  />
                 )}
                 {renamingId === run.run_id ? (
                   <form
@@ -242,25 +300,25 @@ export function ResearchLibrary({ onOpenRun, onDuplicatedRun }: ResearchLibraryP
                       e.preventDefault();
                       void submitRename(run.run_id);
                     }}
-                    className="flex items-center gap-1.5"
+                    className="flex items-center gap-2"
                   >
                     <input
                       aria-label="New run title"
                       type="text"
                       value={renameText}
                       onChange={(e) => setRenameText(e.target.value)}
-                      className="rounded border border-slate-300 px-2 py-1 text-sm text-[#0F1D3A]"
+                      className="h-8 rounded-lg border border-[var(--border)] px-2.5 text-sm text-[var(--ink)]"
                     />
                     <button
                       type="submit"
-                      className="rounded bg-[#3730A3] text-white text-xs px-2.5 py-1 cursor-pointer"
+                      className="h-8 rounded-lg bg-[var(--primary)] text-white text-xs font-medium px-3 cursor-pointer"
                     >
                       Save
                     </button>
                     <button
                       type="button"
                       onClick={() => setRenamingId(null)}
-                      className="text-xs text-slate-600 px-1.5 py-1 cursor-pointer"
+                      className="h-8 text-xs text-[var(--ink-secondary)] px-2 cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -269,25 +327,30 @@ export function ResearchLibrary({ onOpenRun, onDuplicatedRun }: ResearchLibraryP
                   <button
                     type="button"
                     onClick={() => onOpenRun(run.run_id)}
-                    className="text-left text-sm font-bold text-[#0F1D3A] hover:text-[#3730A3] truncate cursor-pointer"
+                    className="text-left text-sm font-medium text-[var(--ink)] hover:text-[var(--accent)] truncate transition-colors duration-150 cursor-pointer"
                   >
                     {run.title}
                   </button>
                 )}
 
                 <span
-                  className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusBadgeClasses(
+                  className={`inline-flex items-center gap-1.5 text-xs ${statusTextClasses(
                     run.status
                   )}`}
                 >
-                  {humanizeStatus(run.status)}
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${statusDotClasses(run.status)}`}
+                    aria-hidden="true"
+                  />
+                  <span>{humanizeStatus(run.status)}</span>
                 </span>
-                <span className="rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+
+                <span className="text-xs text-[var(--ink-muted)]">
                   {run.mode === "live_research" ? "Live" : "Offline Demo"}
                 </span>
               </div>
 
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-[var(--ink-muted)] tabular-nums">
                 {run.effective_role || run.request_text}
                 {run.normalized_location ? ` · ${run.normalized_location}` : ""}
                 {run.relevant_count !== null && run.relevant_count !== undefined
@@ -300,22 +363,22 @@ export function ResearchLibrary({ onOpenRun, onDuplicatedRun }: ResearchLibraryP
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-1 shrink-0">
               <button
                 type="button"
                 onClick={() => onOpenRun(run.run_id)}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#EEF2FF] hover:bg-indigo-100 text-[#3730A3] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-8 rounded-lg px-2.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)] transition-colors duration-150 cursor-pointer"
               >
-                <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                <FolderOpen className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                 <span>Open</span>
               </button>
               <button
                 type="button"
                 onClick={() => void togglePin(run)}
                 aria-label={run.pinned ? "Unpin brief" : "Pin brief"}
-                className="rounded-lg border border-slate-300 p-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                className="h-8 w-8 rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
               >
-                <Pin className="w-3.5 h-3.5" aria-hidden="true" />
+                <Pin className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -324,33 +387,33 @@ export function ResearchLibrary({ onOpenRun, onDuplicatedRun }: ResearchLibraryP
                   setRenameText(run.title);
                 }}
                 aria-label="Rename brief"
-                className="rounded-lg border border-slate-300 p-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                className="h-8 w-8 rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
               >
-                <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                <Pencil className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => void duplicateRun(run)}
                 aria-label="Duplicate run into new thread"
                 title="Duplicate run into new thread"
-                className="rounded-lg border border-slate-300 p-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                className="h-8 w-8 rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
               >
-                <CopyPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                <CopyPlus className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
               </button>
               <button
                 type="button"
-                onClick={() => void openDeletePreview(run.run_id)}
+                onClick={(e) => void openDeletePreview(run.run_id, e.currentTarget)}
                 aria-label="Delete run"
-                className="rounded-lg border border-slate-300 p-1.5 text-rose-700 hover:bg-rose-50 cursor-pointer"
+                className="h-8 w-8 rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger-ink)] transition-colors duration-150 cursor-pointer"
               >
-                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
               </button>
             </div>
           </div>
         ))}
 
         {!loading && runs.length === 0 && (
-          <p className="p-8 text-center text-sm text-slate-500">
+          <p className="py-10 text-center text-sm text-[var(--ink-muted)]">
             No matching runs yet. Start a search from the Workspace tab to build your library.
           </p>
         )}
@@ -362,7 +425,7 @@ export function ResearchLibrary({ onOpenRun, onDuplicatedRun }: ResearchLibraryP
             type="button"
             disabled={loading}
             onClick={() => void loadRuns(nextCursor)}
-            className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-[#0F1D3A] hover:bg-slate-50 cursor-pointer"
+            className="h-9 rounded-lg border border-[var(--border)] px-4 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors duration-150 cursor-pointer"
           >
             {loading ? "Loading..." : "Load more runs"}
           </button>

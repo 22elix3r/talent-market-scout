@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, ClipboardList, XCircle } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { useState } from "react";
 import type { PlanEdit, RunDetailResponse, SearchPlan } from "@/lib/api-types";
 
@@ -46,19 +46,19 @@ export function PlanReviewPanel({
       .map((s) => s.trim())
       .filter(Boolean);
     if (primaryQuery.trim().length < 2) {
-      setInlineError("Primary query must be at least 2 characters.");
+      setInlineError("Primary query must be at least 2 characters");
       return;
     }
     if (variants.length === 0 || variants.length > 5) {
-      setInlineError("Provide between 1 and 5 comma-separated title variants.");
+      setInlineError("Provide between 1 and 5 comma-separated title variants");
       return;
     }
     if (lookbackDays < 1 || lookbackDays > 60) {
-      setInlineError("Lookback window must be between 1 and 60 days.");
+      setInlineError("Lookback window must be between 1 and 60 days");
       return;
     }
     if (targetPostings < 5 || targetPostings > 250) {
-      setInlineError("Target relevant postings must be between 5 and 250.");
+      setInlineError("Target relevant postings must be between 5 and 250");
       return;
     }
 
@@ -81,43 +81,42 @@ export function PlanReviewPanel({
   return (
     <section
       aria-labelledby="plan-review-heading"
-      className="bg-white border border-slate-200 rounded-xl shadow-sm p-6 sm:p-8"
+      className="max-w-4xl mx-auto bg-[var(--surface)] border border-[var(--hairline)] rounded-2xl shadow-[var(--shadow-sheet)] p-6 sm:p-8 space-y-6"
     >
-      <div className="mb-5 rounded-lg bg-slate-50 border border-slate-200 px-4 py-3 text-sm">
-        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-          Original request
-        </span>
-        <p className="mt-0.5 font-medium text-[#0F1D3A]">{run.request_text}</p>
+      <div className="rounded-xl bg-[var(--surface-subtle)] px-4 py-3 text-sm">
+        <span className="block text-xs text-[var(--ink-muted)]">Original request</span>
+        <p className="mt-1 font-medium text-[var(--ink)]">{run.request_text}</p>
       </div>
 
-      <div className="flex items-start gap-3">
-        <div className="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-200 flex items-center justify-center shrink-0">
-          <ClipboardList className="w-5 h-5 text-[#3730A3]" aria-hidden="true" />
-        </div>
-        <div>
-          <h2 id="plan-review-heading" className="text-xl font-bold text-[#0F1D3A]">
-            Review & approve search plan
-          </h2>
-          <p className="text-sm text-slate-600 mt-0.5">
-            Every provider call is strictly constrained to this approved scope. Changing the
-            location invalidates dependent queries automatically.
-          </p>
-        </div>
+      <div>
+        <h2
+          id="plan-review-heading"
+          className="text-xl font-medium text-[var(--ink)] tracking-[-0.01em]"
+        >
+          Review &amp; approve search plan
+        </h2>
+        <p className="text-sm text-[var(--ink-secondary)] mt-1">
+          Every provider call stays constrained to this approved scope. Changing the location
+          recalculates dependent queries automatically.
+        </p>
       </div>
 
       {(inlineError || error) && (
         <div
           role="alert"
-          className="mt-4 rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900"
+          className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-ink)]"
         >
           {inlineError || error}
         </div>
       )}
 
-      <form onSubmit={handleApprove} className="mt-6 space-y-5">
+      <form onSubmit={handleApprove} className="space-y-5">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label htmlFor="plan-primary-query" className="block text-xs font-semibold text-slate-700 mb-1">
+            <label
+              htmlFor="plan-primary-query"
+              className="block text-xs font-medium text-[var(--ink-secondary)] mb-2"
+            >
               Primary role query
             </label>
             <input
@@ -125,26 +124,32 @@ export function PlanReviewPanel({
               type="text"
               value={primaryQuery}
               onChange={(e) => setPrimaryQuery(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-[#0F1D3A]"
+              className="w-full h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors duration-150"
             />
           </div>
 
           <div>
-            <label htmlFor="plan-location" className="block text-xs font-semibold text-slate-700 mb-1">
-              Geographic scope (India or US)
+            <label
+              htmlFor="plan-location"
+              className="block text-xs font-medium text-[var(--ink-secondary)] mb-2"
+            >
+              Geographic scope
             </label>
             <input
               id="plan-location"
               type="text"
               value={locationDisplay}
               onChange={(e) => setLocationDisplay(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-[#0F1D3A]"
+              className="w-full h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors duration-150"
             />
           </div>
         </div>
 
         <div>
-          <label htmlFor="plan-variants" className="block text-xs font-semibold text-slate-700 mb-1">
+          <label
+            htmlFor="plan-variants"
+            className="block text-xs font-medium text-[var(--ink-secondary)] mb-2"
+          >
             Approved title variants (comma-separated, max 5)
           </label>
           <input
@@ -152,13 +157,16 @@ export function PlanReviewPanel({
             type="text"
             value={variantsText}
             onChange={(e) => setVariantsText(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-[#0F1D3A]"
+            className="w-full h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors duration-150"
           />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label htmlFor="plan-lookback" className="block text-xs font-semibold text-slate-700 mb-1">
+            <label
+              htmlFor="plan-lookback"
+              className="block text-xs font-medium text-[var(--ink-secondary)] mb-2"
+            >
               Lookback window (days)
             </label>
             <input
@@ -168,12 +176,15 @@ export function PlanReviewPanel({
               max={60}
               value={lookbackDays}
               onChange={(e) => setLookbackDays(Number(e.target.value))}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm tabular-nums text-[#0F1D3A]"
+              className="w-full h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm tabular-nums text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors duration-150"
             />
           </div>
 
           <div>
-            <label htmlFor="plan-target" className="block text-xs font-semibold text-slate-700 mb-1">
+            <label
+              htmlFor="plan-target"
+              className="block text-xs font-medium text-[var(--ink-secondary)] mb-2"
+            >
               Target relevant ads
             </label>
             <input
@@ -183,12 +194,15 @@ export function PlanReviewPanel({
               max={250}
               value={targetPostings}
               onChange={(e) => setTargetPostings(Number(e.target.value))}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm tabular-nums text-[#0F1D3A]"
+              className="w-full h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm tabular-nums text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors duration-150"
             />
           </div>
 
           <div>
-            <label htmlFor="plan-budget" className="block text-xs font-semibold text-slate-700 mb-1">
+            <label
+              htmlFor="plan-budget"
+              className="block text-xs font-medium text-[var(--ink-secondary)] mb-2"
+            >
               Provider call budget
             </label>
             <input
@@ -198,24 +212,24 @@ export function PlanReviewPanel({
               max={12}
               value={maxCalls}
               onChange={(e) => setMaxCalls(Number(e.target.value))}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm tabular-nums text-[#0F1D3A]"
+              className="w-full h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm tabular-nums text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors duration-150"
             />
           </div>
         </div>
 
-        <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+        <label className="inline-flex items-center gap-2 text-sm text-[var(--ink-secondary)] cursor-pointer">
           <input
             type="checkbox"
             checked={lockLookback}
             onChange={(e) => setLockLookback(e.target.checked)}
-            className="rounded border-slate-300"
+            className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--primary)]"
           />
           <span>Lock date window (do not widen to 60 days if sample is sparse)</span>
         </label>
 
         {plan.permitted_expansions && plan.permitted_expansions.length > 0 && (
-          <div className="rounded-lg bg-slate-50 border border-slate-200 p-4 text-xs text-slate-700">
-            <p className="font-semibold text-[#0F1D3A] mb-1">
+          <div className="rounded-xl bg-[var(--surface-subtle)] p-4 text-xs text-[var(--ink-secondary)] space-y-2">
+            <p className="font-medium text-[var(--ink)]">
               Permitted bounded expansions (max 2)
             </p>
             <ul className="list-disc pl-4 space-y-1">
@@ -227,29 +241,29 @@ export function PlanReviewPanel({
         )}
 
         {edited && (
-          <div className="rounded-lg bg-indigo-50 border border-indigo-200 px-4 py-2.5 text-xs text-indigo-950">
+          <div className="rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-3 text-xs text-[var(--accent)]">
             Plan edits detected — your modifications will be recorded in the final brief&apos;s run
             notes.
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[var(--hairline)]">
           <button
             type="button"
             disabled={submitting}
             onClick={() => onSubmitPlan({ action: "cancel" })}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+            className="inline-flex items-center gap-2 h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 text-sm font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
           >
-            <XCircle className="w-4 h-4" aria-hidden="true" />
+            <X className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
             <span>Cancel</span>
           </button>
 
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#3730A3] hover:bg-[#312E81] disabled:opacity-50 text-white font-semibold text-sm px-5 py-2.5 cursor-pointer"
+            className="inline-flex items-center gap-2 h-10 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-45 text-white font-medium text-sm px-5 active:scale-[0.985] transition-[background-color,transform] duration-150 cursor-pointer"
           >
-            <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+            <Check className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
             <span>
               {submitting
                 ? "Starting search..."

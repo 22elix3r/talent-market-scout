@@ -1,6 +1,6 @@
 "use client";
 
-import { HelpCircle, Send } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import type { ClarifyingQuestion, RunDetailResponse } from "@/lib/api-types";
 
@@ -42,101 +42,101 @@ export function ClarificationPanel({
   return (
     <section
       aria-labelledby="clarify-heading"
-      className="bg-white border border-slate-200 rounded-xl shadow-sm p-6 sm:p-8"
+      className="max-w-4xl mx-auto bg-[var(--surface)] border border-[var(--hairline)] rounded-2xl shadow-[var(--shadow-sheet)] p-6 sm:p-8 space-y-6"
     >
-      <div className="mb-5 rounded-lg bg-slate-50 border border-slate-200 px-4 py-3 text-sm">
-        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-          Original request
-        </span>
-        <p className="mt-0.5 font-medium text-[#0F1D3A]">{run.request_text}</p>
+      <div className="rounded-xl bg-[var(--surface-subtle)] px-4 py-3 text-sm">
+        <span className="block text-xs text-[var(--ink-muted)]">Original request</span>
+        <p className="mt-1 font-medium text-[var(--ink)]">{run.request_text}</p>
       </div>
 
-      <div className="flex items-start gap-3">
-        <div className="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-200 flex items-center justify-center shrink-0">
-          <HelpCircle className="w-5 h-5 text-[#3730A3]" aria-hidden="true" />
-        </div>
-        <div>
-          <h2 id="clarify-heading" className="text-xl font-bold text-[#0F1D3A]">
-            Quick clarification before searching
-          </h2>
-          <p className="text-sm text-slate-600 mt-0.5">
-            No jobs API calls have been made yet. Answer these targeted questions to resume on the
-            same research thread.
-          </p>
-        </div>
+      <div>
+        <h2
+          id="clarify-heading"
+          className="text-xl font-medium text-[var(--ink)] tracking-[-0.01em]"
+        >
+          Quick clarification before searching
+        </h2>
+        <p className="text-sm text-[var(--ink-secondary)] mt-1">
+          No jobs API calls have been made yet. Answer these targeted questions to resume on the
+          same research thread.
+        </p>
       </div>
 
       {(validationError || error) && (
         <div
           role="alert"
-          className="mt-4 rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900"
+          className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-ink)]"
         >
           {validationError || error}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="mt-6 space-y-6">
-        {questions.map((q, idx) => {
-          const current = answers[q.question_id] || "";
-          return (
-            <fieldset
-              key={q.question_id}
-              className="rounded-lg border border-slate-200 p-4 space-y-3"
-            >
-              <legend className="text-sm font-semibold text-[#0F1D3A] px-1">
-                {idx + 1}. {q.prompt}
-              </legend>
-              {q.rationale && <p className="text-xs text-slate-600">{q.rationale}</p>}
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <div className="divide-y divide-[var(--hairline)] border-t border-b border-[var(--hairline)]">
+          {questions.map((q, idx) => {
+            const current = answers[q.question_id] || "";
+            return (
+              <div key={q.question_id} className="py-5">
+                <fieldset className="space-y-3">
+                  <legend className="text-sm font-medium text-[var(--ink)] float-left w-full mb-1">
+                    {idx + 1}. {q.prompt}
+                  </legend>
+                  <div className="clear-both" />
+                  {q.rationale && (
+                    <p className="text-xs text-[var(--ink-secondary)] leading-5 !mt-0">{q.rationale}</p>
+                  )}
 
-              <div className="flex flex-wrap gap-2">
-                {q.options.map((opt) => {
-                  const active = current.toLowerCase() === opt.toLowerCase();
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setAnswer(q.question_id, opt)}
-                      className={`rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors cursor-pointer ${
-                        active
-                          ? "bg-[#3730A3] text-white border-[#3730A3]"
-                          : "bg-white text-[#0F1D3A] border-slate-300 hover:border-[#3730A3] hover:bg-indigo-50"
-                      }`}
-                    >
-                      {opt}
-                    </button>
-                  );
-                })}
+                  <div className="flex flex-wrap gap-2">
+                    {q.options.map((opt) => {
+                      const active = current.toLowerCase() === opt.toLowerCase();
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setAnswer(q.question_id, opt)}
+                          className={`h-9 rounded-lg border px-3.5 text-sm font-normal transition-colors duration-150 cursor-pointer ${
+                            active
+                              ? "bg-[var(--primary)] text-white border-[var(--primary)] font-medium"
+                              : "bg-[var(--surface)] text-[var(--ink)] border-[var(--border)] hover:bg-[var(--surface-subtle)] hover:border-[var(--border-strong)]"
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {q.allow_free_text && (
+                    <div className="pt-1">
+                      <label
+                        htmlFor={`answer-${q.question_id}`}
+                        className="block text-xs text-[var(--ink-muted)] mb-2"
+                      >
+                        Or type your own answer
+                      </label>
+                      <input
+                        id={`answer-${q.question_id}`}
+                        type="text"
+                        value={current}
+                        onChange={(e) => setAnswer(q.question_id, e.target.value)}
+                        placeholder="Custom answer or select an option above"
+                        className="w-full h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] hover:border-[var(--border-strong)] transition-colors duration-150"
+                      />
+                    </div>
+                  )}
+                </fieldset>
               </div>
+            );
+          })}
+        </div>
 
-              {q.allow_free_text && (
-                <div>
-                  <label
-                    htmlFor={`answer-${q.question_id}`}
-                    className="block text-xs font-medium text-slate-600 mb-1"
-                  >
-                    Or type your own answer
-                  </label>
-                  <input
-                    id={`answer-${q.question_id}`}
-                    type="text"
-                    value={current}
-                    onChange={(e) => setAnswer(q.question_id, e.target.value)}
-                    placeholder="Type a custom answer or select an option above"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-[#0F1D3A]"
-                  />
-                </div>
-              )}
-            </fieldset>
-          );
-        })}
-
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={onCancel}
             disabled={submitting}
-            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+            className="h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 text-sm font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
           >
             Cancel run
           </button>
@@ -144,10 +144,10 @@ export function ClarificationPanel({
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#3730A3] hover:bg-[#312E81] disabled:opacity-50 text-white font-semibold text-sm px-5 py-2.5 cursor-pointer"
+            className="inline-flex items-center gap-2 h-10 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-45 text-white font-medium text-sm px-5 active:scale-[0.985] transition-[background-color,transform] duration-150 cursor-pointer"
           >
-            <Send className="w-4 h-4" aria-hidden="true" />
             <span>{submitting ? "Resuming thread..." : "Continue research"}</span>
+            <ArrowRight className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
           </button>
         </div>
       </form>

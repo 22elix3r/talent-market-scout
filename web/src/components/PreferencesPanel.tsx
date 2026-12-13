@@ -54,7 +54,7 @@ export function PreferencesPanel({ preferences, onUpdated }: PreferencesPanelPro
       onUpdated(updated);
       setNotice("Preferences saved to your local PostgreSQL LangGraph Store.");
     } catch (err) {
-      setError(err instanceof ScoutApiError ? err.message : "Failed to save preferences.");
+      setError(err instanceof ScoutApiError ? err.message : "Failed to save preferences");
     } finally {
       setSaving(false);
     }
@@ -69,7 +69,7 @@ export function PreferencesPanel({ preferences, onUpdated }: PreferencesPanelPro
       onUpdated(cleared);
       setNotice("All saved profile preferences cleared.");
     } catch (err) {
-      setError(err instanceof ScoutApiError ? err.message : "Failed to reset preferences.");
+      setError(err instanceof ScoutApiError ? err.message : "Failed to reset preferences");
     } finally {
       setSaving(false);
     }
@@ -78,142 +78,162 @@ export function PreferencesPanel({ preferences, onUpdated }: PreferencesPanelPro
   return (
     <section
       aria-labelledby="prefs-heading"
-      className="bg-white border border-slate-200 rounded-xl shadow-sm p-6 sm:p-8 max-w-2xl space-y-6"
+      className="bg-[var(--surface)] border border-[var(--hairline)] rounded-2xl shadow-[var(--shadow-sheet)] p-6 sm:p-8 max-w-2xl space-y-6"
     >
       <div>
-        <h1 id="prefs-heading" className="text-2xl font-bold text-[#0F1D3A]">
+        <h1
+          id="prefs-heading"
+          className="text-2xl font-medium text-[var(--ink)] tracking-[-0.02em]"
+        >
           Long-term preference memory
         </h1>
-        <p className="text-sm text-slate-600 mt-1">
+        <p className="text-sm text-[var(--ink-secondary)] mt-1 leading-6">
           Stored in a profile-namespaced PostgreSQL LangGraph Store. Precedence is always strict:{" "}
-          <strong>explicit request &gt; saved preference &gt; market default</strong>. Free-form
-          prompts are never stored as preferences.
+          <strong className="font-medium text-[var(--ink)]">
+            explicit request &gt; saved preference &gt; market default
+          </strong>
+          . Free-form prompts are never stored as preferences.
         </p>
       </div>
 
       {notice && (
-        <div role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">
+        <div
+          role="status"
+          className="rounded-xl bg-[var(--positive-bg)] p-3 text-sm text-[var(--positive-ink)]"
+        >
           {notice}
         </div>
       )}
       {error && (
-        <div role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">
+        <div
+          role="alert"
+          className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger-ink)]"
+        >
           {error}
         </div>
       )}
 
-      <form onSubmit={handleSave} className="space-y-5">
-        {/* Currency Preference */}
-        <div className="rounded-lg border border-slate-200 p-4 space-y-3">
-          <label className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#0F1D3A] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={rememberCurrency}
-              onChange={(e) => setRememberCurrency(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300"
-            />
-            <span>Remember default compensation currency</span>
-          </label>
-          {rememberCurrency && (
-            <div className="pl-6">
-              <label htmlFor="pref-currency" className="block text-xs text-slate-600 mb-1">
-                Saved currency
-              </label>
-              <select
-                id="pref-currency"
-                value={defaultCurrency}
-                onChange={(e) =>
-                  setDefaultCurrency(e.target.value as "INR" | "USD" | "GBP" | "CAD" | "AUD")
-                }
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#0F1D3A]"
-              >
-                <option value="INR">INR (₹)</option>
-                <option value="USD">USD ($)</option>
-                <option value="GBP">GBP (£)</option>
-                <option value="CAD">CAD (C$)</option>
-                <option value="AUD">AUD (A$)</option>
-              </select>
-            </div>
-          )}
-        </div>
-
-        {/* Lookback Window Preference */}
-        <div className="rounded-lg border border-slate-200 p-4 space-y-3">
-          <label className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#0F1D3A] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={rememberWindow}
-              onChange={(e) => setRememberWindow(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300"
-            />
-            <span>Remember default lookback window</span>
-          </label>
-          {rememberWindow && (
-            <div className="pl-6">
-              <label htmlFor="pref-window" className="block text-xs text-slate-600 mb-1">
-                Default lookback days (1–60)
-              </label>
+      <form onSubmit={handleSave} className="space-y-6">
+        <div className="divide-y divide-[var(--hairline)] border-t border-b border-[var(--hairline)]">
+          {/* Currency Preference */}
+          <div className="py-4 space-y-3">
+            <label className="inline-flex items-center gap-2.5 text-sm font-medium text-[var(--ink)] cursor-pointer">
               <input
-                id="pref-window"
-                type="number"
-                min={1}
-                max={60}
-                value={defaultWindow}
-                onChange={(e) => setDefaultWindow(Number(e.target.value))}
-                className="w-32 rounded-lg border border-slate-300 px-3 py-1.5 text-sm tabular-nums text-[#0F1D3A]"
+                type="checkbox"
+                checked={rememberCurrency}
+                onChange={(e) => setRememberCurrency(e.target.checked)}
+                className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--primary)]"
               />
-            </div>
-          )}
-        </div>
+              <span>Remember default compensation currency</span>
+            </label>
+            {rememberCurrency && (
+              <div className="pl-6">
+                <label
+                  htmlFor="pref-currency"
+                  className="block text-xs text-[var(--ink-muted)] mb-2"
+                >
+                  Saved currency
+                </label>
+                <select
+                  id="pref-currency"
+                  value={defaultCurrency}
+                  onChange={(e) =>
+                    setDefaultCurrency(e.target.value as "INR" | "USD" | "GBP" | "CAD" | "AUD")
+                  }
+                  className="h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
+                >
+                  <option value="INR">INR (₹)</option>
+                  <option value="USD">USD ($)</option>
+                  <option value="GBP">GBP (£)</option>
+                  <option value="CAD">CAD (C$)</option>
+                  <option value="AUD">AUD (A$)</option>
+                </select>
+              </div>
+            )}
+          </div>
 
-        {/* Plan Review Preference */}
-        <div className="rounded-lg border border-slate-200 p-4 space-y-3">
-          <label className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#0F1D3A] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={rememberReview}
-              onChange={(e) => setRememberReview(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300"
-            />
-            <span>Remember plan-review preference</span>
-          </label>
-          {rememberReview && (
-            <div className="pl-6">
-              <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+          {/* Lookback Window Preference */}
+          <div className="py-4 space-y-3">
+            <label className="inline-flex items-center gap-2.5 text-sm font-medium text-[var(--ink)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={rememberWindow}
+                onChange={(e) => setRememberWindow(e.target.checked)}
+                className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--primary)]"
+              />
+              <span>Remember default lookback window</span>
+            </label>
+            {rememberWindow && (
+              <div className="pl-6">
+                <label
+                  htmlFor="pref-window"
+                  className="block text-xs text-[var(--ink-muted)] mb-2"
+                >
+                  Default lookback days (1–60)
+                </label>
                 <input
-                  type="checkbox"
-                  checked={reviewEnabled}
-                  onChange={(e) => setReviewEnabled(e.target.checked)}
+                  id="pref-window"
+                  type="number"
+                  min={1}
+                  max={60}
+                  value={defaultWindow}
+                  onChange={(e) => setDefaultWindow(Number(e.target.value))}
+                  className="w-32 h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm tabular-nums text-[var(--ink)]"
                 />
-                <span>Always pause to review &amp; edit the search plan before fetching</span>
-              </label>
-            </div>
-          )}
+              </div>
+            )}
+          </div>
+
+          {/* Plan Review Preference */}
+          <div className="py-4 space-y-3">
+            <label className="inline-flex items-center gap-2.5 text-sm font-medium text-[var(--ink)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={rememberReview}
+                onChange={(e) => setRememberReview(e.target.checked)}
+                className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--primary)]"
+              />
+              <span>Remember plan-review preference</span>
+            </label>
+            {rememberReview && (
+              <div className="pl-6">
+                <label className="inline-flex items-center gap-2 text-sm text-[var(--ink-secondary)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={reviewEnabled}
+                    onChange={(e) => setReviewEnabled(e.target.checked)}
+                    className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--primary)]"
+                  />
+                  <span>Always pause to review &amp; edit the search plan before fetching</span>
+                </label>
+              </div>
+            )}
+          </div>
         </div>
 
         {preferences?.updated_at_utc && (
-          <p className="text-xs text-slate-500">
-            Last updated: {formatDateTime(preferences.updated_at_utc)}
+          <p className="text-xs font-mono-code text-[var(--ink-muted)] tabular-nums">
+            Last updated {formatDateTime(preferences.updated_at_utc)}
           </p>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             disabled={saving}
             onClick={() => void handleReset()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+            className="inline-flex items-center gap-2 h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+            <RotateCcw className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
             <span>Reset all preferences</span>
           </button>
 
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#3730A3] hover:bg-[#312E81] disabled:opacity-50 text-white font-semibold text-sm px-5 py-2 cursor-pointer"
+            className="inline-flex items-center gap-2 h-9 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-45 text-white font-medium text-sm px-5 active:scale-[0.985] transition-[background-color,transform] duration-150 cursor-pointer"
           >
-            <Save className="w-4 h-4" aria-hidden="true" />
+            <Save className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
             <span>{saving ? "Saving..." : "Save preferences"}</span>
           </button>
         </div>

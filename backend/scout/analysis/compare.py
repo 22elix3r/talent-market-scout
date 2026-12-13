@@ -39,10 +39,25 @@ def compare_brief_revisions(left: MarketBrief, right: MarketBrief) -> BriefCompa
             f"Different currencies ({left.compensation.currency} vs {right.compensation.currency}); "
             "pay deltas suppressed."
         )
+    left_days = left.scope.lookback_days_effective
+    right_days = right.scope.lookback_days_effective
+    both_cover_30d = left_days >= 30 and right_days >= 30
+
     if not same_window:
+        if both_cover_30d:
+            warnings.append(
+                f"Different effective date windows ({left_days}d vs "
+                f"{right_days}d); total volume delta suppressed."
+            )
+        else:
+            warnings.append(
+                f"Different effective date windows ({left_days}d vs "
+                f"{right_days}d); volume deltas suppressed."
+            )
+    elif not both_cover_30d:
         warnings.append(
-            f"Different effective date windows ({left.scope.lookback_days_effective}d vs "
-            f"{right.scope.lookback_days_effective}d); volume deltas suppressed."
+            f"Effective date windows ({left_days}d) cover fewer than 30 days; "
+            "trailing 30-day delta suppressed."
         )
 
     base_compatible = same_method and same_mode and same_source
@@ -66,16 +81,31 @@ def compare_brief_revisions(left: MarketBrief, right: MarketBrief) -> BriefCompa
         )
     )
 
-    # 2. Trailing 30-day postings
+    # 2. Trailing 30-day postings (requires both samples to cover at least 30 days)
+    rec30_ok = base_compatible and both_cover_30d
     rec30_diff = right.demand.posted_last_30_days - left.demand.posted_last_30_days
+    left_rec30_display = f"{left.demand.posted_last_30_days}/{left.demand.valid_date_denominator}"
+    if left_days < 30:
+        left_rec30_display = f"{left_rec30_display} ({left_days}d window)"
+    right_rec30_display = f"{right.demand.posted_last_30_days}/{right.demand.valid_date_denominator}"
+    if right_days < 30:
+        right_rec30_display = f"{right_rec30_display} ({right_days}d window)"
+
+    if rec30_ok:
+        rec30_reason: str | None = None
+    elif not base_compatible:
+        rec30_reason = "Incompatible source/method/mode."
+    else:
+        rec30_reason = f"Effective lookback covers fewer than 30 days ({left_days}d vs {right_days}d)."
+
     metrics.append(
         CompareMetricDelta(
             metric_name="Trailing 30-day ads",
-            left_display=f"{left.demand.posted_last_30_days}/{left.demand.valid_date_denominator}",
-            right_display=f"{right.demand.posted_last_30_days}/{right.demand.valid_date_denominator}",
-            delta_display=(f"{rec30_diff:+d} ads" if base_compatible else None),
-            comparable=base_compatible,
-            suppression_reason=None if base_compatible else "Incompatible source/method/mode.",
+            left_display=left_rec30_display,
+            right_display=right_rec30_display,
+            delta_display=(f"{rec30_diff:+d} ads" if rec30_ok else None),
+            comparable=rec30_ok,
+            suppression_reason=rec30_reason,
         )
     )
 

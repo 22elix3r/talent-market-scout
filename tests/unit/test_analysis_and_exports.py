@@ -535,3 +535,125 @@ async def test_outlook_discrimination_summary_dedup_and_skills_support_alignment
             in sk_ins.finding
         )
         assert f"({sk_ins.support_count}/{sk_ins.denominator} {sk_ins.support_label}" in md
+
+
+@pytest.mark.asyncio
+async def test_compare_trailing_30d_guardrail_for_sub_30d_windows() -> None:
+    """UI-03: suppress trailing-30d delta when either search covers <30 days, label coverage."""
+    from langgraph.types import Command
+
+    graph = build_scout_graph(checkpointer=MemorySaver())
+    deps = GraphRuntimeDeps(
+        provider=FixtureJobsProvider(),
+        model=ScriptedScoutModel(),
+        settings=Settings(),
+    )
+
+    # 30-day Bengaluru brief
+    r_blr = await graph.ainvoke(
+        make_initial_state(run_id="cmp_blr_30", profile_id="p_cmp", request_text="Data Analyst, Bangalore"),
+        config={"configurable": {"thread_id": "t_cmp_blr_30", "deps": deps}},
+    )
+    b_blr_30 = MarketBrief.model_validate(r_blr["brief"])
+    assert b_blr_30.scope.lookback_days_effective == 30
+
+    # 14-day locked Austin brief via plan review
+    cfg_aus14 = {"configurable": {"thread_id": "t_cmp_aus_14", "deps": deps}}
+    paused_q = await graph.ainvoke(
+        make_initial_state(
+            run_id="cmp_aus_14",
+            profile_id="p_cmp",
+            request_text="Engineer, Texas",
+            review_plan_before_search=True,
+        ),
+        config=cfg_aus14,
+    )
+    assert "__interrupt__" in paused_q
+    paused_plan = await graph.ainvoke(
+        Command(
+            resume={
+                "answers": {
+                    "role_discipline": "Software engineering",
+                    "location_scope": "Austin, Texas",
+                }
+            }
+        ),
+        config=cfg_aus14,
+    )
+    assert "__interrupt__" in paused_plan
+    r_aus14 = await graph.ainvoke(
+        Command(
+            resume={
+                "plan_edit": {
+                    "action": "edit_and_approve",
+                    "lookback_days": 14,
+                    "lock_lookback": True,
+                }
+            }
+        ),
+        config=cfg_aus14,
+    )
+    b_aus_14 = MarketBrief.model_validate(r_aus14["brief"])
+    assert b_aus_14.scope.lookback_days_effective == 14
+
+    # 1. Locked 14d Austin vs 30d Bengaluru must suppress both volume and trailing-30d deltas
+    cmp_14_30 = compare_brief_revisions(b_aus_14, b_blr_30)
+    assert any("14d vs 30d" in w and "volume deltas suppressed" in w for w in cmp_14_30.compatibility_warnings)
+    vol_row = next(m for m in cmp_14_30.metrics if m.metric_name == "Observed relevant postings")
+    rec30_row = next(m for m in cmp_14_30.metrics if m.metric_name == "Trailing 30-day ads")
+    assert vol_row.comparable is False
+    assert vol_row.delta_display is None
+    assert rec30_row.comparable is False
+    assert rec30_row.delta_display is None
+    assert "(14d window)" in rec30_row.left_display
+    assert "window)" not in rec30_row.right_display
+    assert rec30_row.suppression_reason and "fewer than 30 days" in rec30_row.suppression_reason
+
+    # 2. Reversed 30d Bengaluru vs 14d Austin labels the right side's 14d coverage
+    cmp_30_14 = compare_brief_revisions(b_blr_30, b_aus_14)
+    rev_rec30 = next(m for m in cmp_30_14.metrics if m.metric_name == "Trailing 30-day ads")
+    assert rev_rec30.comparable is False
+    assert rev_rec30.delta_display is None
+    assert "window)" not in rev_rec30.left_display
+    assert "(14d window)" in rev_rec30.right_display
+
+    # 3. 14d vs 14d permits total volume delta (same window) but still suppresses trailing-30d delta
+    cmp_14_14 = compare_brief_revisions(b_aus_14, b_aus_14)
+    vol_14_14 = next(m for m in cmp_14_14.metrics if m.metric_name == "Observed relevant postings")
+    rec30_14_14 = next(m for m in cmp_14_14.metrics if m.metric_name == "Trailing 30-day ads")
+    assert vol_14_14.comparable is True
+    assert rec30_14_14.comparable is False
+    assert rec30_14_14.delta_display is None
+    assert "(14d window)" in rec30_14_14.left_display
+    assert "(14d window)" in rec30_14_14.right_display
+
+    # 4. Equivalent 30-day coverage still permits both deltas cleanly
+    cfg_aus30 = {"configurable": {"thread_id": "t_cmp_aus_30", "deps": deps}}
+    await graph.ainvoke(
+        make_initial_state(run_id="cmp_aus_30", profile_id="p_cmp", request_text="Engineer, Texas"),
+        config=cfg_aus30,
+    )
+    r_aus30 = await graph.ainvoke(
+        Command(
+            resume={
+                "answers": {
+                    "role_discipline": "Software engineering",
+                    "location_scope": "Austin, Texas",
+                }
+            }
+        ),
+        config=cfg_aus30,
+    )
+    b_aus_30 = MarketBrief.model_validate(r_aus30["brief"])
+    assert b_aus_30.scope.lookback_days_effective == 30
+
+    cmp_30_30 = compare_brief_revisions(b_aus_30, b_blr_30)
+    vol_30_30 = next(m for m in cmp_30_30.metrics if m.metric_name == "Observed relevant postings")
+    rec30_30_30 = next(m for m in cmp_30_30.metrics if m.metric_name == "Trailing 30-day ads")
+    assert vol_30_30.comparable is True
+    assert vol_30_30.delta_display is not None
+    assert rec30_30_30.comparable is True
+    assert rec30_30_30.delta_display is not None
+    assert "window)" not in rec30_30_30.left_display
+    assert "window)" not in rec30_30_30.right_display
+

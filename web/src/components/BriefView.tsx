@@ -2,16 +2,14 @@
 
 import {
   AlertTriangle,
-  Building2,
+  ArrowRight,
   Check,
-  CheckCircle2,
   Copy,
   Download,
   ExternalLink,
   FileDown,
   FileText,
   Plus,
-  Search,
 } from "lucide-react";
 import { useState } from "react";
 import { DraftJDComparator } from "@/components/DraftJDComparator";
@@ -19,12 +17,13 @@ import { ExecutionTracePanel } from "@/components/ExecutionTracePanel";
 import { scoutApi } from "@/lib/api-client";
 import type { MarketBrief, RevisionSummary, RunDetailResponse } from "@/lib/api-types";
 import {
-  confidenceBadgeClasses,
+  confidenceTextClasses,
   formatDateTime,
   formatMoney,
   formatMoneyExact,
   formatPct,
-  outlookBadgeClasses,
+  formatWholePct,
+  outlookDotClasses,
 } from "@/lib/format";
 
 interface BriefViewProps {
@@ -35,10 +34,36 @@ interface BriefViewProps {
   onSelectRevision: (rev: number) => void;
   onInspectFact: (factId: string, triggerEl?: HTMLElement | null) => void;
   onOpenAllEvidence: (triggerEl?: HTMLElement | null) => void;
-  onOpenExportModal: () => void;
+  onOpenExportModal: (triggerEl?: HTMLElement | null) => void;
   onApproveRevision: () => void;
   onNewSearch: () => void;
   approving: boolean;
+  switchingRevision?: boolean;
+}
+
+async function copyTextSafe(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fallback below
+  }
+  try {
+    const el = document.createElement("textarea");
+    el.value = text;
+    el.setAttribute("readonly", "");
+    el.style.position = "fixed";
+    el.style.opacity = "0";
+    document.body.appendChild(el);
+    el.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(el);
+    return ok;
+  } catch {
+    return false;
+  }
 }
 
 export function BriefView({
@@ -53,6 +78,7 @@ export function BriefView({
   onApproveRevision,
   onNewSearch,
   approving,
+  switchingRevision = false,
 }: BriefViewProps) {
   const [copied, setCopied] = useState(false);
 
@@ -65,19 +91,19 @@ export function BriefView({
   const activeRevMeta = revisions.find((r) => r.revision_number === selectedRevision);
 
   async function handleCopyBrief() {
+    let text = brief.summary;
     try {
-      const md = await scoutApi.fetchExportText(
+      text = await scoutApi.fetchExportText(
         run.run_id,
         selectedRevision,
         "assessment_full",
         "markdown"
       );
-      await navigator.clipboard.writeText(md);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Fallback: copy executive summary text
-      await navigator.clipboard.writeText(brief.summary);
+      // Fallback to executive summary
+    }
+    const ok = await copyTextSafe(text);
+    if (ok) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
@@ -97,36 +123,29 @@ export function BriefView({
     comp.p75 !== null &&
     comp.p75 !== undefined;
 
-  const paySpan = hasPayChart ? Math.max((comp.max_value as number) - (comp.min_value as number), 1) : 1;
+  const paySpan = hasPayChart
+    ? Math.max((comp.max_value as number) - (comp.min_value as number), 1)
+    : 1;
   const pctPos = (v: number) =>
     Math.min(100, Math.max(0, ((v - (comp.min_value as number)) / paySpan) * 100));
 
   return (
     <article
       aria-labelledby="brief-title"
-      className="bg-white border border-slate-200 rounded-xl shadow-sm p-6 sm:p-8 space-y-8"
+      className="bg-[var(--surface)] border border-[var(--hairline)] rounded-2xl shadow-[var(--shadow-sheet)] overflow-hidden"
     >
       {/* Top Action & Revision Bar */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
-              brief.metadata.mode === "live_research"
-                ? "bg-emerald-50 text-emerald-900 border-emerald-300"
-                : "bg-indigo-50 text-indigo-950 border-indigo-200"
-            }`}
-          >
-            {brief.metadata.mode === "live_research" ? "Live Research" : "Offline Demo"}
-          </span>
-
+      <div className="no-print px-6 sm:px-8 py-3 border-b border-[var(--hairline)] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3 text-xs">
           {revisions.length > 0 && (
-            <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
-              <span className="font-medium">Revision:</span>
+            <label className="inline-flex items-center gap-2 text-[var(--ink-muted)]">
+              <span>Revision</span>
               <select
                 aria-label="Select brief revision"
                 value={selectedRevision}
+                disabled={switchingRevision || approving}
                 onChange={(e) => onSelectRevision(Number(e.target.value))}
-                className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-[#0F1D3A]"
+                className="h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 text-xs font-mono-code font-medium text-[var(--ink)] hover:border-[var(--border-strong)] disabled:opacity-50 transition-colors duration-150"
               >
                 {revisions.map((r) => (
                   <option key={r.revision_number} value={r.revision_number}>
@@ -138,33 +157,33 @@ export function BriefView({
           )}
 
           {brief.metadata.approval_status === "approved" ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-300 px-2.5 py-0.5 text-xs font-semibold text-emerald-900">
-              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-              Approved
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--positive-ink)]">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--positive-ink)]" aria-hidden="true" />
+              <span>Approved</span>
             </span>
           ) : (
             <button
               type="button"
-              disabled={approving || brief.metadata.evidence_expired}
+              disabled={approving || switchingRevision || brief.metadata.evidence_expired}
               onClick={onApproveRevision}
-              className="inline-flex items-center gap-1 rounded-full border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-[#3730A3] disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-subtle)] px-3 text-xs font-medium text-[var(--ink)] disabled:opacity-45 transition-colors duration-150 cursor-pointer"
             >
-              <Check className="w-3.5 h-3.5" aria-hidden="true" />
+              <Check className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
               <span>{approving ? "Approving..." : `Approve v${selectedRevision}`}</span>
             </button>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1">
           <button
             type="button"
             onClick={handleCopyBrief}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-[#0F1D3A] hover:bg-slate-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-8 rounded-lg px-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
           >
             {copied ? (
-              <Check className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+              <Check className="w-4 h-4 text-[var(--positive-ink)]" strokeWidth={1.5} aria-hidden="true" />
             ) : (
-              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+              <Copy className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
             )}
             <span>{copied ? "Copied" : "Copy brief"}</span>
           </button>
@@ -172,678 +191,777 @@ export function BriefView({
           <a
             href={scoutApi.exportUrl(run.run_id, selectedRevision, "assessment_full", "markdown")}
             download
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-[#0F1D3A] hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 h-8 rounded-lg px-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150"
           >
-            <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Download Markdown</span>
+            <FileText className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
+            <span>Markdown</span>
           </a>
 
           <a
             href={scoutApi.exportUrl(run.run_id, selectedRevision, "assessment_full", "json")}
             download
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-[#0F1D3A] hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 h-8 rounded-lg px-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150"
           >
-            <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Download JSON</span>
+            <Download className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
+            <span>JSON</span>
           </a>
+
+          <span className="hidden sm:inline-block h-4 w-px bg-[var(--hairline)] mx-1" aria-hidden="true" />
 
           <button
             type="button"
-            onClick={onOpenExportModal}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#3730A3] hover:bg-[#312E81] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+            disabled={switchingRevision}
+            onClick={(e) => onOpenExportModal(e.currentTarget)}
+            className="inline-flex items-center gap-1.5 h-8 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-50 px-3 text-xs font-medium text-white active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer"
           >
-            <FileDown className="w-3.5 h-3.5" aria-hidden="true" />
+            <FileDown className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
             <span>PDF &amp; Client Handoff</span>
           </button>
 
           <button
             type="button"
             onClick={onNewSearch}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-8 rounded-lg px-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            <Plus className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
             <span>New search</span>
           </button>
         </div>
       </div>
 
-      {/* Revision Diff Banner (when viewing a corrected revision v2+) */}
-      {activeRevMeta && activeRevMeta.diff_summary && activeRevMeta.diff_summary.length > 0 && (
-        <div className="rounded-lg border border-indigo-200 bg-indigo-50/70 p-4 text-xs text-indigo-950">
-          <p className="font-semibold mb-1">
-            Changes in revision v{activeRevMeta.revision_number} (from v
-            {activeRevMeta.parent_revision_number})
+      <div className="p-6 sm:p-8 space-y-8">
+        {/* Revision Diff Banner (when viewing a corrected revision v2+) */}
+        {activeRevMeta && activeRevMeta.diff_summary && activeRevMeta.diff_summary.length > 0 && (
+          <div className="rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] p-4 text-xs text-[var(--ink)]">
+            <p className="font-medium text-[var(--accent)] mb-1">
+              Changes in revision v{activeRevMeta.revision_number} (from v
+              {activeRevMeta.parent_revision_number})
+            </p>
+            <ul className="list-disc pl-4 space-y-1 text-[var(--ink-secondary)]">
+              {activeRevMeta.diff_summary.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* Brief Header: Role, Place, Source, Data Window, Collection Time */}
+        <header className="space-y-2">
+          <p className="text-xs text-[var(--ink-muted)]">
+            Talent market brief · {brief.scope.source_name}
           </p>
-          <ul className="list-disc pl-4 space-y-0.5">
-            {activeRevMeta.diff_summary.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {/* Brief Header: Role, Place, Source, Data Window, Collection Time */}
-      <header className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[#3730A3]">
-          Talent Market Brief · {brief.scope.source_name}
-        </p>
-        <h1 id="brief-title" className="text-2xl sm:text-3xl font-bold text-[#0F1D3A] tracking-tight">
-          {brief.scope.effective_role} — {brief.scope.normalized_location}
-        </h1>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
-          <span>
-            Original request: <strong className="text-[#0F1D3A]">{brief.scope.original_request}</strong>
-          </span>
-          {brief.scope.requested_location.toLowerCase() !==
-            brief.scope.normalized_location.toLowerCase() && (
-            <span>
-              Location normalized: {brief.scope.requested_location} →{" "}
-              <strong className="text-[#0F1D3A]">{brief.scope.normalized_location}</strong>
-            </span>
-          )}
-          <span>
-            Window: <strong className="text-[#0F1D3A]">Last {brief.scope.lookback_days_effective} days</strong>
-          </span>
-          <span>
-            Currency: <strong className="text-[#0F1D3A]">{brief.scope.currency}</strong> (
-            {brief.scope.currency_source.replace(/_/g, " ")})
-          </span>
-          <span>
-            Collected: <strong className="text-[#0F1D3A]">{formatDateTime(brief.scope.collected_at_utc)}</strong>
-          </span>
-        </div>
-      </header>
-
-      {/* Partial data or Insufficient Evidence warning banner */}
-      {brief.status !== "completed" && (
-        <div
-          role="status"
-          className="rounded-lg border border-amber-300 bg-amber-50 p-4 flex items-start gap-3 text-sm text-amber-950"
-        >
-          <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
-          <div>
-            <p className="font-semibold">
-              {brief.status === "insufficient_evidence"
-                ? "Insufficient evidence: zero relevant postings observed"
-                : "Partial search results"}
-            </p>
-            <p className="text-xs mt-0.5">
-              {brief.status === "insufficient_evidence"
-                ? "Pay and skill recommendations are withheld and client handoff is blocked until market evidence is available."
-                : "One or more pages failed or rows remained unprocessed. High confidence is capped at Medium."}
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Executive Summary + Hiring Outlook */}
-      <section aria-labelledby="summary-heading" className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2 space-y-2">
-          <h2 id="summary-heading" className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Executive summary
-          </h2>
-          <p className="text-base text-[#0F1D3A] leading-relaxed">{brief.summary}</p>
-        </div>
-
-        <div
-          className={`rounded-xl border p-4 flex flex-col justify-between ${outlookBadgeClasses(
-            brief.hiring_outlook.label
-          )}`}
-        >
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider opacity-80">
-                Hiring outlook
-              </span>
-              <span className="text-xs font-semibold">
-                {brief.hiring_outlook.confidence} confidence
-              </span>
-            </div>
-            <p className="mt-1 text-xl font-bold">{brief.hiring_outlook.label}</p>
-            <p className="mt-1.5 text-xs leading-relaxed">{brief.hiring_outlook.reason}</p>
-          </div>
-          <button
-            type="button"
-            onClick={(e) => onInspectFact("outlook.activity_basis", e.currentTarget)}
-            className="no-print mt-3 text-left text-xs font-semibold underline underline-offset-2 cursor-pointer"
+          <h1
+            id="brief-title"
+            className="text-2xl sm:text-[30px] font-medium text-[var(--ink)] tracking-[-0.02em] leading-tight"
           >
-            Inspect trailing-30d basis
-          </button>
-        </div>
-      </section>
-
-      {/* Recommendations Trio: Title, Pay Band, Top Skills */}
-      <section aria-labelledby="rec-heading" className="space-y-3">
-        <h2 id="rec-heading" className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-          Recommended campaign positioning
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* Recommended Title */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between">
-            <div>
-              <span className="text-xs font-semibold text-slate-500">Recommended job title</span>
-              <p className="mt-1 text-lg font-bold text-[#0F1D3A]">
-                {rec.recommended_title || "Unavailable"}
-              </p>
-              <p className="mt-1 text-xs text-slate-600">{rec.title_rationale}</p>
-            </div>
-            {rec.title_evidence_key && (
-              <button
-                type="button"
-                onClick={(e) => onInspectFact(rec.title_evidence_key!, e.currentTarget)}
-                className="no-print mt-3 text-left text-xs font-semibold text-[#3730A3] hover:underline cursor-pointer"
-              >
-                View supporting titles
-              </button>
+            {brief.scope.effective_role} — {brief.scope.normalized_location}
+          </h1>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--ink-muted)] tabular-nums pt-1">
+            <span>
+              Request{" "}
+              <span className="font-medium text-[var(--ink)]">{brief.scope.original_request}</span>
+            </span>
+            {brief.scope.requested_location.toLowerCase() !==
+              brief.scope.normalized_location.toLowerCase() && (
+              <span>
+                Normalized {brief.scope.requested_location} →{" "}
+                <span className="font-medium text-[var(--ink)]">
+                  {brief.scope.normalized_location}
+                </span>
+              </span>
             )}
+            <span>
+              Window{" "}
+              <span className="font-medium text-[var(--ink)]">
+                Last {brief.scope.lookback_days_effective} days
+              </span>
+            </span>
+            <span>
+              Currency <span className="font-medium text-[var(--ink)]">{brief.scope.currency}</span>{" "}
+              ({brief.scope.currency_source.replace(/_/g, " ")})
+            </span>
+            <span>
+              Collected{" "}
+              <span className="font-medium text-[var(--ink)]">
+                {formatDateTime(brief.scope.collected_at_utc)}
+              </span>
+            </span>
+          </div>
+        </header>
+
+        {/* Partial data or Insufficient Evidence warning banner */}
+        {brief.status !== "completed" && (
+          <div
+            role="status"
+            className="rounded-xl border border-[var(--warn-border)] bg-[var(--warn-bg)] p-4 flex items-start gap-3 text-sm"
+          >
+            <AlertTriangle
+              className="w-4 h-4 text-[var(--warn-ink)] shrink-0 mt-0.5"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+            <div>
+              <p className="font-medium text-[var(--ink)]">
+                {brief.status === "insufficient_evidence"
+                  ? "Insufficient evidence: zero relevant postings observed"
+                  : "Partial search results"}
+              </p>
+              <p className="text-xs text-[var(--ink-secondary)] mt-1">
+                {brief.status === "insufficient_evidence"
+                  ? "Pay and skill recommendations are withheld and client handoff is blocked until market evidence is available."
+                  : "One or more pages failed or rows remained unprocessed. High confidence is capped at Medium."}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Executive Summary + Quiet Hiring Outlook */}
+        <section aria-labelledby="summary-heading" className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-2">
+            <h2 id="summary-heading" className="text-xs font-medium text-[var(--ink-muted)]">
+              Executive summary
+            </h2>
+            <p className="text-[15px] text-[var(--ink)] leading-7">{brief.summary}</p>
           </div>
 
-          {/* Suggested Pay Band */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between">
+          <div
+            className={`rounded-xl p-5 flex flex-col justify-between transition-colors duration-150 ${
+              selectedFactId === "outlook.activity_basis"
+                ? "bg-[var(--accent-soft)]"
+                : "bg-[var(--canvas)]"
+            }`}
+          >
             <div>
-              <span className="text-xs font-semibold text-slate-500">
-                Suggested salary band ({rec.salary_band.currency}, annual)
-              </span>
-              {rec.salary_band.available ? (
-                <>
-                  <p className="mt-1 text-lg font-bold text-[#0F1D3A] tabular-nums">
-                    {formatMoney(rec.salary_band.p25, rec.salary_band.currency)} –{" "}
-                    {formatMoney(rec.salary_band.p75, rec.salary_band.currency)}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-600 tabular-nums">
-                    Median {formatMoney(rec.salary_band.median, rec.salary_band.currency)} ·{" "}
-                    {rec.salary_band.comparable_count} comparable ads
-                    {rec.salary_band.directional_only ? " (directional)" : ""}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="mt-1 text-base font-bold text-slate-700">
-                    No comparable pay band recommended
-                  </p>
-                  <p className="mt-1 text-xs text-slate-600">{rec.salary_band.explanation}</p>
-                </>
-              )}
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-[var(--ink-muted)]">Hiring outlook</span>
+                <span className={confidenceTextClasses(brief.hiring_outlook.confidence)}>
+                  {brief.hiring_outlook.confidence} confidence
+                </span>
+              </div>
+              <p className="mt-2 flex items-center gap-2 text-xl font-medium text-[var(--ink)]">
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${outlookDotClasses(
+                    brief.hiring_outlook.label
+                  )}`}
+                  aria-hidden="true"
+                />
+                <span>{brief.hiring_outlook.label}</span>
+              </p>
+              <p className="mt-2 text-xs text-[var(--ink-secondary)] leading-5">
+                {brief.hiring_outlook.reason}
+              </p>
             </div>
             <button
               type="button"
-              onClick={(e) => onInspectFact(rec.salary_band.evidence_key, e.currentTarget)}
-              className="no-print mt-3 text-left text-xs font-semibold text-[#3730A3] hover:underline cursor-pointer"
+              onClick={(e) => onInspectFact("outlook.activity_basis", e.currentTarget)}
+              className="no-print mt-4 inline-flex items-center gap-1 text-left text-xs font-medium text-[var(--accent)] hover:text-[var(--accent-hover)] transition-colors duration-150 cursor-pointer"
             >
-              Inspect pay evidence &amp; exclusions
+              <span>Inspect trailing-30d basis</span>
+              <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
+            </button>
+          </div>
+        </section>
+
+        {/* Joveo-style Connected KPI Strip (flat hairline dividers, numbers only) */}
+        <section
+          aria-labelledby="comp-section-heading"
+          className="space-y-6 pt-6 border-t border-[var(--hairline)]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="comp-section-heading" className="text-base font-medium text-[var(--ink)]">
+              Compensation evidence ({comp.currency}, annual)
+            </h2>
+            <button
+              type="button"
+              onClick={(e) => onInspectFact("compensation.median_and_band", e.currentTarget)}
+              className={`no-print inline-flex items-center gap-1.5 text-xs font-medium transition-colors duration-150 cursor-pointer rounded-lg px-2.5 h-8 ${
+                selectedFactId === "compensation.median_and_band"
+                  ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                  : "text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+              }`}
+            >
+              <span>Inspect median &amp; exclusions</span>
+              <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
             </button>
           </div>
 
-          {/* Skills to Lead With */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between">
-            <div>
-              <span className="text-xs font-semibold text-slate-500">Top skills to emphasize</span>
-              {rec.top_skills && rec.top_skills.length > 0 ? (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {rec.top_skills.map((sk) => (
-                    <button
-                      key={sk.canonical_skill}
-                      type="button"
-                      onClick={(e) => onInspectFact(sk.evidence_key, e.currentTarget)}
-                      className="rounded-full border border-indigo-200 bg-white hover:bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-[#0F1D3A] tabular-nums cursor-pointer"
-                    >
-                      {sk.canonical_skill} ({sk.posting_count}/{sk.eligible_denominator})
-                    </button>
-                  ))}
+          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--hairline)] rounded-xl border border-[var(--hairline)] overflow-hidden">
+            <button
+              type="button"
+              onClick={(e) => onInspectFact("compensation.median_and_band", e.currentTarget)}
+              className={`text-left p-4 transition-colors duration-150 cursor-pointer ${
+                selectedFactId === "compensation.median_and_band"
+                  ? "bg-[var(--accent-soft)]/70"
+                  : "hover:bg-[var(--canvas)]"
+              }`}
+            >
+              <span className="block text-xs text-[var(--ink-muted)]">Comparable pay median</span>
+              <p className="mt-2 text-2xl sm:text-[28px] font-medium text-[var(--ink)] leading-none tabular-nums">
+                {comp.comparable_count > 0
+                  ? formatMoney(comp.median, comp.currency)
+                  : "No comparable pay"}
+              </p>
+              <span className="mt-2 block text-xs text-[var(--ink-secondary)] tabular-nums">
+                {comp.comparable_count} of {comp.relevant_count} ads ({formatPct(comp.comparable_coverage)})
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => onInspectFact("compensation.disclosure_rate", e.currentTarget)}
+              className={`text-left p-4 transition-colors duration-150 cursor-pointer ${
+                selectedFactId === "compensation.disclosure_rate"
+                  ? "bg-[var(--accent-soft)]/70"
+                  : "hover:bg-[var(--canvas)]"
+              }`}
+            >
+              <span className="block text-xs text-[var(--ink-muted)]">Explicit pay disclosure</span>
+              <p className="mt-2 text-2xl sm:text-[28px] font-medium text-[var(--ink)] leading-none tabular-nums">
+                {comp.relevant_count > 0 ? formatPct(comp.disclosure_rate) : "Unavailable"}
+              </p>
+              <span className="mt-2 block text-xs text-[var(--ink-secondary)] tabular-nums">
+                {comp.disclosed_count} of {comp.relevant_count} postings · {comp.predicted_excluded_count} predicted excluded
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => onInspectFact("demand.relevant_volume", e.currentTarget)}
+              className={`text-left p-4 transition-colors duration-150 cursor-pointer ${
+                selectedFactId === "demand.relevant_volume"
+                  ? "bg-[var(--accent-soft)]/70"
+                  : "hover:bg-[var(--canvas)]"
+              }`}
+            >
+              <span className="block text-xs text-[var(--ink-muted)]">Observed relevant demand</span>
+              <p className="mt-2 text-2xl sm:text-[28px] font-medium text-[var(--ink)] leading-none tabular-nums">
+                {demand.relevant_count} ads
+              </p>
+              <span className="mt-2 block text-xs text-[var(--ink-secondary)] tabular-nums">
+                {demand.posted_last_7_days} in 7d · {demand.posted_last_30_days} in 30d · {demand.distinct_known_employers} employers
+              </span>
+            </button>
+          </div>
+
+          {/* Signature Visual Moment 1: Calibrated Pay Distribution Scale */}
+          {hasPayChart ? (
+            <div className="rounded-xl bg-[var(--canvas)] p-5 space-y-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="text-xs font-medium text-[var(--ink)]">
+                  Pay distribution scale · P25–P75 and median across {comp.comparable_count} comparable postings
+                </span>
+                {comp.descriptive_only && (
+                  <span className="text-xs text-[var(--warn-ink)]">
+                    Descriptive only (1–4 observations; band withheld)
+                  </span>
+                )}
+              </div>
+
+              <div
+                role="img"
+                aria-label={`Annual ${comp.currency} pay distribution across ${comp.comparable_count} comparable postings: minimum ${formatMoneyExact(comp.min_value, comp.currency)}, 25th percentile ${formatMoneyExact(comp.p25, comp.currency)}, median ${formatMoneyExact(comp.median, comp.currency)}, 75th percentile ${formatMoneyExact(comp.p75, comp.currency)}, maximum ${formatMoneyExact(comp.max_value, comp.currency)}.`}
+                className="relative h-10 flex items-center"
+              >
+                {/* Min / Max whiskers + full track */}
+                <div className="w-full h-2 bg-[#e4e7ec] rounded-sm relative">
+                  <span
+                    className="absolute left-0 top-1/2 -translate-y-1/2 w-px h-4 bg-[var(--border-strong)]"
+                    aria-hidden="true"
+                  />
+                  <span
+                    className="absolute right-0 top-1/2 -translate-y-1/2 w-px h-4 bg-[var(--border-strong)]"
+                    aria-hidden="true"
+                  />
+                  {/* P25–P75 middle 50% band in Joveo Cobalt */}
+                  <div
+                    className="absolute top-1/2 -translate-y-1/2 h-3.5 rounded-[3px] bg-[var(--accent)]"
+                    style={{
+                      left: `${pctPos(comp.p25 as number)}%`,
+                      width: `${Math.max(pctPos(comp.p75 as number) - pctPos(comp.p25 as number), 2)}%`,
+                    }}
+                  />
+                  {/* Median tick */}
+                  <div
+                    className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-[3px] h-7 bg-[var(--ink)] rounded-full ring-2 ring-[var(--canvas)]"
+                    style={{ left: `${pctPos(comp.median as number)}%` }}
+                  />
                 </div>
-              ) : (
-                <p className="mt-1 text-xs text-slate-600">
-                  {rec.skills_gap_explanation || "No verified skills extracted."}
+              </div>
+
+              {/* Aligned 5-column tabular readout */}
+              <dl className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs tabular-nums">
+                <div>
+                  <dt className="text-[var(--ink-muted)]">Min</dt>
+                  <dd className="mt-0.5 font-mono-code text-[var(--ink-secondary)]">
+                    {formatMoney(comp.min_value, comp.currency)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[var(--ink-muted)]">P25</dt>
+                  <dd className="mt-0.5 font-mono-code font-medium text-[var(--accent)]">
+                    {formatMoney(comp.p25, comp.currency)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[var(--ink-muted)]">Median</dt>
+                  <dd className="mt-0.5 font-mono-code font-medium text-[var(--ink)]">
+                    {formatMoney(comp.median, comp.currency)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[var(--ink-muted)]">P75</dt>
+                  <dd className="mt-0.5 font-mono-code font-medium text-[var(--accent)]">
+                    {formatMoney(comp.p75, comp.currency)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[var(--ink-muted)]">Max</dt>
+                  <dd className="mt-0.5 font-mono-code text-[var(--ink-secondary)]">
+                    {formatMoney(comp.max_value, comp.currency)}
+                  </dd>
+                </div>
+              </dl>
+
+              {comp.annualization_notes && comp.annualization_notes.length > 0 && (
+                <p className="text-xs text-[var(--ink-muted)] pt-2 border-t border-[var(--hairline)]">
+                  Normalization: {comp.annualization_notes.join(" ")}
                 </p>
               )}
             </div>
-            <p className="mt-3 text-[11px] text-slate-500">
-              Snippet-derived lower bound · click any skill to inspect quotes.
-            </p>
-          </div>
-        </div>
-      </section>
+          ) : (
+            <div className="rounded-xl bg-[var(--canvas)] p-4 text-sm text-[var(--ink-secondary)]">
+              <strong className="font-medium text-[var(--ink)]">No comparable pay disclosed.</strong>{" "}
+              {comp.predicted_excluded_count > 0 &&
+                `${comp.predicted_excluded_count} provider-predicted salary estimates were excluded because they are not employer-disclosed.`}
+            </div>
+          )}
+        </section>
 
-      {/* Evidence Grid: Demand, Compensation & Skills */}
-      <section aria-labelledby="comp-section-heading" className="space-y-4 pt-2 border-t border-slate-200">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="comp-section-heading" className="text-lg font-bold text-[#0F1D3A]">
-            Compensation evidence ({comp.currency}, annual)
+        {/* Recommended Campaign Positioning — clean border-light 3-column summary */}
+        <section
+          aria-labelledby="rec-heading"
+          className="space-y-4 pt-6 border-t border-[var(--hairline)]"
+        >
+          <h2 id="rec-heading" className="text-base font-medium text-[var(--ink)]">
+            Recommended campaign positioning
           </h2>
-          <button
-            type="button"
-            onClick={(e) => onInspectFact("compensation.median_and_band", e.currentTarget)}
-            className={`no-print inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer ${
-              selectedFactId === "compensation.median_and_band"
-                ? "bg-[#3730A3] text-white border-[#3730A3]"
-                : "border-indigo-300 text-[#3730A3] hover:bg-indigo-50"
-            }`}
-          >
-            <Search className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Inspect median &amp; exclusions</span>
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <button
-            type="button"
-            onClick={(e) => onInspectFact("compensation.median_and_band", e.currentTarget)}
-            className="text-left rounded-xl border border-slate-200 hover:border-[#3730A3] p-4 transition-colors cursor-pointer"
-          >
-            <span className="text-xs font-medium text-slate-600">Comparable pay median</span>
-            <p className="mt-1 text-2xl font-bold text-[#0F1D3A] tabular-nums">
-              {comp.comparable_count > 0
-                ? formatMoney(comp.median, comp.currency)
-                : "No comparable pay disclosed"}
-            </p>
-            <span className="text-xs text-slate-500 tabular-nums">
-              {comp.comparable_count} of {comp.relevant_count} ads ({formatPct(comp.comparable_coverage)})
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={(e) => onInspectFact("compensation.disclosure_rate", e.currentTarget)}
-            className="text-left rounded-xl border border-slate-200 hover:border-[#3730A3] p-4 transition-colors cursor-pointer"
-          >
-            <span className="text-xs font-medium text-slate-600">Explicit pay disclosure</span>
-            <p className="mt-1 text-2xl font-bold text-[#0F1D3A] tabular-nums">
-              {comp.relevant_count > 0 ? formatPct(comp.disclosure_rate) : "Unavailable"}
-            </p>
-            <span className="text-xs text-slate-500 tabular-nums">
-              {comp.disclosed_count} of {comp.relevant_count} postings · {comp.predicted_excluded_count} predicted excluded
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={(e) => onInspectFact("demand.relevant_volume", e.currentTarget)}
-            className="text-left rounded-xl border border-slate-200 hover:border-[#3730A3] p-4 transition-colors cursor-pointer"
-          >
-            <span className="text-xs font-medium text-slate-600">Observed relevant demand</span>
-            <p className="mt-1 text-2xl font-bold text-[#0F1D3A] tabular-nums">
-              {demand.relevant_count} ads
-            </p>
-            <span className="text-xs text-slate-500 tabular-nums">
-              {demand.posted_last_7_days} in 7d · {demand.posted_last_30_days} in 30d · {demand.distinct_known_employers} employers
-            </span>
-          </button>
-        </div>
-
-        {/* Single horizontal pay range visualization with median tick + text equivalent */}
-        {hasPayChart ? (
-          <div className="rounded-xl border border-slate-200 p-5 bg-slate-50/40">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-              <span className="text-xs font-semibold text-[#0F1D3A]">
-                Middle 50% (P25–P75) and Median across {comp.comparable_count} comparable postings
-              </span>
-              {comp.descriptive_only && (
-                <span className="text-xs font-medium text-amber-900 bg-amber-50 border border-amber-300 rounded px-2 py-0.5">
-                  Descriptive only (1–4 observations; band withheld)
-                </span>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {/* Recommended Title */}
+            <div className="flex flex-col justify-between space-y-3">
+              <div>
+                <span className="text-xs text-[var(--ink-muted)]">Recommended job title</span>
+                <p className="mt-1 text-base font-medium text-[var(--ink)]">
+                  {rec.recommended_title || "Unavailable"}
+                </p>
+                <p className="mt-1 text-xs text-[var(--ink-secondary)] leading-5">
+                  {rec.title_rationale}
+                </p>
+              </div>
+              {rec.title_evidence_key && (
+                <button
+                  type="button"
+                  onClick={(e) => onInspectFact(rec.title_evidence_key!, e.currentTarget)}
+                  className="no-print inline-flex items-center gap-1 text-left text-xs font-medium text-[var(--accent)] hover:text-[var(--accent-hover)] transition-colors duration-150 cursor-pointer"
+                >
+                  <span>View supporting titles</span>
+                  <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
+                </button>
               )}
             </div>
 
-            <div
-              role="img"
-              aria-label={`Annual ${comp.currency} pay distribution across ${comp.comparable_count} comparable postings: minimum ${formatMoneyExact(comp.min_value, comp.currency)}, 25th percentile ${formatMoneyExact(comp.p25, comp.currency)}, median ${formatMoneyExact(comp.median, comp.currency)}, 75th percentile ${formatMoneyExact(comp.p75, comp.currency)}, maximum ${formatMoneyExact(comp.max_value, comp.currency)}.`}
-              className="relative h-12 flex items-center"
-            >
-              {/* Full min-max baseline */}
-              <div className="w-full h-1.5 bg-slate-200 rounded-full relative">
-                {/* P25–P75 middle 50% band */}
-                <div
-                  className="absolute top-1/2 -translate-y-1/2 h-4 rounded bg-[#3730A3]"
-                  style={{
-                    left: `${pctPos(comp.p25 as number)}%`,
-                    width: `${Math.max(pctPos(comp.p75 as number) - pctPos(comp.p25 as number), 2)}%`,
-                  }}
-                />
-                {/* Median tick */}
-                <div
-                  className="absolute top-1/2 -translate-y-1/2 w-1 h-7 bg-[#0F1D3A] rounded-full ring-2 ring-white"
-                  style={{ left: `${pctPos(comp.median as number)}%` }}
-                />
+            {/* Suggested Pay Band */}
+            <div className="flex flex-col justify-between space-y-3 md:border-l md:border-[var(--hairline)] md:pl-6">
+              <div>
+                <span className="text-xs text-[var(--ink-muted)]">
+                  Suggested salary band ({rec.salary_band.currency}, annual)
+                </span>
+                {rec.salary_band.available ? (
+                  <>
+                    <p className="mt-1 text-base font-medium text-[var(--ink)] tabular-nums">
+                      {formatMoney(rec.salary_band.p25, rec.salary_band.currency)} –{" "}
+                      {formatMoney(rec.salary_band.p75, rec.salary_band.currency)}
+                    </p>
+                    <p className="mt-1 text-xs text-[var(--ink-secondary)] tabular-nums">
+                      Median {formatMoney(rec.salary_band.median, rec.salary_band.currency)} ·{" "}
+                      {rec.salary_band.comparable_count} comparable ads
+                      {rec.salary_band.directional_only ? " (directional)" : ""}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="mt-1 text-base font-medium text-[var(--ink-secondary)]">
+                      No comparable pay band recommended
+                    </p>
+                    <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+                      {rec.salary_band.explanation}
+                    </p>
+                  </>
+                )}
               </div>
+              <button
+                type="button"
+                onClick={(e) => onInspectFact(rec.salary_band.evidence_key, e.currentTarget)}
+                className="no-print inline-flex items-center gap-1 text-left text-xs font-medium text-[var(--accent)] hover:text-[var(--accent-hover)] transition-colors duration-150 cursor-pointer"
+              >
+                <span>Inspect pay evidence &amp; exclusions</span>
+                <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
+              </button>
             </div>
 
-            {/* Text equivalent table */}
-            <dl className="mt-2 grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs tabular-nums">
+            {/* Skills to Lead With */}
+            <div className="flex flex-col justify-between space-y-3 md:border-l md:border-[var(--hairline)] md:pl-6">
               <div>
-                <dt className="text-slate-500">Min</dt>
-                <dd className="font-semibold text-[#0F1D3A]">
-                  {formatMoney(comp.min_value, comp.currency)}
-                </dd>
+                <span className="text-xs text-[var(--ink-muted)]">Top skills to emphasize</span>
+                {rec.top_skills && rec.top_skills.length > 0 ? (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {rec.top_skills.map((sk) => (
+                      <button
+                        key={sk.canonical_skill}
+                        type="button"
+                        onClick={(e) => onInspectFact(sk.evidence_key, e.currentTarget)}
+                        className="rounded-md bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] px-2.5 py-1 text-xs text-[var(--ink)] tabular-nums transition-colors duration-150 cursor-pointer"
+                      >
+                        <span className="font-medium">{sk.canonical_skill}</span>{" "}
+                        <span className="font-mono-code text-[var(--ink-muted)]">
+                          {sk.posting_count}/{sk.eligible_denominator}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+                    {rec.skills_gap_explanation || "No verified skills extracted."}
+                  </p>
+                )}
               </div>
-              <div>
-                <dt className="text-slate-500">P25</dt>
-                <dd className="font-semibold text-[#3730A3]">
-                  {formatMoney(comp.p25, comp.currency)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-slate-500">Median</dt>
-                <dd className="font-bold text-[#0F1D3A]">
-                  {formatMoney(comp.median, comp.currency)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-slate-500">P75</dt>
-                <dd className="font-semibold text-[#3730A3]">
-                  {formatMoney(comp.p75, comp.currency)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-slate-500">Max</dt>
-                <dd className="font-semibold text-[#0F1D3A]">
-                  {formatMoney(comp.max_value, comp.currency)}
-                </dd>
-              </div>
-            </dl>
+              <p className="text-xs text-[var(--ink-muted)]">
+                Snippet-derived lower bound · select any skill to inspect quotes
+              </p>
+            </div>
+          </div>
+        </section>
 
-            {comp.annualization_notes && comp.annualization_notes.length > 0 && (
-              <p className="mt-3 text-xs text-slate-600">
-                Normalization: {comp.annualization_notes.join(" ")}
+        {/* Signature Visual Moment 2: Joveo-style Ranked Skills Bar Table + Observed Employers */}
+        <section className="grid grid-cols-1 lg:grid-cols-5 gap-8 pt-6 border-t border-[var(--hairline)]">
+          {/* Ranked Skills — inspired by Joveo AI Analytics flat bar list */}
+          <div className="lg:col-span-3 space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-base font-medium text-[var(--ink)]">Ranked skills</h2>
+              <span className="text-xs font-mono-code text-[var(--ink-muted)] tabular-nums">
+                Text coverage {skills.analyzed_with_text_count}/{skills.relevant_count} (
+                {formatPct(skills.text_coverage)})
+              </span>
+            </div>
+            <p className="text-xs text-[var(--ink-secondary)]">{skills.snippet_lower_bound_note}</p>
+
+            {skills.ranked_skills && skills.ranked_skills.length > 0 ? (
+              <ul className="divide-y divide-[var(--hairline)] border-t border-b border-[var(--hairline)]">
+                {skills.ranked_skills.slice(0, 10).map((sk) => {
+                  const isSelected = selectedFactId === sk.evidence_key;
+                  const pct = Math.max(3, Math.round(sk.share * 100));
+                  return (
+                    <li key={sk.canonical_skill}>
+                      <button
+                        type="button"
+                        onClick={(e) => onInspectFact(sk.evidence_key, e.currentTarget)}
+                        className={`w-full text-left py-3 px-2 -mx-2 rounded-lg transition-colors duration-150 cursor-pointer ${
+                          isSelected
+                            ? "bg-[var(--accent-soft)]"
+                            : "hover:bg-[var(--canvas)]"
+                        }`}
+                      >
+                        <div className="flex items-baseline justify-between gap-3 text-sm">
+                          <span className="font-medium text-[var(--ink)]">
+                            {sk.canonical_skill}
+                          </span>
+                          <span className="flex items-baseline gap-3 text-xs tabular-nums shrink-0">
+                            <span className={confidenceTextClasses(sk.confidence)}>
+                              {sk.confidence}
+                            </span>
+                            <span className="font-mono-code text-[var(--ink)]">
+                              {sk.posting_count}/{sk.eligible_denominator}
+                            </span>
+                            <span className="font-mono-code text-[var(--ink-muted)] w-10 text-right">
+                              {formatWholePct(sk.share)}
+                            </span>
+                          </span>
+                        </div>
+                        <div className="mt-2 w-full h-1 bg-[#eaecf0] rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-[var(--accent)] rounded-full"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="text-sm text-[var(--ink-secondary)] py-4">
+                No canonical skills were verified in titles or snippets.
               </p>
             )}
           </div>
-        ) : (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-            <strong>No comparable pay disclosed.</strong>{" "}
-            {comp.predicted_excluded_count > 0 &&
-              `${comp.predicted_excluded_count} provider-predicted salary estimates were excluded because they are not employer-disclosed.`}
-          </div>
-        )}
-      </section>
 
-      {/* Skills + Employers side by side */}
-      <section className="grid grid-cols-1 lg:grid-cols-5 gap-6 pt-2 border-t border-slate-200">
-        {/* Ranked Skill Bars */}
-        <div className="lg:col-span-3 space-y-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-lg font-bold text-[#0F1D3A]">Ranked skills</h2>
-            <span className="text-xs text-slate-600 tabular-nums">
-              Text coverage: {skills.analyzed_with_text_count}/{skills.relevant_count} (
-              {formatPct(skills.text_coverage)})
-            </span>
-          </div>
-          <p className="text-xs text-slate-600">{skills.snippet_lower_bound_note}</p>
+          {/* Compact Observed Employers — flat aligned list */}
+          <div className="lg:col-span-2 space-y-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-base font-medium text-[var(--ink)]">Top observed employers</h2>
+              <span className="text-xs font-mono-code text-[var(--ink-muted)] tabular-nums">
+                {demand.distinct_known_employers} known
+              </span>
+            </div>
 
-          {skills.ranked_skills && skills.ranked_skills.length > 0 ? (
-            <ul className="space-y-2.5">
-              {skills.ranked_skills.slice(0, 10).map((sk) => {
-                const isSelected = selectedFactId === sk.evidence_key;
-                return (
-                  <li key={sk.canonical_skill}>
-                    <button
-                      type="button"
-                      onClick={(e) => onInspectFact(sk.evidence_key, e.currentTarget)}
-                      className={`w-full text-left rounded-lg border p-2.5 transition-colors cursor-pointer ${
-                        isSelected
-                          ? "border-[#3730A3] bg-indigo-50/70"
-                          : "border-slate-200 hover:border-indigo-300"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2 text-sm">
-                        <span className="font-semibold text-[#0F1D3A]">{sk.canonical_skill}</span>
-                        <span className="flex items-center gap-2 text-xs tabular-nums">
-                          <span className="font-semibold text-[#0F1D3A]">
-                            {sk.posting_count}/{sk.eligible_denominator} ({Math.round(sk.share * 100)}%)
-                          </span>
-                          <span
-                            className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${confidenceBadgeClasses(
-                              sk.confidence
-                            )}`}
-                          >
-                            {sk.confidence}
-                          </span>
+            {demand.top_employers && demand.top_employers.length > 0 ? (
+              <ul className="divide-y divide-[var(--hairline)] border-t border-b border-[var(--hairline)]">
+                {demand.top_employers.map((emp) => {
+                  const isSelected = selectedFactId === emp.evidence_key;
+                  return (
+                    <li key={emp.employer_name}>
+                      <button
+                        type="button"
+                        onClick={(e) => onInspectFact(emp.evidence_key, e.currentTarget)}
+                        className={`w-full py-3 px-2 -mx-2 rounded-lg flex items-center justify-between gap-3 text-left transition-colors duration-150 cursor-pointer ${
+                          isSelected ? "bg-[var(--accent-soft)]" : "hover:bg-[var(--canvas)]"
+                        }`}
+                      >
+                        <span className="text-sm text-[var(--ink)] truncate">
+                          {emp.employer_name}
                         </span>
-                      </div>
-                      <div className="mt-1.5 w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-[#3730A3] rounded-full"
-                          style={{ width: `${Math.max(4, Math.round(sk.share * 100))}%` }}
-                        />
-                      </div>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="text-sm text-slate-600 rounded-lg border border-slate-200 p-4">
-              No canonical skills were verified in titles or snippets.
-            </p>
-          )}
-        </div>
+                        <span className="text-xs font-mono-code text-[var(--ink-secondary)] tabular-nums shrink-0">
+                          {emp.posting_count} ads · {formatWholePct(emp.share_of_relevant)}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="text-sm text-[var(--ink-secondary)] py-4">No named employers observed.</p>
+            )}
 
-        {/* Compact Active Employers */}
-        <div className="lg:col-span-2 space-y-3">
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 className="text-lg font-bold text-[#0F1D3A]">Top observed employers</h2>
-            <span className="text-xs text-slate-600 tabular-nums">
-              {demand.distinct_known_employers} known
-            </span>
+            {demand.missing_employer_count > 0 && (
+              <p className="text-xs text-[var(--ink-muted)] tabular-nums">
+                Employer name missing on {demand.missing_employer_count} of {demand.relevant_count}{" "}
+                relevant ads.
+              </p>
+            )}
+          </div>
+        </section>
+
+        {/* Traceable Findings — flat hairline-divided list (no stacked card clutter or badge boxes) */}
+        <section
+          aria-labelledby="insights-heading"
+          className="space-y-4 pt-6 border-t border-[var(--hairline)]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="insights-heading" className="text-base font-medium text-[var(--ink)]">
+              Traceable findings
+            </h2>
+            <button
+              type="button"
+              onClick={(e) => onOpenAllEvidence(e.currentTarget)}
+              className="no-print inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:text-[var(--accent-hover)] transition-colors duration-150 cursor-pointer"
+            >
+              <span>
+                Browse all evidence &amp; exclusions ({rn.unique_candidates} unique candidates)
+              </span>
+              <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
+            </button>
           </div>
 
-          {demand.top_employers && demand.top_employers.length > 0 ? (
-            <ul className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
-              {demand.top_employers.map((emp) => (
-                <li key={emp.employer_name}>
+          <div className="divide-y divide-[var(--hairline)] border-t border-[var(--hairline)]">
+            {brief.insights.map((ins) => {
+              const isSelected = selectedFactId === ins.evidence_key;
+              return (
+                <div
+                  key={ins.insight_id}
+                  className={`py-4 flex flex-col sm:flex-row sm:items-start justify-between gap-4 transition-colors duration-150 ${
+                    isSelected ? "bg-[var(--accent-soft)]/50 -mx-3 px-3 rounded-lg" : ""
+                  }`}
+                >
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <h3 className="text-sm font-medium text-[var(--ink)]">{ins.title}</h3>
+                      <span className={`text-xs ${confidenceTextClasses(ins.confidence)}`}>
+                        {ins.confidence} confidence
+                      </span>
+                      <span className="text-xs text-[var(--ink-muted)] tabular-nums">
+                        <span className="font-mono-code">
+                          {ins.support_count}/{ins.denominator}
+                        </span>{" "}
+                        {ins.support_label}
+                      </span>
+                    </div>
+                    <p className="text-sm text-[var(--ink-secondary)] leading-6">{ins.finding}</p>
+                    {ins.caveat && (
+                      <p className="text-xs text-[var(--ink-muted)] leading-5">{ins.caveat}</p>
+                    )}
+                  </div>
+
                   <button
                     type="button"
-                    onClick={(e) => onInspectFact(emp.evidence_key, e.currentTarget)}
-                    className="w-full px-4 py-3 flex items-center justify-between gap-2 hover:bg-slate-50 text-left cursor-pointer"
+                    onClick={(e) => onInspectFact(ins.evidence_key, e.currentTarget)}
+                    className="no-print shrink-0 inline-flex items-center gap-1 h-8 rounded-lg px-2.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)] transition-colors duration-150 cursor-pointer"
                   >
-                    <span className="inline-flex items-center gap-2 text-sm font-medium text-[#0F1D3A]">
-                      <Building2 className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
-                      <span>{emp.employer_name}</span>
-                    </span>
-                    <span className="text-xs font-semibold text-slate-700 tabular-nums">
-                      {emp.posting_count} ads ({Math.round(emp.share_of_relevant * 100)}%)
-                    </span>
+                    <span>View evidence</span>
+                    <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
                   </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-slate-600 rounded-lg border border-slate-200 p-4">
-              No named employers observed.
-            </p>
-          )}
-
-          {demand.missing_employer_count > 0 && (
-            <p className="text-xs text-slate-600 tabular-nums">
-              Employer name missing on {demand.missing_employer_count} of {demand.relevant_count}{" "}
-              relevant ads.
-            </p>
-          )}
-        </div>
-      </section>
-
-      {/* Detailed Insights Cards */}
-      <section aria-labelledby="insights-heading" className="space-y-3 pt-2 border-t border-slate-200">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="insights-heading" className="text-lg font-bold text-[#0F1D3A]">
-            Traceable findings
-          </h2>
-          <button
-            type="button"
-            onClick={(e) => onOpenAllEvidence(e.currentTarget)}
-            className="no-print text-xs font-semibold text-[#3730A3] hover:underline cursor-pointer"
-          >
-            Browse all evidence &amp; exclusions ({rn.unique_candidates} unique candidates)
-          </button>
-        </div>
-
-        <div className="space-y-3">
-          {brief.insights.map((ins) => (
-            <div
-              key={ins.insight_id}
-              className="rounded-xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3"
-            >
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-sm font-bold text-[#0F1D3A]">{ins.title}</h3>
-                  <span
-                    className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${confidenceBadgeClasses(
-                      ins.confidence
-                    )}`}
-                  >
-                    {ins.confidence} confidence
-                  </span>
-                  <span className="text-xs text-slate-500 tabular-nums">
-                    {ins.support_count}/{ins.denominator} {ins.support_label}
-                  </span>
                 </div>
-                <p className="text-sm text-slate-800">{ins.finding}</p>
-                {ins.caveat && <p className="text-xs text-slate-600 italic">{ins.caveat}</p>}
-              </div>
+              );
+            })}
+          </div>
+        </section>
 
-              <button
-                type="button"
-                onClick={(e) => onInspectFact(ins.evidence_key, e.currentTarget)}
-                className="no-print shrink-0 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 text-xs font-semibold text-[#3730A3] cursor-pointer"
-              >
-                View evidence
-              </button>
+        {/* Client Draft Job Ad Comparator */}
+        <DraftJDComparator
+          runId={run.run_id}
+          revisionNumber={selectedRevision}
+          brief={brief}
+          onInspectFact={onInspectFact}
+        />
+
+        {/* LangGraph Execution Trace & Independent Pre-Export Integrity Audit */}
+        <ExecutionTracePanel
+          runId={run.run_id}
+          revisionNumber={selectedRevision}
+          brief={brief}
+        />
+
+        {/* Run Notes, Q&A, Reconciliation, Assumptions & Attribution */}
+        <section
+          aria-labelledby="run-notes-heading"
+          className="space-y-5 pt-6 border-t border-[var(--hairline)] text-xs text-[var(--ink-secondary)]"
+        >
+          <h2 id="run-notes-heading" className="text-base font-medium text-[var(--ink)]">
+            Run notes, reconciliation &amp; caveats
+          </h2>
+
+          <dl className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--hairline)] rounded-xl bg-[var(--canvas)] py-3 tabular-nums">
+            <div className="px-4 py-1">
+              <dt className="text-[var(--ink-muted)]">Raw rows fetched</dt>
+              <dd className="mt-1 text-sm font-mono-code font-medium text-[var(--ink)]">
+                {rn.raw_rows_fetched}
+              </dd>
             </div>
-          ))}
-        </div>
-      </section>
+            <div className="px-4 py-1">
+              <dt className="text-[var(--ink-muted)]">Duplicates collapsed</dt>
+              <dd className="mt-1 text-sm font-mono-code font-medium text-[var(--ink)]">
+                {rn.duplicate_rows_collapsed}
+              </dd>
+            </div>
+            <div className="px-4 py-1">
+              <dt className="text-[var(--ink-muted)]">Confirmed relevant</dt>
+              <dd className="mt-1 text-sm font-mono-code font-medium text-[var(--positive-ink)]">
+                {rn.relevant_count}
+              </dd>
+            </div>
+            <div className="px-4 py-1">
+              <dt className="text-[var(--ink-muted)]">Excluded / Uncertain</dt>
+              <dd className="mt-1 text-sm font-mono-code font-medium text-[var(--ink)]">
+                {rn.excluded_count} / {rn.uncertain_count}
+              </dd>
+            </div>
+          </dl>
 
-      {/* Client Draft Job Ad Comparator */}
-      <DraftJDComparator
-        runId={run.run_id}
-        revisionNumber={selectedRevision}
-        brief={brief}
-        onInspectFact={onInspectFact}
-      />
+          {rn.qa_history && rn.qa_history.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="font-medium text-[var(--ink)]">Clarification Q&amp;A</h3>
+              <ul className="space-y-2 divide-y divide-[var(--hairline)]">
+                {rn.qa_history.map((item, i) => (
+                  <li key={i} className="pt-2 first:pt-0">
+                    <span className="font-medium text-[var(--ink)]">
+                      Q: {String(item.prompt || "")}
+                    </span>
+                    <span className="block text-[var(--ink-secondary)] mt-0.5">
+                      A: {String(item.answer || "")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
-      {/* LangGraph Execution Trace & Independent Pre-Export Integrity Audit */}
-      <ExecutionTracePanel
-        runId={run.run_id}
-        revisionNumber={selectedRevision}
-        brief={brief}
-      />
+          {rn.expansions_performed && rn.expansions_performed.length > 0 && (
+            <div className="space-y-1.5">
+              <h3 className="font-medium text-[var(--ink)]">
+                Bounded search expansions ({rn.expansion_count}/2)
+              </h3>
+              <ul className="list-disc pl-4 space-y-1">
+                {rn.expansions_performed.map((e) => (
+                  <li key={e}>{e}</li>
+                ))}
+              </ul>
+            </div>
+          )}
 
-      {/* Run Notes, Q&A, Reconciliation, Assumptions & Attribution */}
-      <section aria-labelledby="run-notes-heading" className="space-y-4 pt-4 border-t border-slate-200 text-xs text-slate-700">
-        <h2 id="run-notes-heading" className="text-base font-bold text-[#0F1D3A]">
-          Run notes, reconciliation &amp; caveats
-        </h2>
+          {rn.approved_plan_edits && rn.approved_plan_edits.length > 0 && (
+            <div className="space-y-1.5">
+              <h3 className="font-medium text-[var(--ink)]">Approved plan edits</h3>
+              <ul className="list-disc pl-4 space-y-1">
+                {rn.approved_plan_edits.map((e) => (
+                  <li key={e}>{e}</li>
+                ))}
+              </ul>
+            </div>
+          )}
 
-        <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-lg bg-slate-50 border border-slate-200 p-4 tabular-nums">
-          <div>
-            <dt className="text-slate-500">Raw rows fetched</dt>
-            <dd className="text-sm font-bold text-[#0F1D3A]">{rn.raw_rows_fetched}</dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">Duplicates collapsed</dt>
-            <dd className="text-sm font-bold text-[#0F1D3A]">{rn.duplicate_rows_collapsed}</dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">Confirmed relevant</dt>
-            <dd className="text-sm font-bold text-emerald-900">{rn.relevant_count}</dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">Excluded / Uncertain</dt>
-            <dd className="text-sm font-bold text-slate-700">
-              {rn.excluded_count} / {rn.uncertain_count}
-            </dd>
-          </div>
-        </dl>
+          {rn.assumptions && rn.assumptions.length > 0 && (
+            <div className="space-y-1.5">
+              <h3 className="font-medium text-[var(--ink)]">Assumptions</h3>
+              <ul className="list-disc pl-4 space-y-1">
+                {rn.assumptions.map((a) => (
+                  <li key={a}>{a}</li>
+                ))}
+              </ul>
+            </div>
+          )}
 
-        {rn.qa_history && rn.qa_history.length > 0 && (
-          <div>
-            <h3 className="font-semibold text-[#0F1D3A] mb-1.5">Clarification Q&amp;A</h3>
-            <ul className="space-y-1.5 border-l-2 border-indigo-200 pl-3">
-              {rn.qa_history.map((item, i) => (
-                <li key={i}>
-                  <span className="font-medium text-[#0F1D3A]">Q: {String(item.prompt || "")}</span>
-                  <span className="block text-slate-700">A: {String(item.answer || "")}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+          {rn.warnings && rn.warnings.length > 0 && (
+            <div className="space-y-1.5">
+              <h3 className="font-medium text-[var(--warn-ink)]">Caveats &amp; quality notes</h3>
+              <ul className="list-disc pl-4 space-y-1 text-[var(--ink-secondary)]">
+                {rn.warnings.map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+            </div>
+          )}
 
-        {rn.expansions_performed && rn.expansions_performed.length > 0 && (
-          <div>
-            <h3 className="font-semibold text-[#0F1D3A] mb-1">Bounded search expansions ({rn.expansion_count}/2)</h3>
-            <ul className="list-disc pl-4 space-y-0.5">
-              {rn.expansions_performed.map((e) => (
-                <li key={e}>{e}</li>
-              ))}
-            </ul>
-          </div>
-        )}
+          {rn.analyst_notes && rn.analyst_notes.length > 0 && (
+            <div className="rounded-xl bg-[var(--canvas)] p-4 space-y-1.5">
+              <h3 className="font-medium text-[var(--ink)]">
+                Analyst review notes (separate from provider facts)
+              </h3>
+              <ul className="list-disc pl-4 space-y-1">
+                {rn.analyst_notes.map((n) => (
+                  <li key={n}>{n}</li>
+                ))}
+              </ul>
+            </div>
+          )}
 
-        {rn.approved_plan_edits && rn.approved_plan_edits.length > 0 && (
-          <div>
-            <h3 className="font-semibold text-[#0F1D3A] mb-1">Approved plan edits</h3>
-            <ul className="list-disc pl-4 space-y-0.5">
-              {rn.approved_plan_edits.map((e) => (
-                <li key={e}>{e}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {rn.assumptions && rn.assumptions.length > 0 && (
-          <div>
-            <h3 className="font-semibold text-[#0F1D3A] mb-1">Assumptions</h3>
-            <ul className="list-disc pl-4 space-y-0.5">
-              {rn.assumptions.map((a) => (
-                <li key={a}>{a}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {rn.warnings && rn.warnings.length > 0 && (
-          <div>
-            <h3 className="font-semibold text-amber-900 mb-1">Caveats &amp; quality notes</h3>
-            <ul className="list-disc pl-4 space-y-0.5 text-amber-950">
-              {rn.warnings.map((w) => (
-                <li key={w}>{w}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {rn.analyst_notes && rn.analyst_notes.length > 0 && (
-          <div className="rounded-lg border border-indigo-200 bg-indigo-50/40 p-3">
-            <h3 className="font-semibold text-[#3730A3] mb-1">
-              Analyst review notes (separate from provider facts)
-            </h3>
-            <ul className="list-disc pl-4 space-y-0.5">
-              {rn.analyst_notes.map((n) => (
-                <li key={n}>{n}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        <footer className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-          <span>
-            {brief.metadata.provider_attribution}{" "}
-            <a
-              href={brief.metadata.provider_attribution_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-0.5 underline hover:text-[#3730A3]"
-            >
-              <span>Attribution</span>
-              <ExternalLink className="w-3 h-3" aria-hidden="true" />
-            </a>
-          </span>
-          <span className="font-mono-code">
-            Method {brief.metadata.method_version} · Rev v{brief.metadata.revision_number} ·{" "}
-            {brief.metadata.provenance_fingerprint.slice(0, 12)}
-          </span>
-        </footer>
-      </section>
+          <footer className="pt-4 border-t border-[var(--hairline)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+            <span>
+              {brief.metadata.provider_attribution}{" "}
+              <a
+                href={brief.metadata.provider_attribution_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[var(--accent)] hover:underline"
+              >
+                <span>Attribution</span>
+                <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
+              </a>
+            </span>
+            <span className="font-mono-code">
+              Method {brief.metadata.method_version} · Rev v{brief.metadata.revision_number} ·{" "}
+              {brief.metadata.provenance_fingerprint.slice(0, 12)}
+            </span>
+          </footer>
+        </section>
+      </div>
     </article>
   );
 }

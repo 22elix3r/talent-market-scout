@@ -27,6 +27,16 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: typeof Compass }[] = [
   { id: "diagnostics", label: "Diagnostics", icon: Activity },
 ];
 
+function userInitials(name: string): string {
+  const cleaned = name.trim();
+  if (!cleaned) return "OW";
+  const parts = cleaned.split(/[\s._-]+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return cleaned.slice(0, 2).toUpperCase();
+}
+
 export function TopBar({
   activeTab,
   onSelectTab,
@@ -35,45 +45,43 @@ export function TopBar({
   onLogout,
 }: TopBarProps) {
   return (
-    <header className="no-print sticky top-0 z-30 bg-white border-b border-slate-200">
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+    <header className="no-print sticky top-0 z-30 bg-[var(--surface)] border-b border-[var(--hairline)]">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-0">
+        {/* Brand & mode */}
+        <div className="h-14 flex items-center gap-3">
           <button
             type="button"
             onClick={() => onSelectTab("workspace")}
-            className="flex items-center gap-2.5 text-left cursor-pointer"
+            className="flex items-center gap-2.5 text-left cursor-pointer rounded-lg py-1 pr-1 transition-opacity duration-150 hover:opacity-85"
           >
-            <span className="w-8 h-8 rounded-lg bg-[#0F1D3A] text-white flex items-center justify-center font-bold text-sm">
+            <span className="w-7 h-7 rounded-md bg-[var(--primary)] text-white flex items-center justify-center font-mono-code font-medium text-xs shrink-0">
               TS
             </span>
-            <span>
-              <span className="block text-sm font-bold text-[#0F1D3A] leading-tight">
-                Talent Market Scout
-              </span>
-              <span className="block text-xs text-slate-600 leading-tight">
-                Evidence-backed hiring briefs
-              </span>
+            <span className="text-[15px] font-medium text-[var(--ink)] leading-none">
+              Talent Market Scout
             </span>
           </button>
 
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-              activeMode === "live_research"
-                ? "bg-emerald-50 text-emerald-900 border-emerald-300"
-                : "bg-indigo-50 text-indigo-950 border-indigo-200"
-            }`}
-          >
+          <span className="hidden sm:inline-block h-4 w-px bg-[var(--hairline)]" aria-hidden="true" />
+
+          <span className="inline-flex items-center gap-2 text-xs text-[var(--ink-secondary)]">
             <span
               className={`w-1.5 h-1.5 rounded-full ${
-                activeMode === "live_research" ? "bg-emerald-600" : "bg-indigo-600"
+                activeMode === "live_research"
+                  ? "bg-[var(--positive-ink)]"
+                  : "bg-[var(--ink-muted)]"
               }`}
               aria-hidden="true"
             />
-            {activeMode === "live_research" ? "Live Research" : "Offline Demo"}
+            <span>{activeMode === "live_research" ? "Live Research" : "Offline Demo"}</span>
           </span>
         </div>
 
-        <nav aria-label="Primary workspace navigation" className="flex flex-wrap items-center gap-1">
+        {/* Joveo-style horizontal underline navigation tabs */}
+        <nav
+          aria-label="Primary workspace navigation"
+          className="order-3 lg:order-2 w-full lg:w-auto flex items-center gap-1 overflow-x-auto border-t border-[var(--hairline)] lg:border-t-0 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0"
+        >
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
             const selected = activeTab === id;
             return (
@@ -82,27 +90,48 @@ export function TopBar({
                 type="button"
                 aria-current={selected ? "page" : undefined}
                 onClick={() => onSelectTab(id)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer ${
+                className={`relative inline-flex items-center gap-2 h-12 lg:h-14 px-3 text-[14px] whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
                   selected
-                    ? "bg-[#EEF2FF] text-[#3730A3]"
-                    : "text-slate-700 hover:bg-slate-100 hover:text-[#0F1D3A]"
+                    ? "text-[var(--ink)] font-medium"
+                    : "text-[var(--ink-secondary)] font-normal hover:text-[var(--ink)]"
                 }`}
               >
-                <Icon className="w-4 h-4" aria-hidden="true" />
+                <Icon
+                  className={`w-4 h-4 shrink-0 ${
+                    selected ? "text-[var(--accent)]" : "text-[var(--ink-muted)]"
+                  }`}
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <span>{label}</span>
+                {selected && (
+                  <span
+                    className="absolute inset-x-3 bottom-0 h-0.5 bg-[var(--accent)] rounded-t"
+                    aria-hidden="true"
+                  />
+                )}
               </button>
             );
           })}
         </nav>
 
-        <div className="flex items-center gap-2 text-xs text-slate-600">
-          <span className="hidden sm:inline font-medium text-slate-700">{username}</span>
+        {/* User profile & sign out (matching Joveo MOJO header utility cluster) */}
+        <div className="order-2 lg:order-3 h-14 flex items-center gap-3 text-xs">
+          <div className="hidden sm:flex items-center gap-2">
+            <span
+              className="w-7 h-7 rounded-full bg-[var(--ink)] text-white flex items-center justify-center font-medium text-xs tracking-normal"
+              aria-hidden="true"
+            >
+              {userInitials(username)}
+            </span>
+            <span className="text-[var(--ink-secondary)]">{username}</span>
+          </div>
           <button
             type="button"
             onClick={onLogout}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-8 rounded-lg px-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] active:scale-[0.98] transition-[background-color,color,transform] duration-150 cursor-pointer"
           >
-            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+            <LogOut className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
             <span>Sign out</span>
           </button>
         </div>

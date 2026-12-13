@@ -1,6 +1,5 @@
 "use client";
 
-import { Lock, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { ScoutApiError, scoutApi } from "@/lib/api-client";
 import type { AuthStatusResponse } from "@/lib/api-types";
@@ -22,11 +21,11 @@ export function AuthGate({ ownerInitialized, onAuthenticated }: AuthGateProps) {
     e.preventDefault();
     setError(null);
     if (!ownerInitialized && password !== confirmPassword) {
-      setError("Passwords do not match.");
+      setError("Passwords do not match");
       return;
     }
     if (password.length < 8) {
-      setError("Password must be at least 8 characters long.");
+      setError("Password must be at least 8 characters long");
       return;
     }
     setSubmitting(true);
@@ -43,7 +42,7 @@ export function AuthGate({ ownerInitialized, onAuthenticated }: AuthGateProps) {
       if (err instanceof ScoutApiError) {
         setError(`${err.message} ${err.recoveryAction}`);
       } else {
-        setError("Unable to reach the local Scout service.");
+        setError("Unable to reach the local Scout service");
       }
     } finally {
       setSubmitting(false);
@@ -51,19 +50,21 @@ export function AuthGate({ ownerInitialized, onAuthenticated }: AuthGateProps) {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-12 bg-slate-50">
-      <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl shadow-sm p-8">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="min-h-screen flex items-center justify-center px-4 py-12 bg-[var(--canvas)] focus:outline-none"
+    >
+      <div className="w-full max-w-[420px] bg-[var(--surface)] border border-[var(--hairline)] rounded-2xl shadow-[var(--shadow-sheet)] p-8">
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 rounded-lg bg-indigo-900 text-white flex items-center justify-center">
-            {ownerInitialized ? (
-              <Lock className="w-5 h-5" aria-hidden="true" />
-            ) : (
-              <ShieldCheck className="w-5 h-5" aria-hidden="true" />
-            )}
-          </div>
+          <span className="w-9 h-9 rounded-lg bg-[var(--primary)] text-white flex items-center justify-center font-mono-code font-medium text-xs shrink-0">
+            TS
+          </span>
           <div>
-            <h1 className="text-xl font-bold text-[#0F1D3A]">Talent Market Scout</h1>
-            <p className="text-sm text-slate-600">
+            <h1 className="text-lg font-medium text-[var(--ink)] leading-tight">
+              Talent Market Scout
+            </h1>
+            <p className="text-[13px] text-[var(--ink-secondary)] mt-1">
               {ownerInitialized
                 ? "Sign in to your local research workspace"
                 : "Initialize your local owner account"}
@@ -72,17 +73,17 @@ export function AuthGate({ ownerInitialized, onAuthenticated }: AuthGateProps) {
         </div>
 
         {!ownerInitialized && (
-          <div className="mb-5 rounded-lg bg-indigo-50 border border-indigo-200 p-3.5 text-sm text-indigo-950">
-            Run <code className="font-mono-code font-medium">uv run scout owner init</code> (or{" "}
-            <code className="font-mono-code font-medium">make setup</code>) in your terminal to
-            generate a one-time setup code.
+          <div className="mb-6 rounded-lg bg-[var(--surface-subtle)] p-4 text-[13px] text-[var(--ink-secondary)] leading-5">
+            Run <code className="font-mono-code text-[var(--ink)] font-medium">uv run scout owner init</code> or{" "}
+            <code className="font-mono-code text-[var(--ink)] font-medium">make setup</code> in your
+            terminal to generate a one-time setup code.
           </div>
         )}
 
         {error && (
           <div
             role="alert"
-            className="mb-4 rounded-lg bg-rose-50 border border-rose-200 p-3 text-sm text-rose-900"
+            className="mb-5 rounded-lg bg-[var(--danger-bg)] border border-[var(--danger-border)] p-3 text-[13px] text-[var(--danger-ink)]"
           >
             {error}
           </div>
@@ -93,7 +94,7 @@ export function AuthGate({ ownerInitialized, onAuthenticated }: AuthGateProps) {
             <div>
               <label
                 htmlFor="setup-code"
-                className="block text-sm font-medium text-[#0F1D3A] mb-1"
+                className="block text-[13px] font-medium text-[var(--ink)] mb-2"
               >
                 One-time terminal setup code
               </label>
@@ -105,13 +106,16 @@ export function AuthGate({ ownerInitialized, onAuthenticated }: AuthGateProps) {
                 onChange={(e) => setSetupCode(e.target.value)}
                 placeholder="ABCD-EFGH-JKLM"
                 autoComplete="one-time-code"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono-code uppercase tracking-wider text-[#0F1D3A]"
+                className="w-full h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-mono-code text-[var(--ink)] placeholder:text-[var(--ink-muted)] hover:border-[var(--border-strong)] transition-colors duration-150"
               />
             </div>
           )}
 
           <div>
-            <label htmlFor="auth-username" className="block text-sm font-medium text-[#0F1D3A] mb-1">
+            <label
+              htmlFor="auth-username"
+              className="block text-[13px] font-medium text-[var(--ink)] mb-2"
+            >
               Local username
             </label>
             <input
@@ -121,12 +125,15 @@ export function AuthGate({ ownerInitialized, onAuthenticated }: AuthGateProps) {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               autoComplete="username"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-[#0F1D3A]"
+              className="w-full h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors duration-150"
             />
           </div>
 
           <div>
-            <label htmlFor="auth-password" className="block text-sm font-medium text-[#0F1D3A] mb-1">
+            <label
+              htmlFor="auth-password"
+              className="block text-[13px] font-medium text-[var(--ink)] mb-2"
+            >
               Password (8+ characters)
             </label>
             <input
@@ -137,7 +144,7 @@ export function AuthGate({ ownerInitialized, onAuthenticated }: AuthGateProps) {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete={ownerInitialized ? "current-password" : "new-password"}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-[#0F1D3A]"
+              className="w-full h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors duration-150"
             />
           </div>
 
@@ -145,7 +152,7 @@ export function AuthGate({ ownerInitialized, onAuthenticated }: AuthGateProps) {
             <div>
               <label
                 htmlFor="auth-confirm-password"
-                className="block text-sm font-medium text-[#0F1D3A] mb-1"
+                className="block text-[13px] font-medium text-[var(--ink)] mb-2"
               >
                 Confirm password
               </label>
@@ -157,7 +164,7 @@ export function AuthGate({ ownerInitialized, onAuthenticated }: AuthGateProps) {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 autoComplete="new-password"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-[#0F1D3A]"
+                className="w-full h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors duration-150"
               />
             </div>
           )}
@@ -165,7 +172,7 @@ export function AuthGate({ ownerInitialized, onAuthenticated }: AuthGateProps) {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-lg bg-[#3730A3] hover:bg-[#312E81] disabled:opacity-60 text-white font-medium text-sm py-2.5 px-4 transition-colors cursor-pointer"
+            className="w-full h-10 mt-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-50 text-white font-medium text-sm px-4 active:scale-[0.985] transition-[background-color,transform] duration-150 cursor-pointer"
           >
             {submitting
               ? "Verifying..."
@@ -175,11 +182,11 @@ export function AuthGate({ ownerInitialized, onAuthenticated }: AuthGateProps) {
           </button>
         </form>
 
-        <p className="mt-6 text-xs text-slate-500">
-          Loopback-only workstation session secured with Argon2id, HTTP-only SameSite cookies and
+        <p className="mt-6 pt-4 border-t border-[var(--hairline)] text-xs text-[var(--ink-muted)] leading-5">
+          Loopback-only workstation session secured with Argon2id, HTTP-only SameSite cookies, and
           CSRF verification.
         </p>
       </div>
-    </div>
+    </main>
   );
 }

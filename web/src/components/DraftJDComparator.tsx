@@ -2,16 +2,15 @@
 
 import {
   AlertTriangle,
+  ArrowRight,
   Check,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
   ClipboardCheck,
   Copy,
-  FileSearch,
-  Sparkles,
+  FileText,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ScoutApiError, scoutApi } from "@/lib/api-client";
 import type { DraftJDComparisonResponse, MarketBrief } from "@/lib/api-types";
 
@@ -30,67 +29,73 @@ interface SkillRow {
   evidence_key: string;
 }
 
-function badgeForPayPosition(position: string): { label: string; classes: string } {
+interface ScopedBenchmarkResult {
+  runId: string;
+  revisionNumber: number;
+  data: DraftJDComparisonResponse;
+}
+
+function payPositionMeta(position: string): { label: string; textClass: string } {
   switch (position) {
     case "competitive_band":
       return {
         label: "Competitive (Inside P25–P75)",
-        classes: "bg-emerald-50 text-emerald-900 border-emerald-300",
+        textClass: "text-[var(--positive-ink)]",
       };
     case "above_p75":
       return {
-        label: "Leading Market (Above P75)",
-        classes: "bg-indigo-50 text-indigo-950 border-indigo-300",
+        label: "Leading market (Above P75)",
+        textClass: "text-[var(--accent)]",
       };
     case "below_p25":
       return {
-        label: "Below Market P25",
-        classes: "bg-rose-50 text-rose-900 border-rose-300",
+        label: "Below market P25",
+        textClass: "text-[var(--danger-ink)]",
       };
     case "not_disclosed":
       return {
-        label: "Pay Undisclosed in Draft",
-        classes: "bg-amber-50 text-amber-900 border-amber-300",
+        label: "Pay undisclosed in draft",
+        textClass: "text-[var(--warn-ink)]",
       };
     case "currency_mismatch":
       return {
-        label: "Currency Mismatch",
-        classes: "bg-amber-50 text-amber-900 border-amber-300",
+        label: "Currency mismatch",
+        textClass: "text-[var(--warn-ink)]",
       };
     default:
       return {
-        label: "Insufficient Market Benchmark (<5)",
-        classes: "bg-slate-100 text-slate-800 border-slate-300",
+        label: "Insufficient market benchmark (<5)",
+        textClass: "text-[var(--ink-muted)]",
       };
   }
 }
 
-function badgeForTitleAlignment(alignment: string): { label: string; classes: string } {
+function titleAlignmentMeta(alignment: string): { label: string; textClass: string } {
   switch (alignment) {
     case "exact_match":
       return {
-        label: "Exact Market Title Match",
-        classes: "bg-emerald-50 text-emerald-900 border-emerald-300",
+        label: "Exact market title match",
+        textClass: "text-[var(--positive-ink)]",
       };
     case "strong_match":
       return {
-        label: "Strong Title Alignment",
-        classes: "bg-emerald-50 text-emerald-900 border-emerald-300",
+        label: "Strong title alignment",
+        textClass: "text-[var(--positive-ink)]",
       };
     case "partial_match":
       return {
-        label: "Partial Alignment",
-        classes: "bg-amber-50 text-amber-900 border-amber-300",
+        label: "Partial alignment",
+        textClass: "text-[var(--warn-ink)]",
       };
     case "mismatch":
       return {
-        label: "Diverges from Market Title",
-        classes: "bg-rose-50 text-rose-900 border-rose-300",
+        label: "Diverges from market title",
+        textClass: "text-[var(--danger-ink)]",
       };
     default:
       return {
-        label: "No Benchmark",
-        classes: "bg-slate-100 text-slate-800 border-slate-300",
+        label: "No benchmark",
+        textClass: "text-[var(--ink-muted)]",
       };
   }
 }
@@ -113,8 +118,44 @@ export function DraftJDComparator({
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<DraftJDComparisonResponse | null>(null);
+  const [benchmarkState, setBenchmarkState] = useState<ScopedBenchmarkResult | null>(null);
+  const [staleNotice, setStaleNotice] = useState<string | null>(null);
   const [copiedChecklist, setCopiedChecklist] = useState(false);
+
+  const requestSeqRef = useRef(0);
+  const scopeRef = useRef({ runId, revisionNumber });
+
+  // Keep user's entered draft across revision switches, but invalidate benchmark results and in-flight calls
+  useEffect(() => {
+    const prevScope = scopeRef.current;
+    const scopeChanged =
+      prevScope.runId !== runId || prevScope.revisionNumber !== revisionNumber;
+    scopeRef.current = { runId, revisionNumber };
+
+    if (!scopeChanged) return;
+
+    requestSeqRef.current += 1;
+    setSubmitting(false);
+    setError(null);
+    setCopiedChecklist(false);
+    setBenchmarkState((prev) => {
+      if (prev && (prev.runId !== runId || prev.revisionNumber !== revisionNumber)) {
+        setStaleNotice(
+          `Revision changed to v${revisionNumber}. Your draft was kept — run Benchmark draft JD again to evaluate against v${revisionNumber}.`
+        );
+        return null;
+      }
+      return prev;
+    });
+  }, [runId, revisionNumber]);
+
+  // Only display results produced for the exact current run and revision
+  const result =
+    benchmarkState &&
+    benchmarkState.runId === runId &&
+    benchmarkState.revisionNumber === revisionNumber
+      ? benchmarkState.data
+      : null;
 
   function loadSampleDraft() {
     const role = brief.scope.effective_role;
@@ -141,10 +182,15 @@ export function DraftJDComparator({
   async function handleCompare(e: React.FormEvent) {
     e.preventDefault();
     if (!draftTitle.trim() || !draftText.trim()) return;
+    const reqSeq = ++requestSeqRef.current;
+    const reqRunId = runId;
+    const reqRev = revisionNumber;
+
     setSubmitting(true);
     setError(null);
+    setStaleNotice(null);
     try {
-      const res = await scoutApi.compareDraftJd(runId, revisionNumber, {
+      const res = await scoutApi.compareDraftJd(reqRunId, reqRev, {
         draft_title: draftTitle.trim(),
         draft_text: draftText.trim(),
         offered_pay_min: payMin ? Number(payMin) : null,
@@ -152,11 +198,27 @@ export function DraftJDComparator({
         offered_currency: payMin || payMax ? currency : null,
         offered_period: period,
       });
-      setResult(res);
+      if (
+        reqSeq !== requestSeqRef.current ||
+        scopeRef.current.runId !== reqRunId ||
+        scopeRef.current.revisionNumber !== reqRev
+      ) {
+        return;
+      }
+      setBenchmarkState({ runId: reqRunId, revisionNumber: reqRev, data: res });
     } catch (err) {
-      setError(err instanceof ScoutApiError ? err.message : "Failed to benchmark draft job ad.");
+      if (
+        reqSeq !== requestSeqRef.current ||
+        scopeRef.current.runId !== reqRunId ||
+        scopeRef.current.revisionNumber !== reqRev
+      ) {
+        return;
+      }
+      setError(err instanceof ScoutApiError ? err.message : "Failed to benchmark draft job ad");
     } finally {
-      setSubmitting(false);
+      if (reqSeq === requestSeqRef.current) {
+        setSubmitting(false);
+      }
     }
   }
 
@@ -169,9 +231,13 @@ export function DraftJDComparator({
       "",
       `Note: ${result.caveat}`,
     ];
-    await navigator.clipboard.writeText(lines.join("\n"));
-    setCopiedChecklist(true);
-    setTimeout(() => setCopiedChecklist(false), 2000);
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setCopiedChecklist(true);
+      setTimeout(() => setCopiedChecklist(false), 2000);
+    } catch {
+      // Ignore clipboard permission errors
+    }
   }
 
   const titleEval = result?.title_assessment as
@@ -208,135 +274,148 @@ export function DraftJDComparator({
   return (
     <section
       aria-labelledby="jd-compare-heading"
-      className="no-print rounded-xl border border-indigo-200 bg-indigo-50/30 p-5 space-y-4"
+      className="no-print pt-6 border-t border-[var(--hairline)] space-y-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-start gap-2.5">
-          <FileSearch className="w-5 h-5 text-[#3730A3] shrink-0 mt-0.5" aria-hidden="true" />
-          <div>
-            <h2 id="jd-compare-heading" className="text-base font-bold text-[#0F1D3A]">
-              Compare client&rsquo;s draft job ad against this market
-            </h2>
-            <p className="text-xs text-slate-600 mt-0.5">
-              Paste a client&rsquo;s draft title, budget, and copy to audit title searchability,
-              pay positioning vs P25–P75, and missing top market skills — deterministically with
-              zero extra LLM calls.
-            </p>
-          </div>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="max-w-2xl">
+          <h2 id="jd-compare-heading" className="text-base font-medium text-[var(--ink)]">
+            Compare client&rsquo;s draft job ad against this market
+          </h2>
+          <p className="text-xs text-[var(--ink-secondary)] mt-1 leading-5">
+            Paste a draft title, pay range, and copy to audit title searchability, pay positioning
+            vs P25–P75, and missing top market skills with zero extra LLM calls.
+          </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={loadSampleDraft}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-white hover:bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-[#3730A3] cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-subtle)] px-3 text-xs font-medium text-[var(--ink)] transition-colors duration-150 cursor-pointer"
           >
-            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+            <FileText className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
             <span>Load sample draft JD</span>
           </button>
           <button
             type="button"
             aria-expanded={expanded}
             onClick={() => setExpanded((prev) => !prev)}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-[#0F1D3A] cursor-pointer"
+            className="inline-flex items-center gap-1 h-8 rounded-lg px-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
           >
             <span>{expanded ? "Hide comparator" : "Open comparator"}</span>
             {expanded ? (
-              <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+              <ChevronUp className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
             ) : (
-              <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+              <ChevronDown className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
             )}
           </button>
         </div>
       </div>
 
       {expanded && (
-        <div className="space-y-5 pt-2 border-t border-indigo-200/70">
-          <form onSubmit={handleCompare} className="space-y-4 bg-white rounded-lg border border-slate-200 p-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="jd-draft-title" className="block text-xs font-semibold text-[#0F1D3A] mb-1">
-                  Client draft job title
+        <div className="space-y-5">
+          <form onSubmit={handleCompare} className="space-y-4 rounded-xl bg-[var(--canvas)] p-5">
+            <div>
+              <label
+                htmlFor="jd-draft-title"
+                className="block text-xs font-medium text-[var(--ink-secondary)] mb-2"
+              >
+                Client draft job title
+              </label>
+              <input
+                id="jd-draft-title"
+                type="text"
+                required
+                value={draftTitle}
+                onChange={(e) => setDraftTitle(e.target.value)}
+                placeholder={brief.recommendations.recommended_title || brief.scope.effective_role}
+                className="w-full h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] hover:border-[var(--border-strong)] transition-colors duration-150"
+              />
+            </div>
+
+            {/* Dedicated generous row for pay fields so 7-digit INR values never clip */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-3">
+              <div className="md:col-span-4">
+                <label
+                  htmlFor="jd-pay-min"
+                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-2"
+                >
+                  Pay min (optional)
                 </label>
                 <input
-                  id="jd-draft-title"
-                  type="text"
-                  required
-                  value={draftTitle}
-                  onChange={(e) => setDraftTitle(e.target.value)}
-                  placeholder={`e.g. ${brief.recommendations.recommended_title || brief.scope.effective_role}`}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-[#0F1D3A]"
+                  id="jd-pay-min"
+                  type="number"
+                  min={1}
+                  value={payMin}
+                  onChange={(e) => setPayMin(e.target.value)}
+                  placeholder="900000"
+                  className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-mono-code tabular-nums text-[var(--ink)] placeholder:text-[var(--ink-muted)] hover:border-[var(--border-strong)] transition-colors duration-150"
                 />
               </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <div>
-                  <label htmlFor="jd-pay-min" className="block text-xs font-semibold text-slate-700 mb-1">
-                    Pay min (opt.)
-                  </label>
-                  <input
-                    id="jd-pay-min"
-                    type="number"
-                    min={1}
-                    value={payMin}
-                    onChange={(e) => setPayMin(e.target.value)}
-                    placeholder="e.g. 90000"
-                    className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs tabular-nums text-[#0F1D3A]"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="jd-pay-max" className="block text-xs font-semibold text-slate-700 mb-1">
-                    Pay max (opt.)
-                  </label>
-                  <input
-                    id="jd-pay-max"
-                    type="number"
-                    min={1}
-                    value={payMax}
-                    onChange={(e) => setPayMax(e.target.value)}
-                    placeholder="e.g. 120000"
-                    className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs tabular-nums text-[#0F1D3A]"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="jd-currency" className="block text-xs font-semibold text-slate-700 mb-1">
-                    Currency
-                  </label>
-                  <select
-                    id="jd-currency"
-                    value={currency}
-                    onChange={(e) =>
-                      setCurrency(e.target.value as "INR" | "USD" | "GBP" | "CAD" | "AUD")
-                    }
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs text-[#0F1D3A]"
-                  >
-                    <option value="INR">INR</option>
-                    <option value="USD">USD</option>
-                    <option value="GBP">GBP</option>
-                    <option value="CAD">CAD</option>
-                    <option value="AUD">AUD</option>
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="jd-period" className="block text-xs font-semibold text-slate-700 mb-1">
-                    Period
-                  </label>
-                  <select
-                    id="jd-period"
-                    value={period}
-                    onChange={(e) => setPeriod(e.target.value as "annual" | "monthly" | "hourly")}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs text-[#0F1D3A]"
-                  >
-                    <option value="annual">Annual</option>
-                    <option value="monthly">Monthly</option>
-                    <option value="hourly">Hourly</option>
-                  </select>
-                </div>
+              <div className="md:col-span-4">
+                <label
+                  htmlFor="jd-pay-max"
+                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-2"
+                >
+                  Pay max (optional)
+                </label>
+                <input
+                  id="jd-pay-max"
+                  type="number"
+                  min={1}
+                  value={payMax}
+                  onChange={(e) => setPayMax(e.target.value)}
+                  placeholder="1200000"
+                  className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-mono-code tabular-nums text-[var(--ink)] placeholder:text-[var(--ink-muted)] hover:border-[var(--border-strong)] transition-colors duration-150"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label
+                  htmlFor="jd-currency"
+                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-2"
+                >
+                  Currency
+                </label>
+                <select
+                  id="jd-currency"
+                  value={currency}
+                  onChange={(e) =>
+                    setCurrency(e.target.value as "INR" | "USD" | "GBP" | "CAD" | "AUD")
+                  }
+                  className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-sm text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors duration-150"
+                >
+                  <option value="INR">INR</option>
+                  <option value="USD">USD</option>
+                  <option value="GBP">GBP</option>
+                  <option value="CAD">CAD</option>
+                  <option value="AUD">AUD</option>
+                </select>
+              </div>
+              <div className="md:col-span-2">
+                <label
+                  htmlFor="jd-period"
+                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-2"
+                >
+                  Period
+                </label>
+                <select
+                  id="jd-period"
+                  value={period}
+                  onChange={(e) => setPeriod(e.target.value as "annual" | "monthly" | "hourly")}
+                  className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-sm text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors duration-150"
+                >
+                  <option value="annual">Annual</option>
+                  <option value="monthly">Monthly</option>
+                  <option value="hourly">Hourly</option>
+                </select>
               </div>
             </div>
 
             <div>
-              <label htmlFor="jd-draft-text" className="block text-xs font-semibold text-[#0F1D3A] mb-1">
+              <label
+                htmlFor="jd-draft-text"
+                className="block text-xs font-medium text-[var(--ink-secondary)] mb-2"
+              >
                 Client draft job description text
               </label>
               <textarea
@@ -345,13 +424,25 @@ export function DraftJDComparator({
                 required
                 value={draftText}
                 onChange={(e) => setDraftText(e.target.value)}
-                placeholder="Paste the client's draft responsibilities, requirements, and any salary text..."
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-[#0F1D3A]"
+                placeholder="Paste draft responsibilities, requirements, and any salary text"
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] hover:border-[var(--border-strong)] transition-colors duration-150"
               />
             </div>
 
+            {staleNotice && !result && (
+              <div
+                role="status"
+                className="rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] p-3 text-xs text-[var(--accent)]"
+              >
+                {staleNotice}
+              </div>
+            )}
+
             {error && (
-              <div role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-xs text-rose-900">
+              <div
+                role="alert"
+                className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-xs text-[var(--danger-ink)]"
+              >
                 {error}
               </div>
             )}
@@ -360,92 +451,93 @@ export function DraftJDComparator({
               <button
                 type="submit"
                 disabled={submitting || draftTitle.trim().length < 2 || draftText.trim().length < 10}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#3730A3] hover:bg-[#312E81] disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+                className="inline-flex items-center gap-2 h-9 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-45 px-4 text-xs font-medium text-white active:scale-[0.985] transition-[background-color,transform] duration-150 cursor-pointer"
               >
-                <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
+                <ClipboardCheck className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                 <span>{submitting ? "Benchmarking draft..." : "Benchmark draft JD"}</span>
               </button>
             </div>
           </form>
 
           {result && titleEval && payEval && skillsEval && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Title Assessment Card */}
-                <div className="rounded-lg border border-slate-200 bg-white p-4 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                      Title alignment
-                    </span>
+            <div className="space-y-6">
+              {/* Title & Pay Evaluation Split */}
+              <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[var(--hairline)] border-t border-b border-[var(--hairline)]">
+                <div className="py-4 md:pr-6 space-y-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="text-xs text-[var(--ink-muted)]">Title alignment</span>
                     <span
-                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                        badgeForTitleAlignment(titleEval.alignment || "").classes
+                      className={`text-xs font-medium ${
+                        titleAlignmentMeta(titleEval.alignment || "").textClass
                       }`}
                     >
-                      {badgeForTitleAlignment(titleEval.alignment || "").label}
+                      {titleAlignmentMeta(titleEval.alignment || "").label}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-800 leading-relaxed">{titleEval.summary}</p>
+                  <p className="text-xs text-[var(--ink-secondary)] leading-5">
+                    {titleEval.summary}
+                  </p>
                   {titleEval.jargon_detected && titleEval.jargon_detected.length > 0 && (
-                    <p className="text-xs font-medium text-amber-900 flex items-center gap-1">
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>Jargon / grade code detected: {titleEval.jargon_detected.join(", ")}</span>
+                    <p className="text-xs font-medium text-[var(--warn-ink)] flex items-center gap-1.5">
+                      <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                      <span>
+                        Jargon or grade code detected: {titleEval.jargon_detected.join(", ")}
+                      </span>
                     </p>
                   )}
                   {titleEval.evidence_key && (
                     <button
                       type="button"
                       onClick={(e) => onInspectFact(titleEval.evidence_key!, e.currentTarget)}
-                      className="text-xs font-semibold text-[#3730A3] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:text-[var(--accent-hover)] transition-colors duration-150 cursor-pointer"
                     >
-                      Inspect observed titles
+                      <span>Inspect observed titles</span>
+                      <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
                     </button>
                   )}
                 </div>
 
-                {/* Pay Assessment Card */}
-                <div className="rounded-lg border border-slate-200 bg-white p-4 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                      Pay competitiveness
-                    </span>
+                <div className="py-4 md:pl-6 space-y-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="text-xs text-[var(--ink-muted)]">Pay competitiveness</span>
                     <span
-                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                        badgeForPayPosition(payEval.position || "").classes
+                      className={`text-xs font-medium ${
+                        payPositionMeta(payEval.position || "").textClass
                       }`}
                     >
-                      {badgeForPayPosition(payEval.position || "").label}
+                      {payPositionMeta(payEval.position || "").label}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-800 leading-relaxed">{payEval.summary}</p>
+                  <p className="text-xs text-[var(--ink-secondary)] leading-5">{payEval.summary}</p>
                   {payEval.evidence_key && (
                     <button
                       type="button"
                       onClick={(e) => onInspectFact(payEval.evidence_key!, e.currentTarget)}
-                      className="text-xs font-semibold text-[#3730A3] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:text-[var(--accent-hover)] transition-colors duration-150 cursor-pointer"
                     >
-                      Inspect market pay distribution
+                      <span>Inspect market pay distribution</span>
+                      <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
                     </button>
                   )}
                 </div>
               </div>
 
-              {/* Skills Gap Card */}
-              <div className="rounded-lg border border-slate-200 bg-white p-4 space-y-3">
+              {/* Canonical Skill Coverage */}
+              <div className="space-y-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <h3 className="text-xs font-medium text-[var(--ink-muted)]">
                     Canonical skill coverage
                   </h3>
-                  <span className="text-xs font-semibold text-[#0F1D3A] tabular-nums">
-                    Top-5 market skills covered:{" "}
+                  <span className="text-xs font-mono-code font-medium text-[var(--ink)] tabular-nums">
+                    Top-5 market skills covered{" "}
                     {Math.round((skillsEval.top5_coverage_ratio || 0) * 100)}%
                   </span>
                 </div>
-                <p className="text-xs text-slate-700">{skillsEval.summary}</p>
+                <p className="text-xs text-[var(--ink-secondary)]">{skillsEval.summary}</p>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <p className="text-[11px] font-semibold text-emerald-900 mb-1.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <p className="text-xs font-medium text-[var(--positive-ink)]">
                       Covered in client draft ({skillsEval.matched_skills?.length || 0})
                     </p>
                     <div className="flex flex-wrap gap-1.5">
@@ -455,23 +547,25 @@ export function DraftJDComparator({
                             key={sk.canonical_skill}
                             type="button"
                             onClick={(e) => onInspectFact(sk.evidence_key, e.currentTarget)}
-                            className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-950 cursor-pointer"
+                            className="inline-flex items-center gap-1.5 rounded-md bg-[var(--positive-bg)] hover:opacity-85 px-2.5 py-1 text-xs text-[var(--positive-ink)] tabular-nums transition-opacity duration-150 cursor-pointer"
                           >
-                            <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                            <Check className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
                             <span>
                               {sk.canonical_skill} ({sk.posting_count}/{sk.eligible_denominator})
                             </span>
                           </button>
                         ))
                       ) : (
-                        <span className="text-xs text-slate-500">None of top market skills detected.</span>
+                        <span className="text-xs text-[var(--ink-muted)]">
+                          None of top market skills detected
+                        </span>
                       )}
                     </div>
                   </div>
 
-                  <div>
-                    <p className="text-[11px] font-semibold text-amber-900 mb-1.5">
-                      Missing high-frequency market skills ({skillsEval.missing_skills?.length || 0})
+                  <div className="space-y-2">
+                    <p className="text-xs font-medium text-[var(--warn-ink)]">
+                      Missing high-frequency skills ({skillsEval.missing_skills?.length || 0})
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {skillsEval.missing_skills && skillsEval.missing_skills.length > 0 ? (
@@ -480,13 +574,15 @@ export function DraftJDComparator({
                             key={sk.canonical_skill}
                             type="button"
                             onClick={(e) => onInspectFact(sk.evidence_key, e.currentTarget)}
-                            className="rounded-full border border-amber-300 bg-amber-50 hover:bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-950 cursor-pointer"
+                            className="rounded-md bg-[var(--warn-bg)] hover:opacity-85 px-2.5 py-1 text-xs text-[var(--warn-ink)] tabular-nums transition-opacity duration-150 cursor-pointer"
                           >
                             + {sk.canonical_skill} ({sk.posting_count}/{sk.eligible_denominator})
                           </button>
                         ))
                       ) : (
-                        <span className="text-xs text-emerald-800">All top market skills covered!</span>
+                        <span className="text-xs text-[var(--positive-ink)]">
+                          All top market skills covered
+                        </span>
                       )}
                     </div>
                   </div>
@@ -494,30 +590,38 @@ export function DraftJDComparator({
               </div>
 
               {/* Actionable Rewrite Checklist */}
-              <div className="rounded-lg border border-indigo-200 bg-white p-4 space-y-2.5">
+              <div className="rounded-xl bg-[var(--canvas)] p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#3730A3]">
+                  <h3 className="text-xs font-medium text-[var(--ink)]">
                     Evidence-backed rewrite checklist for client call
                   </h3>
                   <button
                     type="button"
                     onClick={() => void copyRewriteChecklist()}
-                    className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-[#0F1D3A] hover:bg-slate-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 h-8 rounded-lg px-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
                   >
                     {copiedChecklist ? (
-                      <Check className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                      <Check
+                        className="w-4 h-4 text-[var(--positive-ink)]"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
                     ) : (
-                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                      <Copy
+                        className="w-4 h-4 text-[var(--ink-muted)]"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
                     )}
                     <span>{copiedChecklist ? "Copied" : "Copy checklist"}</span>
                   </button>
                 </div>
-                <ol className="list-decimal pl-5 space-y-1.5 text-xs text-slate-800">
+                <ol className="list-decimal pl-5 space-y-1.5 text-xs text-[var(--ink-secondary)] leading-5">
                   {result.rewrite_checklist.map((item) => (
                     <li key={item}>{item}</li>
                   ))}
                 </ol>
-                <p className="text-[11px] text-slate-500 italic">{result.caveat}</p>
+                <p className="text-xs text-[var(--ink-muted)]">{result.caveat}</p>
               </div>
             </div>
           )}

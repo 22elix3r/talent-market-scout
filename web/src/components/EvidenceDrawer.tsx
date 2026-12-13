@@ -1,6 +1,6 @@
 "use client";
 
-import { Edit3, ExternalLink, Filter, X } from "lucide-react";
+import { ExternalLink, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ScoutApiError, scoutApi } from "@/lib/api-client";
 import type {
@@ -8,7 +8,13 @@ import type {
   EvidencePageResponse,
   MarketBrief,
 } from "@/lib/api-types";
-import { formatMoneyExact, formatShortDate } from "@/lib/format";
+import {
+  formatMoneyExact,
+  formatShortDate,
+  humanizeInclusion,
+  statusTextClasses,
+} from "@/lib/format";
+import { useModalDialog } from "@/lib/useModalDialog";
 
 interface EvidenceDrawerProps {
   runId: string;
@@ -18,6 +24,14 @@ interface EvidenceDrawerProps {
   open: boolean;
   onClose: () => void;
   onRevisionCreated: (newBrief: MarketBrief) => void;
+}
+
+interface ScopedEvidence {
+  runId: string;
+  revisionNumber: number;
+  factId: string | null;
+  statusFilter: string;
+  data: EvidencePageResponse;
 }
 
 const STATUS_TABS = [
@@ -38,7 +52,7 @@ export function EvidenceDrawer({
   onRevisionCreated,
 }: EvidenceDrawerProps) {
   const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [data, setData] = useState<EvidencePageResponse | null>(null);
+  const [evidenceState, setEvidenceState] = useState<ScopedEvidence | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,6 +68,19 @@ export function EvidenceDrawer({
 
   const [isDesktop, setIsDesktop] = useState(true);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const mobileDialogRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  // Reset filter and open editor when switching inspected fact or revision
+  useEffect(() => {
+    setStatusFilter("all");
+    setEditingPostingId(null);
+    setCorrError(null);
+  }, [runId, factId, revisionNumber]);
 
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1024px)");
@@ -63,15 +90,25 @@ export function EvidenceDrawer({
     return () => mq.removeEventListener("change", update);
   }, []);
 
+  // Modal focus trap + scroll lock for mobile dialog only (desktop stays non-modal)
+  useModalDialog({
+    active: open && !isDesktop,
+    containerRef: mobileDialogRef,
+    initialFocusRef: closeBtnRef,
+    restoreFocus: false,
+    onClose,
+  });
+
+  // Non-modal desktop keyboard behavior: focus close on open and dismiss on Escape
   useEffect(() => {
-    if (!open) return;
+    if (!open || !isDesktop) return;
     closeBtnRef.current?.focus();
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onCloseRef.current();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+  }, [open, isDesktop]);
 
   useEffect(() => {
     if (!open) return;
@@ -86,11 +123,19 @@ export function EvidenceDrawer({
         limit: 100,
       })
       .then((res) => {
-        if (!cancelled) setData(res);
+        if (!cancelled) {
+          setEvidenceState({
+            runId,
+            revisionNumber,
+            factId,
+            statusFilter,
+            data: res,
+          });
+        }
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof ScoutApiError ? err.message : "Failed to load evidence.");
+          setError(err instanceof ScoutApiError ? err.message : "Failed to load evidence");
         }
       })
       .finally(() => {
@@ -102,6 +147,15 @@ export function EvidenceDrawer({
   }, [open, runId, revisionNumber, factId, statusFilter]);
 
   if (!open) return null;
+
+  const data =
+    evidenceState &&
+    evidenceState.runId === runId &&
+    evidenceState.revisionNumber === revisionNumber &&
+    evidenceState.factId === factId &&
+    evidenceState.statusFilter === statusFilter
+      ? evidenceState.data
+      : null;
 
   const fact = data?.fact as
     | {
@@ -120,7 +174,7 @@ export function EvidenceDrawer({
     if (!editingPostingId) return;
     setCorrError(null);
     if (corrSourceRef.trim().length < 2 || corrReason.trim().length < 5) {
-      setCorrError("Provide a source reference and a clear reason (5+ characters).");
+      setCorrError("Provide a source reference and a clear reason (5+ characters)");
       return;
     }
 
@@ -152,20 +206,26 @@ export function EvidenceDrawer({
       setCorrReason("");
       onRevisionCreated(updatedBrief);
     } catch (err) {
-      setCorrError(err instanceof ScoutApiError ? err.message : "Failed to create corrected revision.");
+      setCorrError(
+        err instanceof ScoutApiError ? err.message : "Failed to create corrected revision"
+      );
     } finally {
       setSubmittingCorr(false);
     }
   }
 
   const drawerInner = (
-    <div className="flex flex-col h-full bg-white">
-      <div className="flex items-start justify-between gap-3 p-4 border-b border-slate-200">
-        <div>
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#3730A3]">
-            Evidence inspector · Rev v{revisionNumber}
+    <div className="flex flex-col h-full bg-[var(--surface)]">
+      {/* Drawer Header */}
+      <div className="shrink-0 flex items-start justify-between gap-3 px-5 py-4 border-b border-[var(--hairline)]">
+        <div className="min-w-0">
+          <span className="block text-xs font-mono-code text-[var(--ink-muted)]">
+            Evidence inspector · v{revisionNumber}
           </span>
-          <h2 id="evidence-drawer-title" className="text-base font-bold text-[#0F1D3A] mt-0.5">
+          <h2
+            id="evidence-drawer-title"
+            className="text-[15px] font-medium text-[var(--ink)] mt-1 leading-snug"
+          >
             {fact?.label || "All observed postings & exclusions"}
           </h2>
         </div>
@@ -174,312 +234,339 @@ export function EvidenceDrawer({
           type="button"
           onClick={onClose}
           aria-label="Close evidence inspector"
-          className="rounded-lg border border-slate-300 p-1.5 text-slate-700 hover:bg-slate-100 cursor-pointer"
+          className="h-8 w-8 rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 shrink-0 cursor-pointer"
         >
-          <X className="w-4 h-4" aria-hidden="true" />
+          <X className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
         </button>
       </div>
 
-      {/* Formula & Calculation Method */}
+      {/* Method & Summary */}
       {fact && (
-        <div className="p-4 bg-indigo-50/70 border-b border-indigo-200 text-xs space-y-1.5">
-          <p className="font-bold text-[#0F1D3A] text-sm">{fact.value_display}</p>
-          <p className="text-slate-700">
-            <strong>Method:</strong> {fact.formula}
+        <div className="shrink-0 px-5 py-4 bg-[var(--canvas)] border-b border-[var(--hairline)] text-xs space-y-1.5">
+          <p className="font-medium text-[var(--ink)] text-[13px] leading-5">
+            {fact.value_display}
+          </p>
+          <p className="text-[var(--ink-secondary)] leading-5">
+            <span className="text-[var(--ink-muted)]">Method:</span> {fact.formula}
           </p>
           {fact.normalization_notes && fact.normalization_notes.length > 0 && (
-            <p className="text-slate-700">
-              <strong>Normalization:</strong> {fact.normalization_notes.join(" ")}
+            <p className="text-[var(--ink-secondary)] leading-5">
+              <span className="text-[var(--ink-muted)]">Normalization:</span>{" "}
+              {fact.normalization_notes.join(" ")}
             </p>
           )}
-          <p className="text-slate-600 tabular-nums">
-            Supporting postings: <strong>{fact.supporting_posting_ids?.length ?? 0}</strong> · Total
-            inspected: <strong>{data?.total_count ?? 0}</strong>
+          <p className="text-[var(--ink-muted)] font-mono-code tabular-nums pt-0.5">
+            {fact.supporting_posting_ids?.length ?? 0} supporting · {data?.total_count ?? 0} inspected
           </p>
         </div>
       )}
 
-      {/* Status Filters */}
-      <div className="px-4 py-2.5 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto">
-        <Filter className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-        {STATUS_TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setStatusFilter(t.id)}
-            className={`rounded-full px-2.5 py-1 text-xs font-medium shrink-0 cursor-pointer ${
-              statusFilter === t.id
-                ? "bg-[#3730A3] text-white"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+      {/* Joveo-style Connected Segmented Status Filter */}
+      <div className="shrink-0 px-5 py-3 border-b border-[var(--hairline)] overflow-x-auto">
+        <div
+          role="group"
+          aria-label="Filter postings by status"
+          className="inline-flex items-center rounded-lg bg-[var(--surface-subtle)] p-1 gap-0.5 min-w-full"
+        >
+          {STATUS_TABS.map((t) => {
+            const active = statusFilter === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setStatusFilter(t.id)}
+                className={`flex-1 h-7 rounded-md px-2 text-xs whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+                  active
+                    ? "bg-[var(--surface)] text-[var(--ink)] font-medium shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
+                    : "text-[var(--ink-secondary)] hover:text-[var(--ink)]"
+                }`}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Posting Rows */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-3">
-        {loading && <p className="text-sm text-slate-500">Loading supporting records…</p>}
+      {/* Clean Flat Hairline-Divided Posting Records */}
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5">
+        {loading && (
+          <p className="text-sm text-[var(--ink-muted)] py-6">Loading supporting records…</p>
+        )}
         {error && (
-          <p role="alert" className="text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded p-3">
+          <p
+            role="alert"
+            className="my-4 text-xs text-[var(--danger-ink)] bg-[var(--danger-bg)] border border-[var(--danger-border)] rounded-lg p-3"
+          >
             {error}
           </p>
         )}
 
-        {!loading &&
-          data?.items.map((raw) => {
-            const p = raw as {
-              posting_id: string;
-              ref_code: string;
-              title: string;
-              employer?: string | null;
-              location?: string | null;
-              created_at_utc?: string | null;
-              redirect_url?: string | null;
-              inclusion_status: string;
-              inclusion_reason: string;
-              original_pay_display?: string | null;
-              normalized_annual_pay?: number | null;
-              pay_currency?: string | null;
-              pay_normalization_method?: string | null;
-              pay_status: string;
-              pay_exclusion_reason?: string | null;
-              extracted_skills?: string[];
-              extraction_status?: string;
-              snippet_excerpt?: string | null;
-              snippet_expired?: boolean;
-              supports_selected_fact?: boolean;
-              selected_fact_exclusion?: string | null;
-              analyst_overridden?: boolean;
-              analyst_override_note?: string | null;
-            };
-            const isEditing = editingPostingId === p.posting_id;
+        {!loading && data && data.items.length > 0 && (
+          <div className="divide-y divide-[var(--hairline)]">
+            {data.items.map((raw) => {
+              const p = raw as {
+                posting_id: string;
+                ref_code: string;
+                title: string;
+                employer?: string | null;
+                location?: string | null;
+                created_at_utc?: string | null;
+                redirect_url?: string | null;
+                inclusion_status: string;
+                inclusion_reason: string;
+                original_pay_display?: string | null;
+                normalized_annual_pay?: number | null;
+                pay_currency?: string | null;
+                pay_normalization_method?: string | null;
+                pay_status: string;
+                pay_exclusion_reason?: string | null;
+                extracted_skills?: string[];
+                extraction_status?: string;
+                snippet_excerpt?: string | null;
+                snippet_expired?: boolean;
+                supports_selected_fact?: boolean;
+                selected_fact_exclusion?: string | null;
+                analyst_overridden?: boolean;
+                analyst_override_note?: string | null;
+              };
+              const isEditing = editingPostingId === p.posting_id;
 
-            return (
-              <div
-                key={p.posting_id}
-                className={`rounded-lg border p-3.5 text-xs space-y-2 ${
-                  p.supports_selected_fact
-                    ? "border-emerald-300 bg-emerald-50/30"
-                    : "border-slate-200 bg-white"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="font-mono-code font-semibold text-[#3730A3] mr-1.5">
-                      {p.ref_code}
+              return (
+                <div key={p.posting_id} className="py-4 text-xs space-y-2.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-baseline gap-2">
+                        <span className="font-mono-code font-medium text-[var(--accent)] shrink-0">
+                          {p.ref_code}
+                        </span>
+                        <span className="font-medium text-[var(--ink)] text-sm leading-snug">
+                          {p.title}
+                        </span>
+                      </div>
+                      <p className="text-[var(--ink-muted)] mt-1">
+                        {p.employer || "Employer undisclosed"} · {p.location || "Location N/A"} ·{" "}
+                        {formatShortDate(p.created_at_utc)}
+                      </p>
+                    </div>
+                    <span
+                      className={`text-xs font-medium shrink-0 pt-0.5 ${statusTextClasses(
+                        p.inclusion_status
+                      )}`}
+                    >
+                      {humanizeInclusion(p.inclusion_status)}
                     </span>
-                    <span className="font-bold text-[#0F1D3A] text-sm">{p.title}</span>
-                    <p className="text-slate-600 mt-0.5">
-                      {p.employer || "Employer undisclosed"} · {p.location || "Location N/A"} ·{" "}
-                      {formatShortDate(p.created_at_utc)}
-                    </p>
                   </div>
-                  <span
-                    className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold shrink-0 ${
-                      p.inclusion_status === "included"
-                        ? "bg-emerald-50 text-emerald-900 border-emerald-300"
-                        : p.inclusion_status === "uncertain"
-                          ? "bg-amber-50 text-amber-900 border-amber-300"
-                          : "bg-slate-100 text-slate-700 border-slate-300"
-                    }`}
-                  >
-                    {p.inclusion_status}
-                  </span>
-                </div>
 
-                {/* Pay & Conversion details */}
-                <div className="rounded bg-slate-50 border border-slate-200 p-2 space-y-0.5 tabular-nums">
-                  <p>
-                    <strong>Pay:</strong> {p.original_pay_display || "Not disclosed"}
-                    {p.normalized_annual_pay
-                      ? ` → ${formatMoneyExact(p.normalized_annual_pay, p.pay_currency || currency)}/yr`
-                      : ""}
-                  </p>
-                  {p.pay_normalization_method && (
-                    <p className="text-slate-600">Method: {p.pay_normalization_method}</p>
-                  )}
-                  {(p.selected_fact_exclusion || p.pay_exclusion_reason) && (
-                    <p className="text-amber-900 font-medium">
-                      Exclusion: {p.selected_fact_exclusion || p.pay_exclusion_reason}
+                  {/* Clean borderless pay normalization strip */}
+                  <div className="rounded-lg bg-[var(--surface-subtle)] px-3 py-2 space-y-0.5 tabular-nums">
+                    <p className="text-[var(--ink)] font-mono-code">
+                      {p.original_pay_display || "Pay not disclosed"}
+                      {p.normalized_annual_pay
+                        ? ` → ${formatMoneyExact(p.normalized_annual_pay, p.pay_currency || currency)}/yr`
+                        : ""}
+                    </p>
+                    {p.pay_normalization_method && (
+                      <p className="text-[var(--ink-muted)]">{p.pay_normalization_method}</p>
+                    )}
+                    {(p.selected_fact_exclusion || p.pay_exclusion_reason) && (
+                      <p className="text-[var(--warn-ink)]">
+                        Excluded: {p.selected_fact_exclusion || p.pay_exclusion_reason}
+                      </p>
+                    )}
+                  </div>
+
+                  {p.extracted_skills && p.extracted_skills.length > 0 && (
+                    <p className="text-[var(--ink-secondary)] leading-5">
+                      <span className="text-[var(--ink-muted)]">Skills:</span>{" "}
+                      {p.extracted_skills.join(" · ")}
                     </p>
                   )}
-                </div>
 
-                {p.extracted_skills && p.extracted_skills.length > 0 && (
-                  <p className="text-slate-700">
-                    <strong>Verified skills:</strong> {p.extracted_skills.join(", ")}
-                  </p>
-                )}
+                  <p className="text-[var(--ink-secondary)] leading-5">{p.inclusion_reason}</p>
 
-                <p className="text-slate-600">{p.inclusion_reason}</p>
-
-                {p.snippet_expired ? (
-                  <p className="italic text-amber-800">
-                    Source snippet expired under retention policy.
-                  </p>
-                ) : (
-                  p.snippet_excerpt && (
-                    <p className="text-slate-500 leading-relaxed border-l-2 border-slate-200 pl-2">
-                      {p.snippet_excerpt}
+                  {p.snippet_expired ? (
+                    <p className="text-[var(--warn-ink)]">
+                      Source snippet expired under retention policy.
                     </p>
-                  )
-                )}
-
-                {p.analyst_overridden && p.analyst_override_note && (
-                  <p className="rounded bg-indigo-50 border border-indigo-200 px-2 py-1 text-indigo-950 font-medium">
-                    Analyst correction: {p.analyst_override_note}
-                  </p>
-                )}
-
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  {p.redirect_url ? (
-                    <a
-                      href={p.redirect_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[#3730A3] font-medium hover:underline"
-                    >
-                      <span>Open external listing</span>
-                      <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                    </a>
                   ) : (
-                    <span className="text-slate-400">No external URL</span>
+                    p.snippet_excerpt && (
+                      <p className="text-[var(--ink-muted)] leading-5">{p.snippet_excerpt}</p>
+                    )
                   )}
 
-                  {p.inclusion_status !== "duplicate" && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (isEditing) {
-                          setEditingPostingId(null);
-                        } else {
-                          setEditingPostingId(p.posting_id);
-                          setCorrInclusion(
-                            p.inclusion_status as "included" | "excluded" | "uncertain"
-                          );
-                          setCorrSourceRef(p.ref_code);
-                          setCorrReason("");
-                          setCorrAnnualPay("");
-                          setCorrAddSkill("");
-                          setCorrError(null);
-                        }
-                      }}
-                      className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-[11px] font-semibold text-[#0F1D3A] hover:bg-slate-50 cursor-pointer"
+                  {p.analyst_overridden && p.analyst_override_note && (
+                    <p className="rounded-lg bg-[var(--accent-soft)] px-3 py-2 text-[var(--accent)]">
+                      Analyst correction: {p.analyst_override_note}
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    {p.redirect_url ? (
+                      <a
+                        href={p.redirect_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[var(--accent)] hover:text-[var(--accent-hover)] font-medium transition-colors duration-150"
+                      >
+                        <span>Open external listing</span>
+                        <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
+                      </a>
+                    ) : (
+                      <span className="text-[var(--ink-muted)]">No external URL</span>
+                    )}
+
+                    {p.inclusion_status !== "duplicate" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isEditing) {
+                            setEditingPostingId(null);
+                          } else {
+                            setEditingPostingId(p.posting_id);
+                            setCorrInclusion(
+                              p.inclusion_status as "included" | "excluded" | "uncertain"
+                            );
+                            setCorrSourceRef(p.ref_code);
+                            setCorrReason("");
+                            setCorrAnnualPay("");
+                            setCorrAddSkill("");
+                            setCorrError(null);
+                          }
+                        }}
+                        className="text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
+                      >
+                        {isEditing ? "Cancel edit" : "Correct record"}
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Inline Human Correction Form */}
+                  {isEditing && (
+                    <form
+                      onSubmit={submitCorrection}
+                      className="mt-3 rounded-xl bg-[var(--canvas)] border border-[var(--hairline)] p-4 space-y-3"
                     >
-                      <Edit3 className="w-3 h-3" aria-hidden="true" />
-                      <span>{isEditing ? "Cancel edit" : "Correct record"}</span>
-                    </button>
+                      <p className="font-medium text-[var(--ink)]">
+                        Recompute new revision from analyst correction
+                      </p>
+                      {corrError && (
+                        <p className="text-[var(--danger-ink)] font-medium">{corrError}</p>
+                      )}
+
+                      <div>
+                        <label
+                          htmlFor={`corr-inc-${p.ref_code}`}
+                          className="block text-[var(--ink-secondary)] mb-1"
+                        >
+                          Inclusion status
+                        </label>
+                        <select
+                          id={`corr-inc-${p.ref_code}`}
+                          value={corrInclusion}
+                          onChange={(e) =>
+                            setCorrInclusion(
+                              e.target.value as "" | "included" | "excluded" | "uncertain"
+                            )
+                          }
+                          className="w-full h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 text-xs text-[var(--ink)]"
+                        >
+                          <option value="included">Included (relevant)</option>
+                          <option value="excluded">Excluded</option>
+                          <option value="uncertain">Uncertain</option>
+                        </select>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label
+                            htmlFor={`corr-pay-${p.ref_code}`}
+                            className="block text-[var(--ink-secondary)] mb-1"
+                          >
+                            Annual pay ({currency})
+                          </label>
+                          <input
+                            id={`corr-pay-${p.ref_code}`}
+                            type="number"
+                            min={1}
+                            value={corrAnnualPay}
+                            onChange={(e) => setCorrAnnualPay(e.target.value)}
+                            placeholder="150000"
+                            className="w-full h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 text-xs tabular-nums text-[var(--ink)]"
+                          />
+                        </div>
+                        <div>
+                          <label
+                            htmlFor={`corr-skill-${p.ref_code}`}
+                            className="block text-[var(--ink-secondary)] mb-1"
+                          >
+                            Add skills
+                          </label>
+                          <input
+                            id={`corr-skill-${p.ref_code}`}
+                            type="text"
+                            value={corrAddSkill}
+                            onChange={(e) => setCorrAddSkill(e.target.value)}
+                            placeholder="SQL, dbt"
+                            className="w-full h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 text-xs text-[var(--ink)]"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor={`corr-src-${p.ref_code}`}
+                          className="block text-[var(--ink-secondary)] mb-1"
+                        >
+                          Source reference
+                        </label>
+                        <input
+                          id={`corr-src-${p.ref_code}`}
+                          type="text"
+                          required
+                          value={corrSourceRef}
+                          onChange={(e) => setCorrSourceRef(e.target.value)}
+                          className="w-full h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 text-xs text-[var(--ink)]"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor={`corr-rsn-${p.ref_code}`}
+                          className="block text-[var(--ink-secondary)] mb-1"
+                        >
+                          Correction reason
+                        </label>
+                        <input
+                          id={`corr-rsn-${p.ref_code}`}
+                          type="text"
+                          required
+                          minLength={5}
+                          value={corrReason}
+                          onChange={(e) => setCorrReason(e.target.value)}
+                          placeholder="Why this classification or pay value was corrected"
+                          className="w-full h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 text-xs text-[var(--ink)]"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={submittingCorr}
+                        className="w-full h-8 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-45 text-white font-medium transition-colors duration-150 cursor-pointer"
+                      >
+                        {submittingCorr ? "Recomputing revision..." : "Save correction & recompute"}
+                      </button>
+                    </form>
                   )}
                 </div>
-
-                {/* Inline Human Correction Form */}
-                {isEditing && (
-                  <form
-                    onSubmit={submitCorrection}
-                    className="mt-2 pt-2 border-t border-slate-200 space-y-2.5 bg-indigo-50/40 p-2.5 rounded"
-                  >
-                    <p className="font-semibold text-[#0F1D3A]">
-                      Recompute new revision from analyst correction
-                    </p>
-                    {corrError && <p className="text-rose-800 font-medium">{corrError}</p>}
-
-                    <div>
-                      <label htmlFor={`corr-inc-${p.ref_code}`} className="block font-medium mb-0.5">
-                        Inclusion status
-                      </label>
-                      <select
-                        id={`corr-inc-${p.ref_code}`}
-                        value={corrInclusion}
-                        onChange={(e) =>
-                          setCorrInclusion(
-                            e.target.value as "" | "included" | "excluded" | "uncertain"
-                          )
-                        }
-                        className="w-full rounded border border-slate-300 bg-white px-2 py-1"
-                      >
-                        <option value="included">Included (relevant)</option>
-                        <option value="excluded">Excluded</option>
-                        <option value="uncertain">Uncertain</option>
-                      </select>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label htmlFor={`corr-pay-${p.ref_code}`} className="block font-medium mb-0.5">
-                          Annual pay ({currency}, optional)
-                        </label>
-                        <input
-                          id={`corr-pay-${p.ref_code}`}
-                          type="number"
-                          min={1}
-                          value={corrAnnualPay}
-                          onChange={(e) => setCorrAnnualPay(e.target.value)}
-                          placeholder="e.g. 150000"
-                          className="w-full rounded border border-slate-300 bg-white px-2 py-1 tabular-nums"
-                        />
-                      </div>
-                      <div>
-                        <label htmlFor={`corr-skill-${p.ref_code}`} className="block font-medium mb-0.5">
-                          Add skills (comma-sep)
-                        </label>
-                        <input
-                          id={`corr-skill-${p.ref_code}`}
-                          type="text"
-                          value={corrAddSkill}
-                          onChange={(e) => setCorrAddSkill(e.target.value)}
-                          placeholder="e.g. SQL, dbt"
-                          className="w-full rounded border border-slate-300 bg-white px-2 py-1"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label htmlFor={`corr-src-${p.ref_code}`} className="block font-medium mb-0.5">
-                        Source reference (required)
-                      </label>
-                      <input
-                        id={`corr-src-${p.ref_code}`}
-                        type="text"
-                        required
-                        value={corrSourceRef}
-                        onChange={(e) => setCorrSourceRef(e.target.value)}
-                        className="w-full rounded border border-slate-300 bg-white px-2 py-1"
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor={`corr-rsn-${p.ref_code}`} className="block font-medium mb-0.5">
-                        Correction reason (required)
-                      </label>
-                      <input
-                        id={`corr-rsn-${p.ref_code}`}
-                        type="text"
-                        required
-                        minLength={5}
-                        value={corrReason}
-                        onChange={(e) => setCorrReason(e.target.value)}
-                        placeholder="Why this classification or pay value was corrected"
-                        className="w-full rounded border border-slate-300 bg-white px-2 py-1"
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={submittingCorr}
-                      className="w-full rounded-lg bg-[#3730A3] hover:bg-[#312E81] disabled:opacity-50 text-white font-semibold py-1.5 cursor-pointer"
-                    >
-                      {submittingCorr ? "Recomputing revision..." : "Save correction & recompute"}
-                    </button>
-                  </form>
-                )}
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
+        )}
 
         {!loading && data && data.items.length === 0 && (
-          <p className="text-sm text-slate-500 text-center py-6">
+          <p className="text-sm text-[var(--ink-muted)] text-center py-8">
             No postings match the current filter.
           </p>
         )}
@@ -492,7 +579,7 @@ export function EvidenceDrawer({
       <aside
         data-evidence-drawer="true"
         aria-labelledby="evidence-drawer-title"
-        className="w-[420px] xl:w-[460px] shrink-0 border border-slate-200 rounded-xl shadow-sm overflow-hidden sticky top-20 max-h-[calc(100vh-6rem)]"
+        className="w-[416px] xl:w-[448px] shrink-0 border border-[var(--hairline)] rounded-2xl shadow-[var(--shadow-sheet)] overflow-hidden sticky top-20 max-h-[calc(100vh-6rem)]"
       >
         {drawerInner}
       </aside>
@@ -501,12 +588,21 @@ export function EvidenceDrawer({
 
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="evidence-drawer-title"
-      className="fixed inset-0 z-50 bg-slate-900/50 flex justify-end"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 bg-slate-950/40 flex justify-end overflow-hidden"
     >
-      <div className="w-full max-w-lg h-full bg-white shadow-xl">{drawerInner}</div>
+      <div
+        ref={mobileDialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="evidence-drawer-title"
+        tabIndex={-1}
+        className="w-full max-w-lg h-full bg-[var(--surface)] shadow-[var(--shadow-float)] focus:outline-none"
+      >
+        {drawerInner}
+      </div>
     </div>
   );
 }

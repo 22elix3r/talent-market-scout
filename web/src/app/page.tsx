@@ -63,33 +63,62 @@ export default function ScoutWorkspacePage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [approving, setApproving] = useState(false);
+  const [switchingRevision, setSwitchingRevision] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
+
+  // Monotonic sequence guard so stale async run/revision/approval fetches never overwrite a newer selection
+  const briefRequestSeqRef = useRef(0);
+  const activeRunIdRef = useRef<string | null>(null);
 
   // Evidence Drawer (signature interaction) + focus return ref
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedFactId, setSelectedFactId] = useState<string | null>(null);
   const lastTriggerRef = useRef<HTMLElement | null>(null);
 
-  // Export & Client Handoff modal
+  // Export & Client Handoff modal + focus return ref
   const [exportModalOpen, setExportModalOpen] = useState(false);
+  const exportTriggerRef = useRef<HTMLElement | null>(null);
 
-  const loadRun = useCallback(async (runId: string) => {
-    try {
-      const detail = await scoutApi.getRun(runId);
-      setActiveRun(detail);
-      setEvents(detail.progress_events || []);
-      if (detail.latest_brief) {
-        setActiveBrief(detail.latest_brief);
-        setSelectedRevision(detail.latest_brief.metadata.revision_number);
-      } else {
-        setActiveBrief(null);
+  useEffect(() => {
+    activeRunIdRef.current = activeRun?.run_id ?? null;
+  }, [activeRun?.run_id]);
+
+  const loadRun = useCallback(
+    async (runId: string, options?: { preserveRevision?: number }) => {
+      const reqSeq = ++briefRequestSeqRef.current;
+      try {
+        const detail = await scoutApi.getRun(runId);
+        if (reqSeq !== briefRequestSeqRef.current) return;
+
+        let targetBrief: MarketBrief | null = detail.latest_brief || null;
+        if (options?.preserveRevision !== undefined) {
+          const targetRev = options.preserveRevision;
+          if (detail.latest_brief?.metadata.revision_number === targetRev) {
+            targetBrief = detail.latest_brief;
+          } else {
+            targetBrief = await scoutApi.getRevision(runId, targetRev);
+            if (reqSeq !== briefRequestSeqRef.current) return;
+          }
+        }
+
+        setActiveRun(detail);
+        setEvents(detail.progress_events || []);
+        if (targetBrief) {
+          setActiveBrief(targetBrief);
+          setSelectedRevision(targetBrief.metadata.revision_number);
+        } else {
+          setActiveBrief(null);
+          setSelectedRevision(1);
+        }
+        setRunIdInUrl(runId);
+        setWorkspaceError(null);
+      } catch (err) {
+        if (reqSeq !== briefRequestSeqRef.current) return;
+        setWorkspaceError(err instanceof ScoutApiError ? err.message : "Failed to load run.");
       }
-      setRunIdInUrl(runId);
-      setWorkspaceError(null);
-    } catch (err) {
-      setWorkspaceError(err instanceof ScoutApiError ? err.message : "Failed to load run.");
-    }
-  }, []);
+    },
+    []
+  );
 
   // Bootstrap auth, public config, preferences & deep-linked ?run=<id>
   useEffect(() => {
@@ -134,10 +163,13 @@ export default function ScoutWorkspacePage() {
       if (closed || pollTimer) return;
       setStreamMode("polling");
       pollTimer = setInterval(async () => {
-        if (closed) return;
+        if (closed || activeRunIdRef.current !== runId) return;
+        const reqSeq = ++briefRequestSeqRef.current;
         try {
           const fresh = await scoutApi.getRun(runId);
-          if (closed) return;
+          if (closed || reqSeq !== briefRequestSeqRef.current || activeRunIdRef.current !== runId) {
+            return;
+          }
           setActiveRun(fresh);
           setEvents(fresh.progress_events || []);
           if (fresh.latest_brief) {
@@ -148,7 +180,7 @@ export default function ScoutWorkspacePage() {
             if (pollTimer) clearInterval(pollTimer);
           }
         } catch {
-          setStreamMode("disconnected");
+          if (!closed) setStreamMode("disconnected");
         }
       }, 900);
     };
@@ -158,7 +190,7 @@ export default function ScoutWorkspacePage() {
       setStreamMode("sse");
 
       es.addEventListener("stage", (ev) => {
-        if (closed) return;
+        if (closed || activeRunIdRef.current !== runId) return;
         try {
           const parsed = JSON.parse((ev as MessageEvent).data) as RunEventPayload;
           lastSeq = Math.max(lastSeq, parsed.seq);
@@ -171,7 +203,7 @@ export default function ScoutWorkspacePage() {
       });
 
       es.addEventListener("status", () => {
-        if (closed) return;
+        if (closed || activeRunIdRef.current !== runId) return;
         es?.close();
         void loadRun(runId);
       });
@@ -205,40 +237,50 @@ export default function ScoutWorkspacePage() {
   }
 
   async function handleLogout() {
+    briefRequestSeqRef.current += 1;
     await scoutApi.logout().catch(() => {});
     setCsrfToken(null);
     setAuth({ owner_initialized: true, authenticated: false });
     setActiveRun(null);
     setActiveBrief(null);
+    setSelectedRevision(1);
     setDrawerOpen(false);
+    setExportModalOpen(false);
+    setRunIdInUrl(null);
   }
 
   async function handleCreateRun(payload: CreateRunRequest) {
+    const reqSeq = ++briefRequestSeqRef.current;
     setSubmitting(true);
     setWorkspaceError(null);
     setDraftRequestText(payload.request_text);
     setDrawerOpen(false);
+    setExportModalOpen(false);
     setSelectedFactId(null);
     try {
       const detail = await scoutApi.createRun(payload);
+      if (reqSeq !== briefRequestSeqRef.current) return;
       setActiveRun(detail);
       setActiveBrief(null);
+      setSelectedRevision(1);
       setEvents(detail.progress_events || []);
       setRunIdInUrl(detail.run_id);
       setActiveTab("workspace");
     } catch (err) {
+      if (reqSeq !== briefRequestSeqRef.current) return;
       setWorkspaceError(
         err instanceof ScoutApiError
           ? `${err.message} ${err.recoveryAction}`
           : "Could not create research run."
       );
     } finally {
-      setSubmitting(false);
+      if (reqSeq === briefRequestSeqRef.current) setSubmitting(false);
     }
   }
 
   async function handleResumeAnswers(answers: Record<string, string>) {
     if (!activeRun || !activeRun.pending_interrupt_id) return;
+    const reqSeq = ++briefRequestSeqRef.current;
     setSubmitting(true);
     setWorkspaceError(null);
     try {
@@ -248,19 +290,22 @@ export default function ScoutWorkspacePage() {
         answers,
         idempotency_key: `ans_${activeRun.run_id}_${activeRun.version}`,
       });
+      if (reqSeq !== briefRequestSeqRef.current) return;
       setActiveRun(updated);
       setEvents(updated.progress_events || []);
     } catch (err) {
+      if (reqSeq !== briefRequestSeqRef.current) return;
       setWorkspaceError(
         err instanceof ScoutApiError ? `${err.message} ${err.recoveryAction}` : "Resume failed."
       );
     } finally {
-      setSubmitting(false);
+      if (reqSeq === briefRequestSeqRef.current) setSubmitting(false);
     }
   }
 
   async function handleResumePlan(edit: PlanEdit) {
     if (!activeRun || !activeRun.pending_interrupt_id) return;
+    const reqSeq = ++briefRequestSeqRef.current;
     setSubmitting(true);
     setWorkspaceError(null);
     try {
@@ -270,68 +315,133 @@ export default function ScoutWorkspacePage() {
         plan_edit: edit,
         idempotency_key: `plan_${activeRun.run_id}_${activeRun.version}`,
       });
+      if (reqSeq !== briefRequestSeqRef.current) return;
       setActiveRun(updated);
       setEvents(updated.progress_events || []);
     } catch (err) {
+      if (reqSeq !== briefRequestSeqRef.current) return;
       setWorkspaceError(
-        err instanceof ScoutApiError ? `${err.message} ${err.recoveryAction}` : "Plan update failed."
+        err instanceof ScoutApiError
+          ? `${err.message} ${err.recoveryAction}`
+          : "Plan update failed."
       );
     } finally {
-      setSubmitting(false);
+      if (reqSeq === briefRequestSeqRef.current) setSubmitting(false);
     }
   }
 
   async function handleCancelRun() {
     if (!activeRun) return;
+    const reqSeq = ++briefRequestSeqRef.current;
     try {
       const updated = await scoutApi.cancelRun(activeRun.run_id);
+      if (reqSeq !== briefRequestSeqRef.current) return;
       setActiveRun(updated);
       setEvents(updated.progress_events || []);
     } catch (err) {
+      if (reqSeq !== briefRequestSeqRef.current) return;
       setWorkspaceError(err instanceof ScoutApiError ? err.message : "Cancel failed.");
     }
   }
 
   async function handleRetryRun(ackCost: boolean) {
     if (!activeRun) return;
+    const reqSeq = ++briefRequestSeqRef.current;
     try {
       const updated = await scoutApi.retryRun(activeRun.run_id, {
         expected_version: activeRun.version,
         acknowledge_additional_cost: ackCost,
         idempotency_key: `retry_${activeRun.run_id}_${activeRun.version}`,
       });
+      if (reqSeq !== briefRequestSeqRef.current) return;
       setActiveRun(updated);
       setEvents(updated.progress_events || []);
     } catch (err) {
+      if (reqSeq !== briefRequestSeqRef.current) return;
       setWorkspaceError(err instanceof ScoutApiError ? err.message : "Retry failed.");
     }
   }
 
   async function handleSelectRevision(rev: number) {
     if (!activeRun) return;
-    setSelectedRevision(rev);
+    const targetRunId = activeRun.run_id;
+    const reqSeq = ++briefRequestSeqRef.current;
+    setSwitchingRevision(true);
+    setWorkspaceError(null);
     try {
-      const b = await scoutApi.getRevision(activeRun.run_id, rev);
+      const b = await scoutApi.getRevision(targetRunId, rev);
+      if (reqSeq !== briefRequestSeqRef.current) return;
       setActiveBrief(b);
+      setSelectedRevision(b.metadata.revision_number);
     } catch (err) {
+      if (reqSeq !== briefRequestSeqRef.current) return;
       setWorkspaceError(err instanceof ScoutApiError ? err.message : "Failed to load revision.");
+    } finally {
+      if (reqSeq === briefRequestSeqRef.current) setSwitchingRevision(false);
     }
   }
 
+  async function refreshSynchronizedRevision(runId: string, targetRev: number, reqSeq: number) {
+    const [detail, refreshedBrief] = await Promise.all([
+      scoutApi.getRun(runId),
+      scoutApi.getRevision(runId, targetRev),
+    ]);
+    if (reqSeq !== briefRequestSeqRef.current) return;
+    setActiveRun(detail);
+    setEvents(detail.progress_events || []);
+    setActiveBrief(refreshedBrief);
+    setSelectedRevision(refreshedBrief.metadata.revision_number);
+    setWorkspaceError(null);
+  }
+
   async function handleApproveRevision() {
-    if (!activeRun) return;
+    if (!activeRun || !activeBrief) return;
+    const targetRunId = activeRun.run_id;
+    const targetRev = activeBrief.metadata.revision_number;
+    const reqSeq = ++briefRequestSeqRef.current;
     setApproving(true);
+    setWorkspaceError(null);
     try {
-      await scoutApi.approveRevision(activeRun.run_id, selectedRevision, {
+      await scoutApi.approveRevision(targetRunId, targetRev, {
         reviewer_note: "Approved in local workspace",
       });
-      await loadRun(activeRun.run_id);
-      const b = await scoutApi.getRevision(activeRun.run_id, selectedRevision);
-      setActiveBrief(b);
+      if (reqSeq !== briefRequestSeqRef.current) return;
+      await refreshSynchronizedRevision(targetRunId, targetRev, reqSeq);
     } catch (err) {
+      if (reqSeq !== briefRequestSeqRef.current) return;
       setWorkspaceError(err instanceof ScoutApiError ? err.message : "Approval failed.");
     } finally {
-      setApproving(false);
+      if (reqSeq === briefRequestSeqRef.current) setApproving(false);
+    }
+  }
+
+  async function handleExportModalApproved(approvedRev: number) {
+    if (!activeRun) return;
+    const targetRunId = activeRun.run_id;
+    const reqSeq = ++briefRequestSeqRef.current;
+    try {
+      await refreshSynchronizedRevision(targetRunId, approvedRev, reqSeq);
+    } catch (err) {
+      if (reqSeq !== briefRequestSeqRef.current) return;
+      setWorkspaceError(err instanceof ScoutApiError ? err.message : "Failed to refresh revision.");
+    }
+  }
+
+  async function handleRevisionCreated(newBrief: MarketBrief) {
+    if (!activeRun) return;
+    const targetRunId = activeRun.run_id;
+    const targetRev = newBrief.metadata.revision_number;
+    const reqSeq = ++briefRequestSeqRef.current;
+    setActiveBrief(newBrief);
+    setSelectedRevision(targetRev);
+    try {
+      const detail = await scoutApi.getRun(targetRunId);
+      if (reqSeq !== briefRequestSeqRef.current) return;
+      setActiveRun(detail);
+      setEvents(detail.progress_events || []);
+    } catch (err) {
+      if (reqSeq !== briefRequestSeqRef.current) return;
+      setWorkspaceError(err instanceof ScoutApiError ? err.message : "Failed to refresh run.");
     }
   }
 
@@ -351,11 +461,28 @@ export default function ScoutWorkspacePage() {
     setDrawerOpen(false);
     // Accessible focus return to triggering control
     setTimeout(() => {
-      lastTriggerRef.current?.focus();
+      if (lastTriggerRef.current?.isConnected) {
+        lastTriggerRef.current.focus();
+      }
+    }, 0);
+  }
+
+  function handleOpenExportModal(triggerEl?: HTMLElement | null) {
+    exportTriggerRef.current = triggerEl || (document.activeElement as HTMLElement | null);
+    setExportModalOpen(true);
+  }
+
+  function handleCloseExportModal() {
+    setExportModalOpen(false);
+    setTimeout(() => {
+      if (exportTriggerRef.current?.isConnected) {
+        exportTriggerRef.current.focus();
+      }
     }, 0);
   }
 
   function handleNewSearch(preserveText = false) {
+    briefRequestSeqRef.current += 1;
     if (preserveText && activeRun) {
       setDraftRequestText(activeRun.request_text);
     } else {
@@ -363,7 +490,11 @@ export default function ScoutWorkspacePage() {
     }
     setActiveRun(null);
     setActiveBrief(null);
+    setSelectedRevision(1);
+    setSwitchingRevision(false);
+    setApproving(false);
     setDrawerOpen(false);
+    setExportModalOpen(false);
     setSelectedFactId(null);
     setWorkspaceError(null);
     setRunIdInUrl(null);
@@ -373,9 +504,13 @@ export default function ScoutWorkspacePage() {
   // Loading auth bootstrap
   if (auth === null) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-sm text-slate-600">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="min-h-screen flex items-center justify-center bg-[var(--canvas)] text-sm text-[var(--ink-secondary)] focus:outline-none"
+      >
         Connecting to local Talent Market Scout service…
-      </div>
+      </main>
     );
   }
 
@@ -390,6 +525,10 @@ export default function ScoutWorkspacePage() {
   }
 
   const activeMode = activeRun?.mode || config?.default_mode || "offline_demo";
+  // Single synchronized revision number derived directly from the displayed brief
+  const synchronizedRevision = activeBrief
+    ? activeBrief.metadata.revision_number
+    : selectedRevision;
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -401,7 +540,11 @@ export default function ScoutWorkspacePage() {
         onLogout={() => void handleLogout()}
       />
 
-      <main id="main-content" className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 focus:outline-none"
+      >
         {activeTab === "workspace" && (
           <div className="flex flex-col lg:flex-row items-start gap-6">
             <div className="flex-1 min-w-0 w-full">
@@ -461,15 +604,16 @@ export default function ScoutWorkspacePage() {
                 <BriefView
                   run={activeRun}
                   brief={activeBrief}
-                  selectedRevision={selectedRevision}
+                  selectedRevision={synchronizedRevision}
                   selectedFactId={drawerOpen ? selectedFactId : null}
                   onSelectRevision={(rev) => void handleSelectRevision(rev)}
                   onInspectFact={handleInspectFact}
                   onOpenAllEvidence={handleOpenAllEvidence}
-                  onOpenExportModal={() => setExportModalOpen(true)}
+                  onOpenExportModal={handleOpenExportModal}
                   onApproveRevision={() => void handleApproveRevision()}
                   onNewSearch={() => handleNewSearch(false)}
                   approving={approving}
+                  switchingRevision={switchingRevision}
                 />
               )}
             </div>
@@ -478,16 +622,12 @@ export default function ScoutWorkspacePage() {
             {activeRun && activeBrief && (
               <EvidenceDrawer
                 runId={activeRun.run_id}
-                revisionNumber={selectedRevision}
+                revisionNumber={synchronizedRevision}
                 currency={activeBrief.compensation.currency}
                 factId={selectedFactId}
                 open={drawerOpen}
                 onClose={handleCloseDrawer}
-                onRevisionCreated={async (newBrief) => {
-                  setActiveBrief(newBrief);
-                  setSelectedRevision(newBrief.metadata.revision_number);
-                  await loadRun(activeRun.run_id);
-                }}
+                onRevisionCreated={(newBrief) => void handleRevisionCreated(newBrief)}
               />
             )}
           </div>
@@ -498,11 +638,13 @@ export default function ScoutWorkspacePage() {
             onOpenRun={(runId) => {
               setActiveTab("workspace");
               setDrawerOpen(false);
+              setExportModalOpen(false);
               void loadRun(runId);
             }}
             onDuplicatedRun={(runId) => {
               setActiveTab("workspace");
               setDrawerOpen(false);
+              setExportModalOpen(false);
               void loadRun(runId);
             }}
           />
@@ -523,14 +665,10 @@ export default function ScoutWorkspacePage() {
       {activeRun && activeBrief && (
         <ExportModal
           runId={activeRun.run_id}
-          revisionNumber={selectedRevision}
+          revisionNumber={synchronizedRevision}
           open={exportModalOpen}
-          onClose={() => setExportModalOpen(false)}
-          onApproved={async () => {
-            await loadRun(activeRun.run_id);
-            const b = await scoutApi.getRevision(activeRun.run_id, selectedRevision);
-            setActiveBrief(b);
-          }}
+          onClose={handleCloseExportModal}
+          onApproved={(approvedRev) => handleExportModalApproved(approvedRev)}
         />
       )}
     </div>

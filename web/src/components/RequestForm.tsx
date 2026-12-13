@@ -1,7 +1,7 @@
 "use client";
 
-import { AlertTriangle, ArrowRight, Globe, Shield, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { AlertTriangle, ArrowRight, ArrowUpRight, Globe, Shield } from "lucide-react";
+import { useEffect, useState } from "react";
 import type { PublicConfigResponse } from "@/lib/api-client";
 import type { CreateRunRequest, PreferenceSet } from "@/lib/api-types";
 
@@ -17,14 +17,20 @@ interface RequestFormProps {
 const EXAMPLES = [
   {
     label: "Data Analyst, Bangalore",
-    subtitle: "Clear intake · resolves Bangalore → Bengaluru, India (INR) and runs directly",
+    subtitle: "Clear intake · resolves Bangalore to Bengaluru, India (INR) and runs directly",
     text: "Data Analyst, Bangalore",
   },
   {
     label: "Engineer, Texas",
-    subtitle: "Ambiguous intake · pauses to ask engineering discipline & statewide vs city",
+    subtitle: "Ambiguous intake · pauses to confirm discipline and statewide vs city scope",
     text: "Engineer, Texas",
   },
+];
+
+const GLOBAL_PRESETS = [
+  "Software Engineer, London, UK",
+  "Data Analyst, Toronto, Canada",
+  "DevOps Engineer, Sydney, Australia",
 ];
 
 export function RequestForm({
@@ -43,8 +49,21 @@ export function RequestForm({
   const [reviewPlan, setReviewPlan] = useState<boolean>(
     Boolean(preferences?.remember_review_plan && preferences.review_plan_before_search)
   );
+  const [reviewPlanTouched, setReviewPlanTouched] = useState(false);
   const [mode, setMode] = useState<"offline_demo" | "live_research">("offline_demo");
   const [liveAck, setLiveAck] = useState(false);
+
+  useEffect(() => {
+    setRequestText(initialRequestText);
+  }, [initialRequestText]);
+
+  useEffect(() => {
+    if (!reviewPlanTouched && preferences) {
+      setReviewPlan(
+        Boolean(preferences.remember_review_plan && preferences.review_plan_before_search)
+      );
+    }
+  }, [preferences, reviewPlanTouched]);
 
   const liveReady = Boolean(config?.modes.live_research.ready);
   const liveProviderMap: Record<string, string> = {
@@ -77,44 +96,51 @@ export function RequestForm({
   return (
     <section
       aria-labelledby="request-heading"
-      className="bg-white border border-slate-200 rounded-xl shadow-sm p-6 sm:p-8"
+      className="max-w-4xl mx-auto bg-[var(--surface)] border border-[var(--hairline)] rounded-2xl shadow-[var(--shadow-sheet)] p-6 sm:p-8 space-y-6"
     >
-      <div className="max-w-3xl">
-        <h1 id="request-heading" className="text-2xl font-bold text-[#0F1D3A] tracking-tight">
+      <div className="max-w-2xl">
+        <h1
+          id="request-heading"
+          className="text-2xl sm:text-[28px] font-medium text-[var(--ink)] tracking-[-0.02em] leading-tight"
+        >
           Build a client-ready talent market brief
         </h1>
-        <p className="mt-1.5 text-sm text-slate-600">
+        <p className="mt-2 text-sm text-[var(--ink-secondary)] leading-6">
           Enter a role and location across India, the United States, UK, Canada, or Australia. Every
-          demand count, pay band, and skill ranking links directly back to the underlying job
-          postings and exclusions.
+          demand count, pay band, and skill ranking links back to the underlying job postings and
+          exclusions.
         </p>
       </div>
 
       {/* Explicit Mode Switcher */}
-      <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3" role="radiogroup" aria-label="Execution mode">
+      <div
+        className="grid grid-cols-1 md:grid-cols-2 gap-3"
+        role="radiogroup"
+        aria-label="Execution mode"
+      >
         <button
           type="button"
           role="radio"
           aria-checked={mode === "offline_demo"}
           onClick={() => setMode("offline_demo")}
-          className={`text-left rounded-lg border p-3.5 transition-colors cursor-pointer ${
+          className={`text-left rounded-xl border p-4 transition-colors duration-150 cursor-pointer ${
             mode === "offline_demo"
-              ? "border-[#3730A3] bg-[#EEF2FF]/70"
-              : "border-slate-200 bg-white hover:bg-slate-50"
+              ? "border-[var(--accent)] bg-[var(--accent-soft)]/50"
+              : "border-[var(--hairline)] bg-[var(--surface)] hover:bg-[var(--canvas)]"
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0F1D3A]">
-              <Shield className="w-4 h-4 text-[#3730A3]" aria-hidden="true" />
-              Offline Demo
+            <span className="inline-flex items-center gap-2 text-sm font-medium text-[var(--ink)]">
+              <Shield className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
+              <span>Offline Demo</span>
             </span>
-            <span className="text-xs font-medium text-indigo-900 bg-white border border-indigo-200 rounded-full px-2 py-0.5">
-              Zero keys · Local only
+            <span className="text-xs font-mono-code text-[var(--ink-muted)]">
+              Local only · Zero keys
             </span>
           </div>
-          <p className="mt-1 text-xs text-slate-600">
+          <p className="mt-2 text-xs text-[var(--ink-secondary)] leading-5">
             Deterministic synthetic job postings through the complete LangGraph workflow,
-            PostgreSQL checkpoints, pause/resume protocol and exports. Zero outbound traffic.
+            PostgreSQL checkpoints, pause/resume protocol, and exports.
           </p>
         </button>
 
@@ -123,68 +149,84 @@ export function RequestForm({
           role="radio"
           aria-checked={mode === "live_research"}
           onClick={() => setMode("live_research")}
-          className={`text-left rounded-lg border p-3.5 transition-colors cursor-pointer ${
+          className={`text-left rounded-xl border p-4 transition-colors duration-150 cursor-pointer ${
             mode === "live_research"
-              ? "border-emerald-700 bg-emerald-50/70"
-              : "border-slate-200 bg-white hover:bg-slate-50"
+              ? "border-[var(--accent)] bg-[var(--accent-soft)]/50"
+              : "border-[var(--hairline)] bg-[var(--surface)] hover:bg-[var(--canvas)]"
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0F1D3A]">
-              <Globe className="w-4 h-4 text-emerald-700" aria-hidden="true" />
-              Live Research
+            <span className="inline-flex items-center gap-2 text-sm font-medium text-[var(--ink)]">
+              <Globe className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
+              <span>Live Research</span>
             </span>
             <span
-              className={`text-xs font-medium rounded-full border px-2 py-0.5 ${
-                liveReady
-                  ? "bg-emerald-100 text-emerald-900 border-emerald-300"
-                  : "bg-slate-100 text-slate-700 border-slate-300"
+              className={`inline-flex items-center gap-1.5 text-xs ${
+                liveReady ? "text-[var(--positive-ink)]" : "text-[var(--ink-muted)]"
               }`}
             >
-              {liveReady ? "Keys ready" : "Keys not configured"}
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  liveReady ? "bg-[var(--positive-ink)]" : "bg-[var(--ink-muted)]"
+                }`}
+                aria-hidden="true"
+              />
+              <span>{liveReady ? "Keys ready" : "Keys not configured"}</span>
             </span>
           </div>
-          <p className="mt-1 text-xs text-slate-600">
+          <p className="mt-2 text-xs text-[var(--ink-secondary)] leading-5">
             Sends approved search terms to Adzuna and minimized inputs to {liveLlmName}. Never
-            silently switches to fixtures if a live provider fails.
+            silently falls back to fixtures if a live provider fails.
           </p>
         </button>
       </div>
 
       {/* Live Privacy & Spend Disclosure */}
       {mode === "live_research" && (
-        <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
+        <div className="rounded-xl border border-[var(--warn-border)] bg-[var(--warn-bg)] p-4 text-sm text-[var(--warn-ink)]">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
             <div className="space-y-2">
-              <p className="font-semibold">Live Research outbound disclosure</p>
-              <p className="text-xs leading-relaxed">
+              <p className="font-medium text-[var(--ink)]">Live Research outbound disclosure</p>
+              <p className="text-xs leading-5 text-[var(--ink-secondary)]">
                 This run will send approved job query terms to{" "}
-                <strong>Adzuna Search API</strong> and stripped request/snippet fields (with emails
-                and phone numbers redacted) to <strong>{liveLlmName}</strong> (
-                <code className="font-mono-code">{config?.modes.live_research.model_id}</code>).
-                Enforced ceilings: max{" "}
-                {config?.modes.live_research.limits.max_rows_per_run ?? 300} rows,{" "}
-                {config?.modes.live_research.limits.max_model_calls_per_run ?? 30} model calls, $
-                {config?.modes.live_research.limits.max_run_cost_usd ?? 1.5} per run.
+                <strong className="font-medium text-[var(--ink)]">Adzuna Search API</strong> and
+                stripped request/snippet fields (with emails and phone numbers redacted) to{" "}
+                <strong className="font-medium text-[var(--ink)]">{liveLlmName}</strong> (
+                <code className="font-mono-code text-[var(--ink)]">
+                  {config?.modes.live_research.model_id}
+                </code>
+                ). Enforced ceilings: max{" "}
+                <span className="tabular-nums">
+                  {config?.modes.live_research.limits.max_rows_per_run ?? 300}
+                </span>{" "}
+                rows,{" "}
+                <span className="tabular-nums">
+                  {config?.modes.live_research.limits.max_model_calls_per_run ?? 30}
+                </span>{" "}
+                model calls, $
+                <span className="tabular-nums">
+                  {config?.modes.live_research.limits.max_run_cost_usd ?? 1.5}
+                </span>{" "}
+                per run.
               </p>
               {!liveReady && (
-                <p className="text-xs font-medium text-rose-800">
+                <p className="text-xs font-medium text-[var(--danger-ink)]">
                   Live credentials are not currently active in worker configuration. Set{" "}
                   <code className="font-mono-code">SCOUT_ALLOW_LIVE_RESEARCH=true</code> and keys in{" "}
                   <code className="font-mono-code">.env</code>, or switch back to Offline Demo.
                 </p>
               )}
-              <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--ink)] cursor-pointer pt-1">
                 <input
                   type="checkbox"
                   checked={liveAck}
                   onChange={(e) => setLiveAck(e.target.checked)}
-                  className="rounded border-amber-500"
+                  className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--primary)]"
                 />
                 <span>
                   I understand outbound search terms and minimized text will be sent to Adzuna and{" "}
-                  {liveLlmName}.
+                  {liveLlmName}
                 </span>
               </label>
             </div>
@@ -193,38 +235,37 @@ export function RequestForm({
       )}
 
       {/* Runnable Examples */}
-      <div className="mt-6">
-        <span className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
-          Try a guided example
-        </span>
+      <div className="space-y-3">
+        <p className="text-xs font-medium text-[var(--ink-muted)]">Try a guided example</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {EXAMPLES.map((ex) => (
             <button
               key={ex.label}
               type="button"
               onClick={() => setRequestText(ex.text)}
-              className="text-left rounded-lg border border-slate-200 hover:border-[#3730A3] hover:bg-slate-50 p-3 transition-colors cursor-pointer"
+              className="group text-left rounded-xl border border-[var(--hairline)] bg-[var(--canvas)] hover:bg-[var(--surface-subtle)] hover:border-[var(--border)] p-4 transition-colors duration-150 cursor-pointer"
             >
-              <div className="flex items-center gap-1.5 text-sm font-semibold text-[#0F1D3A]">
-                <Sparkles className="w-3.5 h-3.5 text-[#3730A3]" aria-hidden="true" />
+              <div className="flex items-center justify-between gap-2 text-sm font-medium text-[var(--ink)]">
                 <span>{ex.label}</span>
+                <ArrowUpRight
+                  className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0 transition-colors duration-150"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
               </div>
-              <p className="mt-0.5 text-xs text-slate-600">{ex.subtitle}</p>
+              <p className="mt-1 text-xs text-[var(--ink-secondary)] leading-5">{ex.subtitle}</p>
             </button>
           ))}
         </div>
-        <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-          <span className="font-medium">More global markets:</span>
-          {[
-            "Software Engineer, London, UK",
-            "Data Analyst, Toronto, Canada",
-            "DevOps Engineer, Sydney, Australia",
-          ].map((preset) => (
+
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]">
+          <span>More markets</span>
+          {GLOBAL_PRESETS.map((preset) => (
             <button
               key={preset}
               type="button"
               onClick={() => setRequestText(preset)}
-              className="rounded-full border border-slate-200 bg-slate-50 hover:border-[#3730A3] hover:text-[#3730A3] px-2.5 py-0.5 font-medium text-slate-700 transition-colors cursor-pointer"
+              className="rounded-md border border-[var(--hairline)] bg-[var(--surface)] hover:bg-[var(--surface-subtle)] hover:border-[var(--border)] px-2.5 py-1 text-xs text-[var(--ink-secondary)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
             >
               {preset}
             </button>
@@ -235,17 +276,17 @@ export function RequestForm({
       {error && (
         <div
           role="alert"
-          className="mt-5 rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900"
+          className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger-ink)]"
         >
           {error}
         </div>
       )}
 
-      <form onSubmit={handleFormSubmit} className="mt-6 space-y-5">
+      <form onSubmit={handleFormSubmit} className="space-y-5 pt-2 border-t border-[var(--hairline)]">
         <div>
           <label
             htmlFor="hiring-request-input"
-            className="block text-sm font-semibold text-[#0F1D3A] mb-1.5"
+            className="block text-[13px] font-medium text-[var(--ink)] mb-2"
           >
             Hiring request (role and location)
           </label>
@@ -255,15 +296,18 @@ export function RequestForm({
             required
             value={requestText}
             onChange={(e) => setRequestText(e.target.value)}
-            placeholder="e.g. Data Analyst, Bangalore — or Engineer, Texas"
-            className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-base text-[#0F1D3A] placeholder:text-slate-400"
+            placeholder="Data Analyst, Bangalore or Engineer, Texas"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-[15px] text-[var(--ink)] placeholder:text-[var(--ink-muted)] hover:border-[var(--border-strong)] transition-colors duration-150"
           />
         </div>
 
         {/* Optional Constraints */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div>
-            <label htmlFor="req-seniority" className="block text-xs font-semibold text-slate-700 mb-1">
+            <label
+              htmlFor="req-seniority"
+              className="block text-xs font-medium text-[var(--ink-secondary)] mb-2"
+            >
               Seniority (optional)
             </label>
             <select
@@ -272,7 +316,7 @@ export function RequestForm({
               onChange={(e) =>
                 setSeniority(e.target.value as NonNullable<CreateRunRequest["seniority"]>)
               }
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F1D3A]"
+              className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors duration-150"
             >
               <option value="any">Any level</option>
               <option value="intern">Intern</option>
@@ -286,7 +330,10 @@ export function RequestForm({
           </div>
 
           <div>
-            <label htmlFor="req-work-mode" className="block text-xs font-semibold text-slate-700 mb-1">
+            <label
+              htmlFor="req-work-mode"
+              className="block text-xs font-medium text-[var(--ink-secondary)] mb-2"
+            >
               Work mode (optional)
             </label>
             <select
@@ -295,7 +342,7 @@ export function RequestForm({
               onChange={(e) =>
                 setWorkMode(e.target.value as NonNullable<CreateRunRequest["work_mode"]>)
               }
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F1D3A]"
+              className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors duration-150"
             >
               <option value="any">Any work mode</option>
               <option value="remote">Remote</option>
@@ -305,7 +352,10 @@ export function RequestForm({
           </div>
 
           <div>
-            <label htmlFor="req-currency" className="block text-xs font-semibold text-slate-700 mb-1">
+            <label
+              htmlFor="req-currency"
+              className="block text-xs font-medium text-[var(--ink-secondary)] mb-2"
+            >
               Currency (optional)
             </label>
             <select
@@ -314,7 +364,7 @@ export function RequestForm({
               onChange={(e) =>
                 setCurrency(e.target.value as "" | "INR" | "USD" | "GBP" | "CAD" | "AUD")
               }
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F1D3A]"
+              className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors duration-150"
             >
               <option value="">
                 {preferences?.remember_currency && preferences.default_currency
@@ -330,14 +380,17 @@ export function RequestForm({
           </div>
 
           <div>
-            <label htmlFor="req-lookback" className="block text-xs font-semibold text-slate-700 mb-1">
+            <label
+              htmlFor="req-lookback"
+              className="block text-xs font-medium text-[var(--ink-secondary)] mb-2"
+            >
               Lookback window (days)
             </label>
             <select
               id="req-lookback"
               value={lookbackDays}
               onChange={(e) => setLookbackDays(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F1D3A]"
+              className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors duration-150"
             >
               <option value="">
                 {preferences?.remember_lookback_days && preferences.default_lookback_days
@@ -352,14 +405,17 @@ export function RequestForm({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-100">
-          <label className="inline-flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+        <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-[var(--hairline)]">
+          <label className="inline-flex items-center gap-2 text-sm text-[var(--ink-secondary)] cursor-pointer">
             <input
               id="review-plan-toggle"
               type="checkbox"
               checked={reviewPlan}
-              onChange={(e) => setReviewPlan(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 text-[#3730A3]"
+              onChange={(e) => {
+                setReviewPlanTouched(true);
+                setReviewPlan(e.target.checked);
+              }}
+              className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--primary)]"
             />
             <span>Review search plan before searching</span>
           </label>
@@ -371,10 +427,10 @@ export function RequestForm({
               !requestText.trim() ||
               (mode === "live_research" && (!liveAck || !liveReady))
             }
-            className="inline-flex items-center gap-2 rounded-lg bg-[#3730A3] hover:bg-[#312E81] disabled:opacity-50 text-white font-semibold text-sm px-5 py-2.5 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 h-10 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-45 text-white font-medium text-sm px-5 active:scale-[0.985] transition-[background-color,transform] duration-150 cursor-pointer"
           >
             <span>{submitting ? "Starting research..." : "Research market"}</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            <ArrowRight className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
           </button>
         </div>
       </form>

@@ -52,6 +52,13 @@ export function formatPct(ratio: number | null | undefined): string {
   return `${(ratio * 100).toFixed(1)}%`;
 }
 
+export function formatWholePct(ratio: number | null | undefined): string {
+  if (ratio === null || ratio === undefined || Number.isNaN(ratio)) {
+    return "—";
+  }
+  return `${Math.round(ratio * 100)}%`;
+}
+
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -76,38 +83,59 @@ export function formatShortDate(iso: string | null | undefined): string {
   });
 }
 
-export function confidenceBadgeClasses(level: string): string {
+/** Quiet text color for confidence labels (no boxed pill clutter) */
+export function confidenceTextClasses(level: string): string {
   if (level === "High") {
-    return "bg-emerald-50 text-emerald-900 border-emerald-300";
+    return "text-[var(--positive-ink)]";
   }
   if (level === "Medium") {
-    return "bg-amber-50 text-amber-900 border-amber-300";
+    return "text-[var(--warn-ink)]";
   }
-  return "bg-slate-100 text-slate-800 border-slate-300";
+  return "text-[var(--ink-muted)]";
 }
 
-export function outlookBadgeClasses(label: string): string {
+/** Quiet semantic dot color for hiring outlook */
+export function outlookDotClasses(label: string): string {
   if (label === "Favourable") {
-    return "bg-emerald-50 text-emerald-900 border-emerald-300";
+    return "bg-[var(--positive-ink)]";
   }
   if (label === "Hard to fill") {
-    return "bg-rose-50 text-rose-900 border-rose-300";
+    return "bg-[var(--danger-ink)]";
   }
-  return "bg-indigo-50 text-indigo-950 border-indigo-300";
+  return "bg-[var(--accent)]";
 }
 
-export function statusBadgeClasses(status: string): string {
-  if (status === "completed") return "bg-emerald-50 text-emerald-900 border-emerald-300";
-  if (status === "partial" || status === "insufficient_evidence") {
-    return "bg-amber-50 text-amber-900 border-amber-300";
+/** Quiet text color for run/record statuses (used without heavy badge boxes) */
+export function statusTextClasses(status: string): string {
+  if (status === "completed" || status === "included") {
+    return "text-[var(--positive-ink)]";
+  }
+  if (status === "partial" || status === "insufficient_evidence" || status === "uncertain") {
+    return "text-[var(--warn-ink)]";
   }
   if (status === "awaiting_answers" || status === "awaiting_approval") {
-    return "bg-indigo-50 text-indigo-900 border-indigo-300";
+    return "text-[var(--accent)]";
   }
   if (status === "failed" || status === "retryable_error") {
-    return "bg-rose-50 text-rose-900 border-rose-300";
+    return "text-[var(--danger-ink)]";
   }
-  return "bg-slate-100 text-slate-700 border-slate-300";
+  return "text-[var(--ink-muted)]";
+}
+
+export function statusDotClasses(status: string): string {
+  if (status === "completed" || status === "included") {
+    return "bg-[var(--positive-ink)]";
+  }
+  if (status === "partial" || status === "insufficient_evidence" || status === "uncertain") {
+    return "bg-[var(--warn-ink)]";
+  }
+  if (status === "awaiting_answers" || status === "awaiting_approval") {
+    return "bg-[var(--accent)]";
+  }
+  if (status === "failed" || status === "retryable_error") {
+    return "bg-[var(--danger-ink)]";
+  }
+  return "bg-[var(--ink-muted)]";
 }
 
 export function humanizeStatus(status: string): string {
@@ -123,6 +151,16 @@ export function humanizeStatus(status: string): string {
     failed: "Action needed",
     cancelled: "Cancelled",
     expired: "Expired",
+  };
+  return map[status] ?? status;
+}
+
+export function humanizeInclusion(status: string): string {
+  const map: Record<string, string> = {
+    included: "Included",
+    excluded: "Excluded",
+    uncertain: "Uncertain",
+    duplicate: "Duplicate",
   };
   return map[status] ?? status;
 }
