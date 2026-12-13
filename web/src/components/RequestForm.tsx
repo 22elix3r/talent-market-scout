@@ -2,7 +2,7 @@
 
 import { AlertTriangle, ArrowRight, ArrowUpRight, Globe, Shield } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { PublicConfigResponse } from "@/lib/api-client";
+import type { LiveJobsProviderId, PublicConfigResponse } from "@/lib/api-client";
 import type { CreateRunRequest, PreferenceSet } from "@/lib/api-types";
 
 interface RequestFormProps {
@@ -51,11 +51,19 @@ export function RequestForm({
   );
   const [reviewPlanTouched, setReviewPlanTouched] = useState(false);
   const [mode, setMode] = useState<"offline_demo" | "live_research">("offline_demo");
+  const [liveProvider, setLiveProvider] = useState<LiveJobsProviderId>("adzuna");
+  const [liveProviderTouched, setLiveProviderTouched] = useState(false);
   const [liveAck, setLiveAck] = useState(false);
 
   useEffect(() => {
     setRequestText(initialRequestText);
   }, [initialRequestText]);
+
+  useEffect(() => {
+    if (!liveProviderTouched && config?.modes.live_research.default_live_provider) {
+      setLiveProvider(config.modes.live_research.default_live_provider);
+    }
+  }, [config, liveProviderTouched]);
 
   useEffect(() => {
     if (!reviewPlanTouched && preferences) {
@@ -65,7 +73,17 @@ export function RequestForm({
     }
   }, [preferences, reviewPlanTouched]);
 
-  const liveReady = Boolean(config?.modes.live_research.ready);
+  const liveCfg = config?.modes.live_research;
+  const anyLiveReady = Boolean(liveCfg?.ready);
+  const providerInfos = liveCfg?.providers;
+  const selectedProviderInfo = providerInfos?.[liveProvider];
+  const selectedProviderReady =
+    selectedProviderInfo !== undefined ? selectedProviderInfo.ready : anyLiveReady;
+  const selectedProviderLabel =
+    selectedProviderInfo?.display_name ??
+    (liveProvider === "headcount_labs" ? "Headcount Labs Jobs API" : "Adzuna Jobs API");
+  const selectedDestination = selectedProviderInfo?.destination;
+  const llmCredentialsReady = liveCfg?.llm_credentials_configured ?? Boolean(liveCfg?.credentials_configured);
   const liveProviderMap: Record<string, string> = {
     gemini: "Google Gemini",
     anthropic: "Anthropic Claude",
@@ -73,7 +91,15 @@ export function RequestForm({
     groq: "Groq",
   };
   const liveLlmName =
-    liveProviderMap[config?.modes.live_research.llm_provider ?? "gemini"] ?? "Configured LLM";
+    liveProviderMap[liveCfg?.llm_provider ?? "gemini"] ?? "Configured LLM";
+
+  function handleSelectLiveProvider(nextProvider: LiveJobsProviderId) {
+    setLiveProviderTouched(true);
+    if (nextProvider !== liveProvider) {
+      setLiveProvider(nextProvider);
+      setLiveAck(false);
+    }
+  }
 
   function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -87,6 +113,7 @@ export function RequestForm({
       lookback_days: lookbackDays ? Number(lookbackDays) : null,
       review_plan_before_search: reviewPlan,
       mode,
+      live_provider: mode === "live_research" ? liveProvider : null,
       live_disclosure_acknowledged: mode === "live_research" ? liveAck : false,
       idempotency_key: `req_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
     };
@@ -162,73 +189,176 @@ export function RequestForm({
             </span>
             <span
               className={`inline-flex items-center gap-1.5 text-xs ${
-                liveReady ? "text-[var(--positive-ink)]" : "text-[var(--ink-muted)]"
+                anyLiveReady ? "text-[var(--positive-ink)]" : "text-[var(--ink-muted)]"
               }`}
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  liveReady ? "bg-[var(--positive-ink)]" : "bg-[var(--ink-muted)]"
+                  anyLiveReady ? "bg-[var(--positive-ink)]" : "bg-[var(--ink-muted)]"
                 }`}
                 aria-hidden="true"
               />
-              <span>{liveReady ? "Keys ready" : "Keys not configured"}</span>
+              <span>{anyLiveReady ? "Live source ready" : "Keys not configured"}</span>
             </span>
           </div>
           <p className="mt-2 text-xs text-[var(--ink-secondary)] leading-5">
-            Sends approved search terms to Adzuna and minimized inputs to {liveLlmName}. Never
-            silently falls back to fixtures if a live provider fails.
+            Choose one live jobs provider (Adzuna or Headcount Labs) plus {liveLlmName}. Never
+            switches sources or falls back to fixtures automatically.
           </p>
         </button>
       </div>
 
-      {/* Live Privacy & Spend Disclosure */}
+      {/* Explicit Live Provider Selector + Chosen Destination Disclosure */}
       {mode === "live_research" && (
-        <div className="rounded-xl border border-[var(--warn-border)] bg-[var(--warn-bg)] p-4 text-sm text-[var(--warn-ink)]">
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-            <div className="space-y-2">
-              <p className="font-medium text-[var(--ink)]">Live Research outbound disclosure</p>
-              <p className="text-xs leading-5 text-[var(--ink-secondary)]">
-                This run will send approved job query terms to{" "}
-                <strong className="font-medium text-[var(--ink)]">Adzuna Search API</strong> and
-                stripped request/snippet fields (with emails and phone numbers redacted) to{" "}
-                <strong className="font-medium text-[var(--ink)]">{liveLlmName}</strong> (
-                <code className="font-mono-code text-[var(--ink)]">
-                  {config?.modes.live_research.model_id}
-                </code>
-                ). Enforced ceilings: max{" "}
-                <span className="tabular-nums">
-                  {config?.modes.live_research.limits.max_rows_per_run ?? 300}
-                </span>{" "}
-                rows,{" "}
-                <span className="tabular-nums">
-                  {config?.modes.live_research.limits.max_model_calls_per_run ?? 30}
-                </span>{" "}
-                model calls, $
-                <span className="tabular-nums">
-                  {config?.modes.live_research.limits.max_run_cost_usd ?? 1.5}
-                </span>{" "}
-                per run.
-              </p>
-              {!liveReady && (
-                <p className="text-xs font-medium text-[var(--danger-ink)]">
-                  Live credentials are not currently active in worker configuration. Set{" "}
-                  <code className="font-mono-code">SCOUT_ALLOW_LIVE_RESEARCH=true</code> and keys in{" "}
-                  <code className="font-mono-code">.env</code>, or switch back to Offline Demo.
+        <div className="space-y-3">
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-[var(--ink-secondary)]">
+              Live jobs source (one provider per run)
+            </p>
+            <div
+              className="grid grid-cols-1 md:grid-cols-2 gap-3"
+              role="radiogroup"
+              aria-label="Live jobs provider"
+            >
+              {(
+                [
+                  {
+                    id: "adzuna" as const,
+                    name: "Adzuna Jobs API",
+                    summary: "Page-based search across IN, US, GB, CA, AU (excludes predicted pay).",
+                    defaultEnv: ["ADZUNA_APP_ID", "ADZUNA_APP_KEY"],
+                  },
+                  {
+                    id: "headcount_labs" as const,
+                    name: "Headcount Labs Jobs API",
+                    summary:
+                      "Cursor-paged ATS job index across IN, US, GB, CA, AU with source dates & employer pay (ODbL 1.0).",
+                    defaultEnv: ["HEADCOUNT_LABS_API_KEY"],
+                  },
+                ] as const
+              ).map((opt) => {
+                const info = providerInfos?.[opt.id];
+                const isSelected = liveProvider === opt.id;
+                const isProvReady = info ? info.ready : anyLiveReady && opt.id === "adzuna";
+                const credsPresent = info
+                  ? info.credentials_configured
+                  : anyLiveReady && opt.id === "adzuna";
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    data-live-provider={opt.id}
+                    onClick={() => handleSelectLiveProvider(opt.id)}
+                    className={`text-left rounded-xl border p-3.5 transition-colors duration-150 cursor-pointer ${
+                      isSelected
+                        ? "border-[var(--accent)] bg-[var(--accent-soft)]/45"
+                        : "border-[var(--hairline)] bg-[var(--canvas)] hover:bg-[var(--surface-subtle)]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-medium text-[var(--ink)]">{opt.name}</span>
+                      <span
+                        className={`inline-flex items-center gap-1.5 text-xs ${
+                          isProvReady ? "text-[var(--positive-ink)]" : "text-[var(--ink-muted)]"
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            isProvReady ? "bg-[var(--positive-ink)]" : "bg-[var(--ink-muted)]"
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {isProvReady
+                            ? "Ready"
+                            : credsPresent
+                              ? "LLM key missing"
+                              : "Key missing"}
+                        </span>
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-xs text-[var(--ink-secondary)] leading-5">
+                      {opt.summary}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[var(--warn-border)] bg-[var(--warn-bg)] p-4 text-sm text-[var(--warn-ink)]">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+              <div className="space-y-2">
+                <p className="font-medium text-[var(--ink)]">
+                  Live Research outbound disclosure · {selectedProviderLabel}
                 </p>
-              )}
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--ink)] cursor-pointer pt-1">
-                <input
-                  type="checkbox"
-                  checked={liveAck}
-                  onChange={(e) => setLiveAck(e.target.checked)}
-                  className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--primary)]"
-                />
-                <span>
-                  I understand outbound search terms and minimized text will be sent to Adzuna and{" "}
-                  {liveLlmName}
-                </span>
-              </label>
+                <p className="text-xs leading-5 text-[var(--ink-secondary)]">
+                  This run will send approved job query terms only to{" "}
+                  <strong className="font-medium text-[var(--ink)]">{selectedProviderLabel}</strong>
+                  {selectedDestination?.endpoint ? (
+                    <>
+                      {" "}
+                      (
+                      <code className="font-mono-code text-[var(--ink)]">
+                        {selectedDestination.endpoint}
+                      </code>
+                      )
+                    </>
+                  ) : null}{" "}
+                  and stripped request/snippet fields (with emails and phone numbers redacted) to{" "}
+                  <strong className="font-medium text-[var(--ink)]">{liveLlmName}</strong> (
+                  <code className="font-mono-code text-[var(--ink)]">{liveCfg?.model_id}</code>).
+                  Enforced ceilings: max{" "}
+                  <span className="tabular-nums">{liveCfg?.limits.max_rows_per_run ?? 300}</span>{" "}
+                  rows,{" "}
+                  <span className="tabular-nums">
+                    {liveCfg?.limits.max_model_calls_per_run ?? 30}
+                  </span>{" "}
+                  model calls, $
+                  <span className="tabular-nums">{liveCfg?.limits.max_run_cost_usd ?? 1.5}</span>{" "}
+                  per run.
+                </p>
+                {selectedDestination?.rate_limits && (
+                  <p className="text-xs leading-5 text-[var(--ink-secondary)]">
+                    <strong className="font-medium text-[var(--ink)]">Quota &amp; pacing:</strong>{" "}
+                    {selectedDestination.rate_limits}
+                  </p>
+                )}
+                {selectedDestination?.license_note && (
+                  <p className="text-xs leading-5 text-[var(--ink-secondary)]">
+                    <strong className="font-medium text-[var(--ink)]">Data terms:</strong>{" "}
+                    {selectedDestination.license_note}
+                  </p>
+                )}
+                {!selectedProviderReady && (
+                  <p className="text-xs font-medium text-[var(--danger-ink)]">
+                    {!liveCfg?.enabled
+                      ? "Live Research is disabled (SCOUT_ALLOW_LIVE_RESEARCH=false). "
+                      : !selectedProviderInfo?.credentials_configured
+                        ? `Worker is missing ${(selectedProviderInfo?.required_env_vars ?? [liveProvider === "headcount_labs" ? "HEADCOUNT_LABS_API_KEY" : "ADZUNA_APP_ID, ADZUNA_APP_KEY"]).join(" and ")} for ${selectedProviderLabel}. `
+                        : !llmCredentialsReady
+                          ? `Worker is missing an LLM API key for ${liveLlmName}. `
+                          : `Credentials are not active for ${selectedProviderLabel}. `}
+                    Configure worker keys in <code className="font-mono-code">.env</code> or
+                    switch to Offline Demo (Scout will not switch providers automatically).
+                  </p>
+                )}
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--ink)] cursor-pointer pt-1">
+                  <input
+                    type="checkbox"
+                    checked={liveAck}
+                    onChange={(e) => setLiveAck(e.target.checked)}
+                    className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--primary)]"
+                  />
+                  <span>
+                    I understand outbound search terms and minimized text will be sent to{" "}
+                    {selectedProviderLabel} and {liveLlmName}
+                  </span>
+                </label>
+              </div>
             </div>
           </div>
         </div>
@@ -425,7 +555,7 @@ export function RequestForm({
             disabled={
               submitting ||
               !requestText.trim() ||
-              (mode === "live_research" && (!liveAck || !liveReady))
+              (mode === "live_research" && (!liveAck || !selectedProviderReady))
             }
             className="inline-flex items-center gap-2 h-10 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-45 text-white font-medium text-sm px-5 active:scale-[0.985] transition-[background-color,transform] duration-150 cursor-pointer"
           >

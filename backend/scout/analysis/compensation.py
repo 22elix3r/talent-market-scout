@@ -24,63 +24,74 @@ _TOTAL_COMP_RE = re.compile(
 )
 _BASE_COMP_RE = re.compile(r"\b(?:base\s+salary|base\s+pay|annual\s+base)\b", re.IGNORECASE)
 
+# Strict numeric, currency, range and unit fragments:
+# - _NUM requires at least one leading digit so punctuation like "," never matches
+# - Currency prefixes and unit suffixes enforce word boundaries so prose like
+#   "doctors, patients" ("rs, pa") or "5 credits" ("5 cr") cannot trigger false matches.
+_NUM = r"\d+(?:,\d+)*(?:\.\d+)?"
+_RANGE_SEP = r"(?:[-–—]|\bto\b)"
+_INR_PREFIX = r"(?:₹|\brs\.?|\binr\b)"
+_ANNUAL_UNIT = r"(?:/\s*(?:yr|year)\b|\bper\s+(?:year|annum)\b|\bannual(?:ly)?\b|\bp\.a\.(?!\w)|\bp\.?a\b)"
+_MONTHLY_UNIT = r"(?:/\s*mo(?:nth)?\b|\bper\s+month\b|\bmonthly\b|\bp\.m\.(?!\w)|\bp\.?m\b)"
+_HOURLY_UNIT = r"(?:/\s*(?:hr|hour)\b|\bper\s+hour\b|\bhourly\b)"
+
 # Explicit INR LPA / Lakhs / Crore / Monthly patterns
 _INR_LPA_RANGE_RE = re.compile(
-    r"(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(?:[-–to]+)\s*(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?\s*(?:per\s+annum|p\.?a\.?|annual)?)",
+    rf"(?:{_INR_PREFIX}\s*)?(\d+(?:\.\d+)?)\s*{_RANGE_SEP}\s*(?:{_INR_PREFIX}\s*)?(\d+(?:\.\d+)?)\s*(?:\blpa\b|\blakhs?\b(?:\s*(?:per\s+annum\b|p\.a\.(?!\w)|p\.?a\b|annual\b))?)",
     re.IGNORECASE,
 )
 _INR_LPA_SINGLE_RE = re.compile(
-    r"(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?\s*(?:per\s+annum|p\.?a\.?|annual))",
+    rf"(?:{_INR_PREFIX}\s*)?(\d+(?:\.\d+)?)\s*(?:\blpa\b|\blakhs?\s*(?:per\s+annum\b|p\.a\.(?!\w)|p\.?a\b|annual\b))",
     re.IGNORECASE,
 )
 _INR_CRORE_RE = re.compile(
-    r"(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)(?:\s*[-–to]+\s*(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?))?\s*(?:cr|crores?)(?:\s*(?:per\s+annum|p\.?a\.?|annual))?",
+    rf"(?:{_INR_PREFIX}\s*)?(\d+(?:\.\d+)?)(?:\s*{_RANGE_SEP}\s*(?:{_INR_PREFIX}\s*)?(\d+(?:\.\d+)?))?\s*\b(?:cr|crores?)\b(?:\s*(?:per\s+annum\b|p\.a\.(?!\w)|p\.?a\b|annual\b))?",
     re.IGNORECASE,
 )
 _INR_MONTHLY_RE = re.compile(
-    r"(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d+)?)(?:\s*[-–to]+\s*(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d+)?))?\s*(?:/\s*mo(?:nth)?|per\s+month|monthly|p\.?m\.?)",
+    rf"{_INR_PREFIX}\s*({_NUM})(?:\s*{_RANGE_SEP}\s*(?:{_INR_PREFIX}\s*)?({_NUM}))?\s*{_MONTHLY_UNIT}",
     re.IGNORECASE,
 )
 _INR_ANNUAL_NUM_RE = re.compile(
-    r"(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d+)?)(?:\s*[-–to]+\s*(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d+)?))?\s*(?:/\s*(?:yr|year)|per\s+(?:year|annum)|annual(?:ly)?|p\.?a\.?)",
+    rf"{_INR_PREFIX}\s*({_NUM})(?:\s*{_RANGE_SEP}\s*(?:{_INR_PREFIX}\s*)?({_NUM}))?\s*{_ANNUAL_UNIT}",
     re.IGNORECASE,
 )
 
 # Explicit USD Annual / Monthly / Hourly patterns
 _USD_ANNUAL_RANGE_RE = re.compile(
-    r"\$\s*([\d,]+(?:\.\d+)?)\s*(k)?\s*(?:[-–to]+)\s*\$?\s*([\d,]+(?:\.\d+)?)\s*(k)?\s*(?:/\s*(?:yr|year)|per\s+year|annual(?:ly)?|p\.?a\.?)",
+    rf"\$\s*({_NUM})\s*(k\b)?\s*{_RANGE_SEP}\s*\$?\s*({_NUM})\s*(k\b)?\s*{_ANNUAL_UNIT}",
     re.IGNORECASE,
 )
 _USD_ANNUAL_SINGLE_RE = re.compile(
-    r"\$\s*([\d,]+(?:\.\d+)?)\s*(k)?\s*(?:/\s*(?:yr|year)|per\s+year|annual(?:ly)?|p\.?a\.?)",
+    rf"\$\s*({_NUM})\s*(k\b)?\s*{_ANNUAL_UNIT}",
     re.IGNORECASE,
 )
 _USD_HOURLY_RE = re.compile(
-    r"\$\s*([\d,]+(?:\.\d+)?)(?:\s*[-–to]+\s*\$?\s*([\d,]+(?:\.\d+)?))?\s*(?:/\s*(?:hr|hour)|per\s+hour|hourly)",
+    rf"\$\s*({_NUM})(?:\s*{_RANGE_SEP}\s*\$?\s*({_NUM}))?\s*{_HOURLY_UNIT}",
     re.IGNORECASE,
 )
 _USD_MONTHLY_RE = re.compile(
-    r"\$\s*([\d,]+(?:\.\d+)?)(?:\s*[-–to]+\s*\$?\s*([\d,]+(?:\.\d+)?))?\s*(?:/\s*(?:mo|month)|per\s+month|monthly)",
+    rf"\$\s*({_NUM})(?:\s*{_RANGE_SEP}\s*\$?\s*({_NUM}))?\s*{_MONTHLY_UNIT}",
     re.IGNORECASE,
 )
 # Explicit GBP / CAD / AUD annual & hourly patterns
 _GBP_ANNUAL_RANGE_RE = re.compile(
-    r"£\s*([\d,]+(?:\.\d+)?)\s*(k)?\s*(?:[-–to]+)\s*£?\s*([\d,]+(?:\.\d+)?)\s*(k)?\s*(?:/\s*(?:yr|year)|per\s+(?:year|annum)|annual(?:ly)?|p\.?a\.?)?",
+    rf"£\s*({_NUM})\s*(k\b)?\s*{_RANGE_SEP}\s*£?\s*({_NUM})\s*(k\b)?(?:\s*{_ANNUAL_UNIT})?",
     re.IGNORECASE,
 )
 _GBP_ANNUAL_SINGLE_RE = re.compile(
-    r"£\s*([\d,]+(?:\.\d+)?)\s*(k)?\s*(?:/\s*(?:yr|year)|per\s+(?:year|annum)|annual(?:ly)?|p\.?a\.?)",
+    rf"£\s*({_NUM})\s*(k\b)?\s*{_ANNUAL_UNIT}",
     re.IGNORECASE,
 )
 _CAD_AUD_ANNUAL_RANGE_RE = re.compile(
-    r"(C\$|CAD\s*\$?|A\$|AUD\s*\$?)\s*([\d,]+(?:\.\d+)?)\s*(k)?\s*(?:[-–to]+)\s*(?:C\$|A\$|\$)?\s*([\d,]+(?:\.\d+)?)\s*(k)?\s*(?:/\s*(?:yr|year)|per\s+(?:year|annum)|annual(?:ly)?|p\.?a\.?)",
+    rf"(C\$|\bCAD\b\s*\$?|A\$|\bAUD\b\s*\$?)\s*({_NUM})\s*(k\b)?\s*{_RANGE_SEP}\s*(?:C\$|A\$|\$)?\s*({_NUM})\s*(k\b)?\s*{_ANNUAL_UNIT}",
     re.IGNORECASE,
 )
 _FOREIGN_CURRENCY_RE = re.compile(
-    r"(?:€|\bEUR\b|\bJPY\b|\bCHF\b|\bAED\b|\bSGD\b)\s*[\d,]+", re.IGNORECASE
+    rf"(?:€|\bEUR\b|\bJPY\b|\bCHF\b|\bAED\b|\bSGD\b)\s*{_NUM}", re.IGNORECASE
 )
 _ANY_EXPLICIT_MONEY_RE = re.compile(
-    r"(?:₹|rs\.?|inr|\$)\s*[\d,]+(?:\.\d+)?\s*(?:k|lpa|lakhs?|cr|crores?)?",
+    rf"(?:{_INR_PREFIX}|\$)\s*{_NUM}(?:\s*(?:k\b|lpa\b|lakhs?\b|cr\b|crores?\b))?",
     re.IGNORECASE,
 )
 
@@ -120,7 +131,10 @@ def normalize_predicted_flag(raw_flag: bool | int | str | None) -> bool:
 
 
 def _to_number(text: str, is_k: bool = False) -> float:
-    val = float(text.replace(",", ""))
+    cleaned = text.replace(",", "").strip()
+    if not cleaned:
+        raise ValueError(f"Empty numeric token in compensation span: {text!r}")
+    val = float(cleaned)
     return val * 1000.0 if is_k else val
 
 
@@ -537,6 +551,156 @@ def _evaluate_pay_mention(
     )
 
 
+def _evaluate_structured_pay_with_period(
+    posting: NormalizedPosting,
+    target_currency: str,
+) -> PayEvaluation:
+    """Evaluate employer-published structured pay carrying an explicit currency and pay period."""
+    assert posting.pay_period is not None
+    post_curr = (posting.currency or target_currency).upper()
+    period_suffix = {
+        "annual": "/yr",
+        "monthly": "/mo",
+        "hourly": "/hr",
+        "daily": "/day",
+        "weekly": "/wk",
+        "unknown": "",
+    }[posting.pay_period]
+    disp = f"{_format_raw_bounds(posting.salary_min, posting.salary_max, post_curr)}{period_suffix}"
+
+    if post_curr != target_currency:
+        return PayEvaluation(
+            disclosed=True,
+            comparable=False,
+            predicted_excluded=False,
+            status="disclosed_non_comparable",
+            annual_amount=None,
+            currency=post_curr,
+            original_display=disp,
+            normalization_method=None,
+            exclusion_reason=f"Currency mismatch ({post_curr} vs requested {target_currency}).",
+        )
+
+    if posting.pay_period in {"unknown", "daily", "weekly"}:
+        return PayEvaluation(
+            disclosed=True,
+            comparable=False,
+            predicted_excluded=False,
+            status="disclosed_non_comparable",
+            annual_amount=None,
+            currency=post_curr,
+            original_display=disp,
+            normalization_method=None,
+            exclusion_reason=(
+                f"Unresolved or non-standard employer pay period ('{posting.pay_period}'); "
+                "never inferred from salary size."
+            ),
+        )
+
+    lo = posting.salary_min
+    hi = posting.salary_max
+    if lo is None or hi is None:
+        return PayEvaluation(
+            disclosed=True,
+            comparable=False,
+            predicted_excluded=False,
+            status="disclosed_non_comparable",
+            annual_amount=None,
+            currency=post_curr,
+            original_display=disp,
+            normalization_method=None,
+            exclusion_reason="One-sided structured salary bound excluded from comparable pay.",
+        )
+    if lo <= 0 or hi <= 0:
+        return PayEvaluation(
+            disclosed=False,
+            comparable=False,
+            predicted_excluded=False,
+            status="excluded",
+            annual_amount=None,
+            currency=post_curr,
+            original_display=disp,
+            normalization_method=None,
+            exclusion_reason="Nonpositive structured salary rejected.",
+        )
+    if lo > hi:
+        return PayEvaluation(
+            disclosed=False,
+            comparable=False,
+            predicted_excluded=False,
+            status="excluded",
+            annual_amount=None,
+            currency=post_curr,
+            original_display=disp,
+            normalization_method=None,
+            exclusion_reason="Inverted structured salary range (min > max) rejected.",
+        )
+
+    midpoint = (lo + hi) / 2.0
+    if posting.pay_period == "annual":
+        method = (
+            "Employer-published structured annual fixed pay"
+            if lo == hi
+            else "Midpoint of employer-published structured annual pay range"
+        )
+        return PayEvaluation(
+            disclosed=True,
+            comparable=True,
+            predicted_excluded=False,
+            status="comparable",
+            annual_amount=midpoint,
+            currency=post_curr,
+            original_display=disp,
+            normalization_method=method,
+            exclusion_reason=None,
+        )
+
+    if posting.pay_period == "monthly":
+        return PayEvaluation(
+            disclosed=True,
+            comparable=True,
+            predicted_excluded=False,
+            status="comparable",
+            annual_amount=midpoint * MONTHLY_TO_ANNUAL_MONTHS,
+            currency=post_curr,
+            original_display=disp,
+            normalization_method="Annualized employer-published monthly pay (x12 months)",
+            exclusion_reason=None,
+            annualization_assumption="Explicit monthly pay annualized at 12 months/year.",
+        )
+
+    # hourly
+    combined_text = f"{posting.title_raw} {posting.snippet_sanitized}"
+    if _PART_TIME_RE.search(combined_text):
+        return PayEvaluation(
+            disclosed=True,
+            comparable=False,
+            predicted_excluded=False,
+            status="disclosed_non_comparable",
+            annual_amount=None,
+            currency=post_curr,
+            original_display=disp,
+            normalization_method=None,
+            exclusion_reason=(
+                "Ambiguous part-time hourly schedule excluded from annual comparable pay."
+            ),
+        )
+    return PayEvaluation(
+        disclosed=True,
+        comparable=True,
+        predicted_excluded=False,
+        status="comparable",
+        annual_amount=midpoint * HOURLY_TO_ANNUAL_HOURS,
+        currency=post_curr,
+        original_display=disp,
+        normalization_method="Annualized employer-published hourly rate (x2,080 hours: 40h/wk x 52w)",
+        exclusion_reason=None,
+        annualization_assumption=(
+            "Full-time hourly rates annualized using 2,080 hours (40 hours/week x 52 weeks)."
+        ),
+    )
+
+
 def evaluate_posting_pay(
     posting: NormalizedPosting,
     target_currency: str,
@@ -546,14 +710,20 @@ def evaluate_posting_pay(
     """Evaluate a posting's compensation strictly separating predicted, disclosed and comparable.
 
     Precedence:
-    1. Explicit snippet pay mention (extracted or deterministically parsed) takes precedence when
-       present so explicit units (hourly/monthly/LPA/one-sided) are never double-converted or
-       overwritten by provider predictions.
-    2. Otherwise, non-predicted structured provider salary_min/salary_max when market convention
+    1. Employer-published structured pay with explicit period (e.g. Headcount Labs PublicMoney)
+       when non-predicted and bounds are present.
+    2. Explicit snippet pay mention (extracted or deterministically parsed) when present so
+       explicit units (hourly/monthly/LPA/one-sided) are never double-converted or overwritten
+       by provider predictions.
+    3. Otherwise, non-predicted structured provider salary_min/salary_max when market convention
        is verified annual and currency matches.
-    3. Predicted provider salary with no independent explicit snippet pay is excluded from BOTH
+    4. Predicted provider salary with no independent explicit snippet pay is excluded from BOTH
        disclosure (D) and comparable (P).
     """
+    has_structured = posting.salary_min is not None or posting.salary_max is not None
+    if has_structured and posting.pay_period is not None and not posting.salary_is_predicted:
+        return _evaluate_structured_pay_with_period(posting, target_currency)
+
     snippet_mention = extracted_mention or parse_pay_mention_from_text(
         f"{posting.title_raw} {posting.snippet_sanitized}"
     )
@@ -561,7 +731,6 @@ def evaluate_posting_pay(
         return _evaluate_pay_mention(snippet_mention, target_currency)
 
     # No explicit pay text in snippet; inspect structured provider fields
-    has_structured = posting.salary_min is not None or posting.salary_max is not None
     if not has_structured:
         return PayEvaluation(
             disclosed=False,

@@ -32,6 +32,7 @@ _ANTHROPIC_KEY_RE = re.compile(r"sk-ant-[A-Za-z0-9\-_]{10,}")
 _OPENAI_KEY_RE = re.compile(r"sk-(?:proj-)?[A-Za-z0-9\-_]{20,}")
 _GROQ_KEY_RE = re.compile(r"gsk_[A-Za-z0-9]{20,}")
 _GOOGLE_KEY_RE = re.compile(r"AIza[0-9A-Za-z\-_]{25,}")
+_HEADCOUNT_LABS_KEY_RE = re.compile(r"\b(?:jc|ar)_live_[A-Za-z0-9._\-]{10,}")
 _BEARER_RE = re.compile(r"(?i)(bearer\s+)[A-Za-z0-9\-._~+/]+=*")
 _URL_SECRET_RE = re.compile(
     r"([?&](?:app_id|app_key|api_key|token|secret|password)=)[^&\s\"']+",
@@ -104,6 +105,7 @@ def redact_secrets(text: str, extra_secrets: list[str] | None = None) -> str:
     result = _OPENAI_KEY_RE.sub("[REDACTED_OPENAI_KEY]", result)
     result = _GROQ_KEY_RE.sub("[REDACTED_GROQ_KEY]", result)
     result = _GOOGLE_KEY_RE.sub("[REDACTED_GEMINI_KEY]", result)
+    result = _HEADCOUNT_LABS_KEY_RE.sub("[REDACTED_HEADCOUNT_LABS_KEY]", result)
     result = _BEARER_RE.sub(r"\1[REDACTED]", result)
     result = _URL_SECRET_RE.sub(r"\1[REDACTED]", result)
     if extra_secrets:

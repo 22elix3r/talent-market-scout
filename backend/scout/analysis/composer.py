@@ -196,6 +196,7 @@ def compose_market_brief(
         prompt_version=PROMPT_VERSION,
         model_id=model_id,
         taxonomy_version=TAXONOMY_VERSION,
+        provider_id=provider_contract.provider_id,
         provider_contract_version=provider_contract.contract_version,
         calculator_version=CALCULATOR_VERSION,
         renderer_version=RENDERER_VERSION,

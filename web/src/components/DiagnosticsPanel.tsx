@@ -199,6 +199,77 @@ export function DiagnosticsPanel() {
               </dl>
             </div>
           </div>
+
+          {(() => {
+            const liveCfg = (diag.mode_config?.live_research ?? null) as {
+              enabled?: boolean;
+              llm_credentials_configured?: boolean;
+              llm_provider?: string;
+              default_live_provider?: string;
+              providers?: Record<
+                string,
+                {
+                  display_name?: string;
+                  credentials_configured?: boolean;
+                  ready?: boolean;
+                }
+              >;
+            } | null;
+            if (!liveCfg) return null;
+            const provEntries = Object.entries(liveCfg.providers ?? {});
+            return (
+              <div className="pt-4 border-t border-[var(--hairline)] space-y-2.5 text-xs">
+                <h2 className="font-medium text-sm text-[var(--ink)]">
+                  Live provider readiness (worker-side credentials only)
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="rounded-xl border border-[var(--hairline)] bg-[var(--canvas)] px-3.5 py-3">
+                    <span className="block text-[var(--ink-muted)]">LLM provider</span>
+                    <p className="mt-1 font-medium text-[var(--ink)]">
+                      {liveCfg.llm_provider ?? "auto"} ·{" "}
+                      <span
+                        className={
+                          liveCfg.llm_credentials_configured
+                            ? "text-[var(--positive-ink)]"
+                            : "text-[var(--ink-muted)]"
+                        }
+                      >
+                        {liveCfg.llm_credentials_configured ? "Key configured" : "Not configured"}
+                      </span>
+                    </p>
+                  </div>
+                  {provEntries.map(([pid, info]) => (
+                    <div
+                      key={pid}
+                      className="rounded-xl border border-[var(--hairline)] bg-[var(--canvas)] px-3.5 py-3"
+                    >
+                      <span className="block text-[var(--ink-muted)]">
+                        {info.display_name ?? pid}
+                        {liveCfg.default_live_provider === pid ? " (default)" : ""}
+                      </span>
+                      <p className="mt-1 font-medium text-[var(--ink)]">
+                        <span
+                          className={
+                            info.ready
+                              ? "text-[var(--positive-ink)]"
+                              : info.credentials_configured
+                                ? "text-[var(--warn-ink)]"
+                                : "text-[var(--ink-muted)]"
+                          }
+                        >
+                          {info.ready
+                            ? "Ready"
+                            : info.credentials_configured
+                              ? "Key set (waiting on live flag/LLM)"
+                              : "Key not configured"}
+                        </span>
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
         </>
       )}
     </section>

@@ -82,6 +82,9 @@ async def public_config(
 ) -> dict[str, Any]:
     """Public mode & outbound-data transparency disclosure (zero secrets)."""
     worker_live_ready: bool | None = None
+    worker_llm_ready: bool | None = None
+    worker_provider_readiness: dict[str, bool] | None = None
+    worker_default_live_provider: str | None = None
     worker_provider: str | None = None
     worker_model: str | None = None
     with contextlib.suppress(Exception):
@@ -98,12 +101,21 @@ async def public_config(
                 .first()
             )
             if hb is not None and isinstance(hb.metadata_json, dict):
-                if "live_credentials_configured" in hb.metadata_json:
-                    worker_live_ready = bool(hb.metadata_json["live_credentials_configured"])
-                if hb.metadata_json.get("live_llm_provider"):
-                    worker_provider = str(hb.metadata_json["live_llm_provider"])
-                if hb.metadata_json.get("live_model_id"):
-                    worker_model = str(hb.metadata_json["live_model_id"])
+                meta = hb.metadata_json
+                if "live_credentials_configured" in meta:
+                    worker_live_ready = bool(meta["live_credentials_configured"])
+                if "live_llm_credentials_configured" in meta:
+                    worker_llm_ready = bool(meta["live_llm_credentials_configured"])
+                if isinstance(meta.get("live_provider_readiness"), dict):
+                    worker_provider_readiness = {
+                        str(k): bool(v) for k, v in meta["live_provider_readiness"].items()
+                    }
+                if meta.get("live_default_provider"):
+                    worker_default_live_provider = str(meta["live_default_provider"])
+                if meta.get("live_llm_provider"):
+                    worker_provider = str(meta["live_llm_provider"])
+                if meta.get("live_model_id"):
+                    worker_model = str(meta["live_model_id"])
 
     return {
         "default_mode": settings.scout_default_mode,
@@ -128,6 +140,9 @@ async def public_config(
         },
         "modes": settings.public_outbound_disclosure(
             worker_live_ready=worker_live_ready,
+            worker_llm_ready=worker_llm_ready,
+            worker_provider_readiness=worker_provider_readiness,
+            worker_default_live_provider=worker_default_live_provider,
             worker_llm_provider=worker_provider,
             worker_model_id=worker_model,
         ),
@@ -275,6 +290,13 @@ async def get_diagnostics(
         },
     }
 
+    hb_meta = hb.metadata_json if (hb is not None and isinstance(hb.metadata_json, dict)) else {}
+    diag_provider_readiness = (
+        {str(k): bool(v) for k, v in hb_meta["live_provider_readiness"].items()}
+        if isinstance(hb_meta.get("live_provider_readiness"), dict)
+        else None
+    )
+
     return DiagnosticsResponse(
         generated_at_utc=now,
         database_ready=db_ok,
@@ -302,7 +324,30 @@ async def get_diagnostics(
             "estimated_cost_usd": total_cost if total_cost is not None else "unknown",
         },
         pricing_metadata=pricing_meta,
-        mode_config=settings.public_outbound_disclosure(),
+        mode_config=settings.public_outbound_disclosure(
+            worker_live_ready=(
+                bool(hb_meta["live_credentials_configured"])
+                if "live_credentials_configured" in hb_meta
+                else None
+            ),
+            worker_llm_ready=(
+                bool(hb_meta["live_llm_credentials_configured"])
+                if "live_llm_credentials_configured" in hb_meta
+                else None
+            ),
+            worker_provider_readiness=diag_provider_readiness,
+            worker_default_live_provider=(
+                str(hb_meta["live_default_provider"])
+                if hb_meta.get("live_default_provider")
+                else None
+            ),
+            worker_llm_provider=(
+                str(hb_meta["live_llm_provider"]) if hb_meta.get("live_llm_provider") else None
+            ),
+            worker_model_id=(
+                str(hb_meta["live_model_id"]) if hb_meta.get("live_model_id") else None
+            ),
+        ),
     )
 
 

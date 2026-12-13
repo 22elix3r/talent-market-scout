@@ -368,6 +368,17 @@ def render_brief_pdf(
             meta_style,
         )
     )
+    seen_src_attr: set[str] = set()
+    for p in b.evidence.postings.values():
+        if p.inclusion_status == "included" and p.source_attribution_text:
+            attr_line = (
+                f"{p.source_attribution_text} ({p.source_attribution_url})"
+                if p.source_attribution_url
+                else p.source_attribution_text
+            )
+            if attr_line not in seen_src_attr:
+                seen_src_attr.add(attr_line)
+                story.append(Paragraph(f"Source attribution: {escape(attr_line)}", meta_style))
 
     doc.build(story, onFirstPage=_draw_footer, onLaterPages=_draw_footer)
     return buf.getvalue()

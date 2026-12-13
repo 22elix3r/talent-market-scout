@@ -592,7 +592,10 @@ class FixtureJobsProvider:
         page: int,
         page_size: int,
         query_fingerprint: str,
+        cursor: str | None = None,
+        as_of: datetime | None = None,
     ) -> SearchPageResult:
+        _ = cursor, as_of
         q_lower = query.lower()
         loc_lower = location.lower()
         country_code = country.lower()

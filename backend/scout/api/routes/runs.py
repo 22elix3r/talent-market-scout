@@ -34,6 +34,7 @@ from scout.contracts.api import (
 )
 from scout.contracts.brief import MarketBrief
 from scout.contracts.graph_io import ClarifyingQuestion, SearchPlan
+from scout.contracts.provider import LiveJobsProviderId
 from scout.settings import Settings
 from scout.storage.database import DatabaseManager
 from scout.storage.models import (
@@ -61,6 +62,16 @@ from scout.storage.repositories import (
 router = APIRouter(prefix="/api/v1/runs", tags=["runs"])
 
 
+def _resolve_run_live_provider(run: RunRow) -> LiveJobsProviderId | None:
+    """Resolve persisted live provider for a run (legacy live runs default to Adzuna)."""
+    if run.mode != "live_research":
+        return None
+    raw = (run.constraints_json or {}).get("live_provider")
+    if raw == "headcount_labs":
+        return "headcount_labs"
+    return "adzuna"
+
+
 def _to_run_summary(run: RunRow) -> RunSummaryResponse:
     return RunSummaryResponse(
         run_id=run.id,
@@ -71,6 +82,7 @@ def _to_run_summary(run: RunRow) -> RunSummaryResponse:
         normalized_location=run.normalized_location,
         country_code=run.country_code,
         mode=run.mode,  # type: ignore[arg-type]
+        live_provider=_resolve_run_live_provider(run),
         status=run.status,  # type: ignore[arg-type]
         pinned=run.pinned,
         version=run.version,
@@ -132,6 +144,7 @@ async def _build_run_detail(
         request_text=run.request_text,
         constraints=dict(run.constraints_json or {}),
         mode=run.mode,  # type: ignore[arg-type]
+        live_provider=_resolve_run_live_provider(run),
         status=run.status,  # type: ignore[arg-type]
         pinned=run.pinned,
         version=run.version,
@@ -170,6 +183,7 @@ async def _build_run_detail(
 async def _validate_mode_and_admit(
     *,
     mode: str,
+    live_provider: LiveJobsProviderId | None,
     live_disclosure_acknowledged: bool,
     profile_id: str,
     db: DatabaseManager,
@@ -186,14 +200,23 @@ async def _validate_mode_and_admit(
         )
 
     if mode == "live_research":
+        chosen_provider: LiveJobsProviderId = live_provider or settings.scout_default_live_provider
+        provider_label = (
+            "Headcount Labs Jobs API" if chosen_provider == "headcount_labs" else "Adzuna Jobs API"
+        )
+        required_provider_vars = (
+            "HEADCOUNT_LABS_API_KEY"
+            if chosen_provider == "headcount_labs"
+            else "ADZUNA_APP_ID and ADZUNA_APP_KEY"
+        )
         if not live_disclosure_acknowledged:
             raise_api_error(
                 status_code=400,
                 error_code="live_disclosure_required",
                 message=(
-                    "Live Research sends approved search terms to Adzuna and minimized inputs to "
-                    "your configured LLM provider. Explicitly acknowledge live data disclosure "
-                    "before running."
+                    f"Live Research sends approved search terms to {provider_label} and minimized "
+                    "inputs to your configured LLM provider. Explicitly acknowledge live data "
+                    "disclosure before running."
                 ),
                 recovery_action="Review and confirm the Live Research disclosure, or use Offline Demo mode.",
             )
@@ -204,7 +227,9 @@ async def _validate_mode_and_admit(
                 message="Live Research mode is disabled in local settings (SCOUT_ALLOW_LIVE_RESEARCH=false).",
                 recovery_action="Enable SCOUT_ALLOW_LIVE_RESEARCH=true with valid API keys in .env, or choose Offline Demo.",
             )
-        worker_creds_ok = settings.live_credentials_configured
+        llm_ok = settings.llm_credentials_configured
+        provider_ok = settings.provider_credentials_configured(chosen_provider)
+        worker_creds_ok = llm_ok and provider_ok
         if not worker_creds_ok:
             # In Docker Compose, provider keys live strictly in the worker container;
             # check the latest worker heartbeat readiness metadata without exposing secrets to API.
@@ -221,17 +246,33 @@ async def _validate_mode_and_admit(
                     .first()
                 )
                 if hb is not None and isinstance(hb.metadata_json, dict):
-                    worker_creds_ok = bool(hb.metadata_json.get("live_credentials_configured"))
+                    meta = hb.metadata_json
+                    prov_map = meta.get("live_provider_readiness")
+                    if isinstance(prov_map, dict):
+                        hb_llm_ok = bool(
+                            meta.get(
+                                "live_llm_credentials_configured",
+                                meta.get("live_credentials_configured"),
+                            )
+                        )
+                        hb_prov_ok = bool(prov_map.get(chosen_provider, False))
+                        worker_creds_ok = hb_llm_ok and hb_prov_ok
+                    elif chosen_provider == "adzuna":
+                        # Legacy heartbeat format only knew about Adzuna
+                        worker_creds_ok = bool(meta.get("live_credentials_configured"))
         if not worker_creds_ok:
             raise_api_error(
                 status_code=400,
                 error_code="live_credentials_missing",
                 message=(
-                    "Live Research requires an LLM API key (GEMINI_API_KEY, ANTHROPIC_API_KEY, "
-                    "OPENAI_API_KEY, or GROQ_API_KEY) plus ADZUNA_APP_ID and ADZUNA_APP_KEY "
-                    "in the worker environment."
+                    f"Live Research via {provider_label} requires an LLM API key "
+                    "(GEMINI_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, or GROQ_API_KEY) "
+                    f"plus {required_provider_vars} in the worker environment."
                 ),
-                recovery_action="Configure live credentials in .env (offline demo remains available without keys).",
+                recovery_action=(
+                    f"Configure {required_provider_vars} and an LLM key in .env for the worker "
+                    "(Scout will not switch providers automatically; Offline Demo remains available)."
+                ),
             )
         async with db.session() as session:
             daily_spend = await get_daily_live_spend_usd(session, profile_id)
@@ -254,8 +295,14 @@ async def create_run(
     db: DatabaseManager = Depends(get_app_db),
     settings: Settings = Depends(get_app_settings),
 ) -> RunDetailResponse:
+    resolved_live_provider: LiveJobsProviderId | None = (
+        (body.live_provider or settings.scout_default_live_provider)
+        if body.mode == "live_research"
+        else None
+    )
     await _validate_mode_and_admit(
         mode=body.mode,
+        live_provider=resolved_live_provider,
         live_disclosure_acknowledged=body.live_disclosure_acknowledged,
         profile_id=auth.profile.id,
         db=db,
@@ -280,13 +327,15 @@ async def create_run(
     ):
         applied_prefs["review_plan_before_search"] = saved_prefs.review_plan_before_search
 
-    constraints = {
+    constraints: dict[str, Any] = {
         "seniority": body.seniority,
         "work_mode": body.work_mode,
         "currency": body.currency,
         "lookback_days": body.lookback_days,
         "review_plan_before_search": body.review_plan_before_search,
     }
+    if resolved_live_provider is not None:
+        constraints["live_provider"] = resolved_live_provider
 
     async with db.session() as session:
         try:
@@ -597,16 +646,23 @@ async def duplicate_run(
         raise AssertionError
 
     new_mode = body.mode or parent.mode
+    parent_c = dict(parent.constraints_json or {})
+    parent_live_provider = _resolve_run_live_provider(parent)
+    new_live_provider: LiveJobsProviderId | None = (
+        (body.live_provider or parent_live_provider or settings.scout_default_live_provider)
+        if new_mode == "live_research"
+        else None
+    )
     await _validate_mode_and_admit(
         mode=new_mode,
+        live_provider=new_live_provider,
         live_disclosure_acknowledged=body.live_disclosure_acknowledged,
         profile_id=auth.profile.id,
         db=db,
         settings=settings,
     )
 
-    parent_c = dict(parent.constraints_json or {})
-    merged_constraints = {
+    merged_constraints: dict[str, Any] = {
         "seniority": body.seniority
         if body.seniority is not None
         else parent_c.get("seniority", "any"),
@@ -623,6 +679,8 @@ async def duplicate_run(
             else parent_c.get("review_plan_before_search")
         ),
     }
+    if new_live_provider is not None:
+        merged_constraints["live_provider"] = new_live_provider
 
     async with db.session() as session:
         run, _replayed = await create_run_and_enqueue(

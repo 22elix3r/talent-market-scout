@@ -32,6 +32,7 @@ from scout.exports.markdown_export import render_brief_markdown
 from scout.exports.pdf_export import render_brief_pdf
 from scout.providers.adzuna import ADZUNA_CONTRACT
 from scout.providers.fixtures import FIXTURE_CONTRACT
+from scout.providers.headcount_labs import HEADCOUNT_LABS_CONTRACT
 from scout.storage.database import DatabaseManager
 from scout.storage.models import (
     AuditEventRow,
@@ -224,7 +225,20 @@ async def create_corrected_revision(
                 approved=True,
             )
         )
-        contract = ADZUNA_CONTRACT if run.mode == "live_research" else FIXTURE_CONTRACT
+        if run.mode == "live_research":
+            provider_id = (
+                base_brief.metadata.provider_id
+                or str((run.constraints_json or {}).get("live_provider") or "")
+            ).strip().lower()
+            if (
+                provider_id == "headcount_labs"
+                or "headcount labs" in base_brief.scope.source_name.lower()
+            ):
+                contract = HEADCOUNT_LABS_CONTRACT
+            else:
+                contract = ADZUNA_CONTRACT
+        else:
+            contract = FIXTURE_CONTRACT
 
         try:
             new_brief, _merged_ov, audit_records, diff_summary = (

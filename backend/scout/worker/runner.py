@@ -22,6 +22,7 @@ from scout.graph.state import GraphRuntimeDeps
 from scout.providers.adzuna import AdzunaJobsProvider
 from scout.providers.base import JobsProvider
 from scout.providers.fixtures import FixtureJobsProvider
+from scout.providers.headcount_labs import HeadcountLabsJobsProvider
 from scout.providers.llm import build_model_client
 from scout.security import redact_secrets
 from scout.settings import Settings, get_settings
@@ -51,14 +52,26 @@ def _utcnow() -> datetime:
     return datetime.now(UTC)
 
 
-def build_jobs_provider(mode: str, settings: Settings) -> JobsProvider:
-    """Strict mode boundary: never silently fall back from live_research to offline fixtures."""
+def build_jobs_provider(
+    mode: str,
+    settings: Settings,
+    live_provider: str | None = None,
+) -> JobsProvider:
+    """Strict mode & provider boundary: never silently switch sources or fall back to fixtures."""
     if mode == "offline_demo":
         return FixtureJobsProvider()
     if mode == "live_research":
         if not settings.scout_allow_live_research:
             raise ValueError("Live Research is disabled (SCOUT_ALLOW_LIVE_RESEARCH=false).")
-        return AdzunaJobsProvider(settings=settings)
+        # Legacy live runs without an explicit live_provider default to Adzuna
+        chosen = (live_provider or "adzuna").strip().lower()
+        if chosen == "adzuna":
+            return AdzunaJobsProvider(settings=settings)
+        if chosen == "headcount_labs":
+            return HeadcountLabsJobsProvider(settings=settings)
+        raise ValueError(
+            f"Unknown live jobs provider '{live_provider}'. Expected 'adzuna' or 'headcount_labs'."
+        )
     raise ValueError(f"Unknown execution mode: {mode}")
 
 
@@ -125,6 +138,11 @@ class ScoutWorker:
                         metadata={
                             "pid": os.getpid(),
                             "live_credentials_configured": self.settings.live_credentials_configured,
+                            "live_llm_credentials_configured": (
+                                self.settings.llm_credentials_configured
+                            ),
+                            "live_provider_readiness": self.settings.live_provider_readiness(),
+                            "live_default_provider": self.settings.scout_default_live_provider,
                             "live_llm_provider": self.settings.resolved_llm_provider,
                             "live_model_id": self.settings.active_live_model_id,
                             "live_fallback_model_id": (
@@ -278,8 +296,13 @@ class ScoutWorker:
         saved_prefs = await pref_service.get_preferences(profile_id)
 
         # Prepare runtime dependencies & DB-backed callbacks (no long-lived transactions)
+        live_provider = (
+            str(constraints.get("live_provider") or "adzuna")
+            if mode == "live_research"
+            else None
+        )
         try:
-            provider = build_jobs_provider(mode, self.settings)
+            provider = build_jobs_provider(mode, self.settings, live_provider=live_provider)
             model = build_model_client(mode, self.settings)
         except Exception as exc:
             await self._record_fatal_error(
@@ -637,11 +660,19 @@ class ScoutWorker:
                 run.status = "failed"
                 run.current_stage = "failed"
                 last_err = result_state.get("last_search_error") or {}
-                run.error_code = str(last_err.get("error_code", "run_failed"))
+                err_code = str(last_err.get("error_code", "run_failed"))
+                run.error_code = err_code
                 run.error_message = detail
-                run.recovery_action = (
-                    "Check configuration or duplicate this run with updated settings."
-                )
+                if err_code == "provider_quota_exceeded":
+                    run.recovery_action = (
+                        "The selected provider's free-tier daily or monthly quota is exhausted. "
+                        "Wait for the UTC quota reset, or start a new run with another provider "
+                        "or Offline Demo (Scout never switches providers automatically)."
+                    )
+                else:
+                    run.recovery_action = (
+                        "Check configuration or duplicate this run with updated settings."
+                    )
 
             run.pending_interrupt_id = None
             run.pending_interrupt_kind = None
@@ -709,6 +740,7 @@ class ScoutWorker:
             self.settings.groq_api_key.get_secret_value(),
             self.settings.adzuna_app_id.get_secret_value(),
             self.settings.adzuna_app_key.get_secret_value(),
+            self.settings.headcount_labs_api_key.get_secret_value(),
             self.settings.scout_secret_key.get_secret_value(),
         ]
         return redact_secrets(str(exc), extra_secrets=secrets)[:500]

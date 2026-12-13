@@ -26,6 +26,7 @@ class BriefMetadata(BaseModel):
     prompt_version: str
     model_id: str
     taxonomy_version: str
+    provider_id: str | None = None
     provider_contract_version: str
     calculator_version: str
     renderer_version: str
@@ -317,6 +318,7 @@ class RunNotes(BaseModel):
     client_redaction_applied: bool = False
     execution_trace: list[str] = Field(default_factory=list)
     search_attempts: list[dict[str, object]] = Field(default_factory=list)
+    provider_quota_telemetry: dict[str, object] | None = None
 
     @model_validator(mode="after")
     def validate_reconciliation(self) -> RunNotes:
@@ -374,7 +376,13 @@ class EvidencePosting(BaseModel):
     employer: str | None = None
     location: str | None = None
     created_at_utc: datetime | None = None
+    first_seen_at_utc: datetime | None = None
+    updated_at_utc: datetime | None = None
     redirect_url: str | None = None
+    source_vendor: str | None = None
+    source_posting_id: str | None = None
+    source_attribution_text: str | None = None
+    source_attribution_url: str | None = None
     inclusion_status: Literal["included", "excluded", "uncertain", "duplicate", "unprocessed"]
     inclusion_reason: str
     query_variant: str = ""

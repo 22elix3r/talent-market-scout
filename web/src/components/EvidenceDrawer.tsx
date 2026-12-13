@@ -309,11 +309,18 @@ export function EvidenceDrawer({
               const p = raw as {
                 posting_id: string;
                 ref_code: string;
+                provider?: string;
                 title: string;
                 employer?: string | null;
                 location?: string | null;
                 created_at_utc?: string | null;
+                first_seen_at_utc?: string | null;
+                updated_at_utc?: string | null;
                 redirect_url?: string | null;
+                source_vendor?: string | null;
+                source_posting_id?: string | null;
+                source_attribution_text?: string | null;
+                source_attribution_url?: string | null;
                 inclusion_status: string;
                 inclusion_reason: string;
                 original_pay_display?: string | null;
@@ -347,7 +354,13 @@ export function EvidenceDrawer({
                       </div>
                       <p className="text-[var(--ink-muted)] mt-1">
                         {p.employer || "Employer undisclosed"} · {p.location || "Location N/A"} ·{" "}
-                        {formatShortDate(p.created_at_utc)}
+                        {p.created_at_utc
+                          ? `Published ${formatShortDate(p.created_at_utc)}`
+                          : "Published date undisclosed"}
+                        {p.first_seen_at_utc
+                          ? ` · First seen ${formatShortDate(p.first_seen_at_utc)}`
+                          : ""}
+                        {p.source_vendor ? ` · via ${p.source_vendor}` : ""}
                       </p>
                     </div>
                     <span
@@ -399,6 +412,24 @@ export function EvidenceDrawer({
                   {p.analyst_overridden && p.analyst_override_note && (
                     <p className="rounded-lg bg-[var(--accent-soft)] px-3 py-2 text-[var(--accent)]">
                       Analyst correction: {p.analyst_override_note}
+                    </p>
+                  )}
+
+                  {p.source_attribution_text && (
+                    <p className="text-[var(--ink-muted)]">
+                      Source attribution:{" "}
+                      {p.source_attribution_url ? (
+                        <a
+                          href={p.source_attribution_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline hover:text-[var(--ink)]"
+                        >
+                          {p.source_attribution_text}
+                        </a>
+                      ) : (
+                        p.source_attribution_text
+                      )}
                     </p>
                   )}
 

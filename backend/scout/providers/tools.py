@@ -10,17 +10,20 @@ from langchain_core.tools import tool
 from scout.contracts.graph_io import SearchPlan, SearchToolArgs
 
 
-def query_fingerprint(args: SearchToolArgs) -> str:
-    """Deterministic fingerprint preventing identical repeated search calls."""
+def query_fingerprint(args: SearchToolArgs, provider_id: str | None = None) -> str:
+    """Deterministic fingerprint preventing identical repeated search calls (provider-scoped)."""
+    payload: dict[str, object] = {
+        "country": args.country.lower(),
+        "query": args.query.strip().lower(),
+        "location": args.location.strip().lower(),
+        "max_days_old": args.max_days_old,
+        "page": args.page,
+        "page_size": args.page_size,
+    }
+    if provider_id:
+        payload["provider"] = provider_id.strip().lower()
     canonical = json.dumps(
-        {
-            "country": args.country.lower(),
-            "query": args.query.strip().lower(),
-            "location": args.location.strip().lower(),
-            "max_days_old": args.max_days_old,
-            "page": args.page,
-            "page_size": args.page_size,
-        },
+        payload,
         sort_keys=True,
         separators=(",", ":"),
     )
@@ -36,6 +39,7 @@ def validate_tool_call_against_plan(
     attempted_fingerprints: set[str],
     provider_calls_used: int,
     max_provider_calls: int,
+    provider_id: str | None = None,
 ) -> tuple[SearchToolArgs | None, str | None]:
     """Strictly enforce server-owned tool name, country, location, variants, dates & budget."""
     if tool_name != "search_jobs":
@@ -88,7 +92,7 @@ def validate_tool_call_against_plan(
             f"Requested page={args.page} exceeds max_pages_per_round ({plan.max_pages_per_round}).",
         )
 
-    fp = query_fingerprint(args)
+    fp = query_fingerprint(args, provider_id=provider_id)
     if fp in attempted_fingerprints:
         return (
             None,

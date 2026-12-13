@@ -493,6 +493,7 @@ def test_gemini_and_anthropic_provider_selection_and_key_redaction() -> None:
     from scout.security import redact_secrets
 
     gem_settings = Settings(
+        _env_file=None,  # type: ignore[call-arg]
         scout_allow_live_research=True,
         scout_llm_provider="gemini",
         gemini_api_key="AIzaSyFakeTestKeyForUnitVerification1234567",

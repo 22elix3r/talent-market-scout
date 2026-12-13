@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from datetime import datetime
 from typing import Protocol
 
 from scout.contracts.provider import ProviderContract, SearchPageResult
@@ -46,6 +47,24 @@ class ProviderRateLimitError(ProviderError):
             retryable=True,
             retry_after_seconds=retry_after_seconds,
         )
+
+
+class ProviderQuotaExceededError(ProviderError):
+    """Non-retryable daily/monthly quota exhaustion reported by a jobs provider."""
+
+    def __init__(
+        self,
+        message: str = "Jobs provider quota limit exhausted.",
+        retry_after_seconds: float | None = None,
+        quota_telemetry: dict[str, object] | None = None,
+    ) -> None:
+        super().__init__(
+            error_code="provider_quota_exceeded",
+            message=message,
+            retryable=False,
+            retry_after_seconds=retry_after_seconds,
+        )
+        self.quota_telemetry = dict(quota_telemetry or {})
 
 
 class ProviderOutageError(ProviderError):
@@ -103,7 +122,7 @@ class CircuitBreaker:
 
 
 class JobsProvider(Protocol):
-    """Interface implemented by both Live Adzuna and Deterministic Fixture providers."""
+    """Interface implemented by Live (Adzuna, Headcount Labs) and Fixture jobs providers."""
 
     @property
     def contract(self) -> ProviderContract: ...
@@ -117,4 +136,6 @@ class JobsProvider(Protocol):
         page: int,
         page_size: int,
         query_fingerprint: str,
+        cursor: str | None = None,
+        as_of: datetime | None = None,
     ) -> SearchPageResult: ...

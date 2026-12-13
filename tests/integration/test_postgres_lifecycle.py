@@ -465,3 +465,286 @@ async def test_concurrent_workers_crash_recovery_retention_and_restore_hygiene(
             assert hygiene["queued_jobs_cancelled"] >= 1
             assert hygiene["tombstones_applied"] == 1
             assert await sess.get(RunRow, run_ids[1]) is None
+
+
+@pytest.mark.asyncio
+async def test_headcount_labs_provider_persistence_readiness_and_revision_lifecycle(
+    db_env: tuple[Settings, DatabaseManager],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify worker-only readiness, no auto-switch, pause/resume/duplicate/v2 persistence & handoff."""
+    from pydantic import SecretStr
+
+    from scout.providers.headcount_labs import HEADCOUNT_LABS_ATTRIBUTION, HeadcountLabsJobsProvider
+    from scout.providers.llm import ScriptedScoutModel
+    from scout.storage.repositories import upsert_worker_heartbeat
+
+    _base_settings, db = db_env
+
+    # API settings: NO provider secrets (matches Docker Compose worker-only secret boundary!)
+    api_settings = Settings(
+        _env_file=None,  # type: ignore[call-arg]
+        scout_env="test",
+        scout_database_url=TEST_DB_URL,
+        scout_allow_live_research=True,
+        scout_cookie_secure=False,
+    )
+    # Worker settings: Headcount Labs + Gemini configured, Adzuna NOT configured
+    worker_settings = Settings(
+        _env_file=None,  # type: ignore[call-arg]
+        scout_env="test",
+        scout_database_url=TEST_DB_URL,
+        scout_allow_live_research=True,
+        scout_cookie_secure=False,
+        gemini_api_key=SecretStr("AIzaSyIntegrationTestKey123456789012345"),
+        headcount_labs_api_key=SecretStr("jc_live_inttest123.secretvalue456789"),
+        scout_headcount_labs_min_interval_sec=0.0,
+    )
+
+    # Mock HTTP transport for Headcount Labs so zero external network calls occur
+    def _hcl_mock_handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v1/jobs"
+        now_iso = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+        posted_iso = (datetime.now(UTC) - timedelta(days=4)).isoformat().replace("+00:00", "Z")
+        rows = []
+        for idx in range(6):
+            rows.append(
+                {
+                    "job_id": f"int-hcl-{idx + 1}",
+                    "currentness": "current",
+                    "stale": False,
+                    "employer_name": {"state": "known", "value": f"AustinCorp {idx + 1}"},
+                    "title": {"state": "known", "value": "Software Engineer"},
+                    "description": {
+                        "state": "known",
+                        "value": {
+                            "text": (
+                                f"CONFIDENTIAL EMPLOYER DESCRIPTION #{idx + 1}: Build Python, "
+                                "TypeScript, PostgreSQL and AWS systems."
+                            )
+                        },
+                    },
+                    "locations": [
+                        {
+                            "state": "known",
+                            "value": {"city": "Austin", "region": "TX", "country": "US"},
+                        }
+                    ],
+                    "job_first_seen_at": now_iso,
+                    "job_updated_at": now_iso,
+                    "postings": [
+                        {
+                            "posting_id": f"p-{idx + 1}",
+                            "source": "greenhouse",
+                            "source_posting_id": f"gh-{idx + 1}",
+                            "posting_status": "listed",
+                            "posting_url": {
+                                "state": "known",
+                                "value": f"https://boards.example.com/austincorp/{idx + 1}",
+                            },
+                            "location": {
+                                "state": "known",
+                                "value": {"city": "Austin", "region": "TX", "country": "US"},
+                            },
+                            "money": [
+                                {
+                                    "kind": "range",
+                                    "min_cents": (135000 + idx * 5000) * 100,
+                                    "max_cents": (165000 + idx * 5000) * 100,
+                                    "currency": "USD",
+                                    "period": "year",
+                                    "amount_status": {"min": "ok", "max": "ok"},
+                                }
+                            ],
+                            "source_posted_at": posted_iso,
+                            "first_seen_at": now_iso,
+                            "last_completed_fetch_at": now_iso,
+                        }
+                    ],
+                }
+            )
+        return httpx.Response(
+            200,
+            headers={"X-Data-Records-Remaining": "99994", "X-Data-Requests-Remaining": "999"},
+            json={"data": rows, "next_cursor": None, "snapshot_watermark": now_iso},
+        )
+
+    mock_http_client = httpx.AsyncClient(transport=httpx.MockTransport(_hcl_mock_handler))
+    monkeypatch.setattr(
+        "scout.worker.runner.build_jobs_provider",
+        lambda mode, settings, live_provider=None: (
+            HeadcountLabsJobsProvider(settings=settings, client=mock_http_client)
+            if mode == "live_research" and live_provider == "headcount_labs"
+            else (_ for _ in ()).throw(AssertionError(f"Unexpected provider {mode}/{live_provider}"))
+        ),
+    )
+    monkeypatch.setattr(
+        "scout.worker.runner.build_model_client",
+        lambda mode, settings: ScriptedScoutModel(),
+    )
+
+    try:
+        # Publish worker readiness heartbeat (API has no secrets, reads readiness from heartbeat)
+        async with db.session() as sess:
+            prof = await create_profile_direct(
+                sess, "owner", "LocalOwnerPassword!2026", is_owner=True
+            )
+            sess_row, raw_tok = await create_session(sess, prof.id)
+            await upsert_worker_heartbeat(
+                sess,
+                worker_id="hcl-worker-1",
+                active_jobs=0,
+                metadata={
+                    "live_credentials_configured": worker_settings.live_credentials_configured,
+                    "live_llm_credentials_configured": worker_settings.llm_credentials_configured,
+                    "live_provider_readiness": worker_settings.live_provider_readiness(),
+                    "live_default_provider": worker_settings.scout_default_live_provider,
+                    "live_llm_provider": worker_settings.resolved_llm_provider,
+                    "live_model_id": worker_settings.active_live_model_id,
+                },
+            )
+            await sess.commit()
+
+        app = create_app(settings=api_settings, db=db)
+        transport = httpx.ASGITransport(app=app)
+        headers = {"X-Scout-CSRF": sess_row.csrf_token}
+        async with httpx.AsyncClient(
+            transport=transport,
+            base_url="http://127.0.0.1:8000",
+            cookies={"scout_session": raw_tok},
+        ) as client:
+            # 1. Public config exposes per-provider readiness and zero secrets
+            cfg = (await client.get("/api/v1/config")).json()
+            assert "jc_live_" not in str(cfg)
+            assert cfg["modes"]["live_research"]["providers"]["adzuna"]["ready"] is False
+            assert cfg["modes"]["live_research"]["providers"]["headcount_labs"]["ready"] is True
+
+            # 2. Requesting Adzuna when only Headcount Labs is ready fails visibly (NO auto-switch!)
+            r_adz = await client.post(
+                "/api/v1/runs",
+                headers=headers,
+                json={
+                    "request_text": "Software Engineer, Austin, Texas",
+                    "mode": "live_research",
+                    "live_provider": "adzuna",
+                    "live_disclosure_acknowledged": True,
+                },
+            )
+            assert r_adz.status_code == 400
+            assert r_adz.json()["error_code"] == "live_credentials_missing"
+            assert "ADZUNA_APP_ID" in r_adz.json()["message"]
+
+            # 3. Create ambiguous live Headcount Labs run -> pauses -> resumes -> completes!
+            r_create = await client.post(
+                "/api/v1/runs",
+                headers=headers,
+                json={
+                    "request_text": "Engineer, Texas",
+                    "mode": "live_research",
+                    "live_provider": "headcount_labs",
+                    "live_disclosure_acknowledged": True,
+                },
+            )
+            assert r_create.status_code == 202
+            run_id = r_create.json()["run_id"]
+            assert r_create.json()["live_provider"] == "headcount_labs"
+
+            worker = ScoutWorker(db=db, settings=worker_settings, worker_id="hcl-worker-1")
+            assert await _run_until_settled(worker) == 1
+
+            paused = (await client.get(f"/api/v1/runs/{run_id}")).json()
+            assert paused["status"] == "awaiting_answers"
+            assert paused["live_provider"] == "headcount_labs"
+
+            r_res = await client.post(
+                f"/api/v1/runs/{run_id}/resume",
+                headers=headers,
+                json={
+                    "expected_version": paused["version"],
+                    "interrupt_id": paused["pending_interrupt_id"],
+                    "answers": {
+                        "role_discipline": "Software engineering",
+                        "location_scope": "Austin",
+                    },
+                },
+            )
+            assert r_res.status_code == 202
+            assert await _run_until_settled(worker) == 1
+
+            done = (await client.get(f"/api/v1/runs/{run_id}")).json()
+            assert done["status"] == "completed"
+            assert done["live_provider"] == "headcount_labs"
+            brief = done["latest_brief"]
+            assert brief["metadata"]["provider_id"] == "headcount_labs"
+            assert brief["scope"]["source_name"] == "Headcount Labs Jobs API"
+            assert brief["metadata"]["provider_attribution"] == HEADCOUNT_LABS_ATTRIBUTION
+
+            # 4. Human correction v2 MUST preserve HEADCOUNT_LABS_CONTRACT & ODbL attribution!
+            target_pid = next(
+                pid
+                for pid, p in brief["evidence"]["postings"].items()
+                if p["inclusion_status"] == "included"
+            )
+            r_v2 = await client.post(
+                f"/api/v1/runs/{run_id}/revisions",
+                headers=headers,
+                json={
+                    "base_revision_number": 1,
+                    "corrections": [
+                        {
+                            "posting_id": target_pid,
+                            "override_inclusion": "excluded",
+                            "source_reference": "P001",
+                            "reason": "Verified filled role on live client check.",
+                        }
+                    ],
+                },
+            )
+            assert r_v2.status_code == 201
+            v2_brief = r_v2.json()
+            assert v2_brief["metadata"]["provider_id"] == "headcount_labs"
+            assert v2_brief["metadata"]["provider_attribution"] == HEADCOUNT_LABS_ATTRIBUTION
+
+            # 5. Approve v2 and verify client_handoff omits employer-owned raw description text
+            assert (
+                await client.post(
+                    f"/api/v1/runs/{run_id}/revisions/2/approve", headers=headers, json={}
+                )
+            ).status_code == 200
+            r_md = await client.get(
+                f"/api/v1/runs/{run_id}/revisions/2/export?audience=client_handoff&format=markdown"
+            )
+            assert r_md.status_code == 200
+            assert "CONFIDENTIAL EMPLOYER DESCRIPTION" not in r_md.text
+            assert HEADCOUNT_LABS_ATTRIBUTION in r_md.text
+
+            # 6. Duplicate inherits live_provider="headcount_labs"
+            r_dup = await client.post(
+                f"/api/v1/runs/{run_id}/duplicate",
+                headers=headers,
+                json={"live_disclosure_acknowledged": True},
+            )
+            assert r_dup.status_code == 202
+            assert r_dup.json()["live_provider"] == "headcount_labs"
+
+            # 7. Legacy live run without live_provider in constraints_json defaults to Adzuna
+            async with db.session() as sess:
+                legacy_run = RunRow(
+                    id="legacy-live-run-1",
+                    profile_id=prof.id,
+                    thread_id="thr_legacy_live_1",
+                    graph_version="1.0.0",
+                    title="Legacy Live Run",
+                    request_text="Data Analyst, Bangalore",
+                    constraints_json={"seniority": "any", "work_mode": "any"},
+                    mode="live_research",
+                    status="completed",
+                    current_stage="completed",
+                )
+                sess.add(legacy_run)
+                await sess.commit()
+            r_legacy = await client.get("/api/v1/runs/legacy-live-run-1")
+            assert r_legacy.status_code == 200
+            assert r_legacy.json()["live_provider"] == "adzuna"
+    finally:
+        await mock_http_client.aclose()

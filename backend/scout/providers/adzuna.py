@@ -115,7 +115,10 @@ class AdzunaJobsProvider:
         page: int,
         page_size: int,
         query_fingerprint: str,
+        cursor: str | None = None,
+        as_of: datetime | None = None,
     ) -> SearchPageResult:
+        _ = cursor, as_of  # Adzuna uses page numbers and relative max_days_old
         country_code = country.lower()
         if country_code not in self.contract.supported_countries:
             raise ValueError(f"Country '{country}' is not supported by Adzuna provider contract.")

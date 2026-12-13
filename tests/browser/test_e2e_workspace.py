@@ -127,7 +127,18 @@ def test_playwright_both_journeys_evidence_correction_mobile_and_a11y() -> None:
                 timeout=10_000
             )
 
-            # 2. Journey 1: Data Analyst, Bangalore (clear path)
+            # 2. Verify Live Research provider selector & chosen destination disclosure (zero network calls)
+            page.get_by_role("radio", name="Live Research").click()
+            page.locator("button[data-live-provider='adzuna']").wait_for(timeout=5_000)
+            page.locator("button[data-live-provider='headcount_labs']").click()
+            page.get_by_text("Live Research outbound disclosure · Headcount Labs Jobs API").wait_for(
+                timeout=5_000
+            )
+            page.get_by_text("https://api.headcountlabs.com/v1/jobs").wait_for(timeout=5_000)
+            page.get_by_text("100,000 returned records/UTC month").wait_for(timeout=5_000)
+            page.get_by_role("radio", name="Offline Demo").click()
+
+            # 3. Journey 1: Data Analyst, Bangalore (clear path)
             page.get_by_role("button", name="Data Analyst, Bangalore").click()
             page.get_by_role("button", name="Research market").click()
             page.get_by_role("heading", name="Data Analyst — Bengaluru, India").wait_for(

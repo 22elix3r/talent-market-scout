@@ -9,6 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 CountryCode = Literal["in", "us", "gb", "ca", "au"]
 CurrencyCode = Literal["INR", "USD", "GBP", "CAD", "AUD"]
+LiveJobsProviderId = Literal["adzuna", "headcount_labs"]
+StructuredPayPeriod = Literal["annual", "monthly", "hourly", "daily", "weekly", "unknown"]
 
 
 class MarketProfile(BaseModel):
@@ -63,14 +65,21 @@ class RawPosting(BaseModel):
     location_display_name: str | None = None
     location_area: list[str] = Field(default_factory=list)
     created_at: datetime | None = None
+    first_seen_at: datetime | None = None
+    updated_at: datetime | None = None
     description_snippet: str = ""
     salary_min: float | None = None
     salary_max: float | None = None
     salary_is_predicted: bool | int | str | None = None
     currency: str | None = None
+    pay_period: StructuredPayPeriod | None = None
     contract_type: str | None = None
     contract_time: str | None = None
     category_label: str | None = None
+    source_posting_id: str | None = None
+    source_vendor: str | None = None
+    source_attribution_text: str | None = None
+    source_attribution_url: str | None = None
     query_fingerprint: str = ""
     query_variant: str = ""
     page_number: int = 1
@@ -96,6 +105,8 @@ class NormalizedPosting(BaseModel):
     location_area: list[str] = Field(default_factory=list)
     country_code: str
     created_at_utc: datetime | None = None
+    first_seen_at_utc: datetime | None = None
+    updated_at_utc: datetime | None = None
     snippet_raw: str = ""
     snippet_sanitized: str = ""
     snippet_fingerprint: str = ""
@@ -103,6 +114,11 @@ class NormalizedPosting(BaseModel):
     salary_max: float | None = None
     salary_is_predicted: bool = False
     currency: str | None = None
+    pay_period: StructuredPayPeriod | None = None
+    source_posting_id: str | None = None
+    source_vendor: str | None = None
+    source_attribution_text: str | None = None
+    source_attribution_url: str | None = None
     work_mode_detected: Literal["remote", "hybrid", "onsite", "unspecified"] = "unspecified"
     seniority_detected: str | None = None
     query_fingerprint: str = ""
@@ -132,6 +148,9 @@ class SearchPageResult(BaseModel):
     invalid_row_count: int = 0
     quarantined_fields: list[str] = Field(default_factory=list)
     has_more_pages: bool = False
+    next_cursor: str | None = None
+    snapshot_watermark: str | None = None
+    quota_telemetry: dict[str, object] = Field(default_factory=dict)
     http_status: int = 200
     latency_ms: int = 0
     retries_used: int = 0
@@ -148,6 +167,7 @@ class QueryAttemptRecord(BaseModel):
 
     call_id: str
     fingerprint: str
+    provider: str = ""
     round_index: int
     country: str
     query: str
@@ -162,6 +182,10 @@ class QueryAttemptRecord(BaseModel):
     new_unique_count: int = 0
     total_reported_count: int | None = None
     has_more_pages: bool = False
+    cursor_used: str | None = None
+    next_cursor: str | None = None
+    snapshot_watermark: str | None = None
+    quota_telemetry: dict[str, object] = Field(default_factory=dict)
     latency_ms: int = 0
     retries_used: int = 0
     error_detail: str | None = None

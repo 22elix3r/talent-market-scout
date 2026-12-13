@@ -657,3 +657,33 @@ async def test_compare_trailing_30d_guardrail_for_sub_30d_windows() -> None:
     assert "window)" not in rec30_30_30.left_display
     assert "window)" not in rec30_30_30.right_display
 
+
+def test_compensation_regex_ignores_prose_substrings_and_parses_real_formats() -> None:
+    """Prose like 'doctors, patients' ('rs, pa') or '5 credits' must never crash or match pay."""
+    from scout.analysis.compensation import parse_pay_mention_from_text
+
+    non_pay_texts = [
+        "Labcorp is a global leader in laboratory services for doctors, patients and hospitals.",
+        "Collaborate with partners, parents, and 5 critical engineering teams across 3 years.",
+        "Earn 10 credits per semester while working with 2 cross-functional squads.",
+        "Manage vendorrs, pm tools, and 4 years 5 months of experience in analytics.",
+        "Requires 2-3 years of SQL and Python experience with stakeholders, partners.",
+    ]
+    for sample in non_pay_texts:
+        assert parse_pay_mention_from_text(sample) is None, f"False pay match on: {sample!r}"
+
+    # Verify legitimate INR & USD formats continue to parse accurately
+    inr_ann = parse_pay_mention_from_text("Compensation: Rs. 12,00,000 - 18,00,000 p.a.")
+    assert inr_ann is not None and inr_ann.currency == "INR" and inr_ann.period == "annual"
+    assert inr_ann.amount_min == 1_200_000.0 and inr_ann.amount_max == 1_800_000.0
+
+    inr_lpa = parse_pay_mention_from_text("Package: ₹10 to 14 LPA annual base")
+    assert inr_lpa is not None and inr_lpa.amount_min == 1_000_000.0 and inr_lpa.amount_max == 1_400_000.0
+
+    inr_mo = parse_pay_mention_from_text("Stipend Rs. 80,000 per month")
+    assert inr_mo is not None and inr_mo.period == "monthly" and inr_mo.amount_min == 80_000.0
+
+    usd_yr = parse_pay_mention_from_text("Base salary: $130k - $160k per year")
+    assert usd_yr is not None and usd_yr.currency == "USD" and usd_yr.amount_min == 130_000.0 and usd_yr.amount_max == 160_000.0
+
+

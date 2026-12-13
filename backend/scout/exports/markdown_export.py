@@ -239,15 +239,30 @@ def render_brief_markdown(
     included_sources = [p for p in b.evidence.postings.values() if p.inclusion_status == "included"]
     lines.extend(["", "## Sources & Attribution", ""])
     lines.append(f"- {b.metadata.provider_attribution} ({b.metadata.provider_attribution_url})")
+    extra_attributions: list[str] = []
+    seen_attr: set[str] = set()
+    for src in included_sources:
+        if src.source_attribution_text:
+            attr_line = (
+                f"{src.source_attribution_text} ({src.source_attribution_url})"
+                if src.source_attribution_url
+                else src.source_attribution_text
+            )
+            if attr_line not in seen_attr:
+                seen_attr.add(attr_line)
+                extra_attributions.append(attr_line)
+    for attr_line in extra_attributions:
+        lines.append(f"- Source attribution: {attr_line}")
     lines.append(
         f"- Sampled postings ({len(included_sources)} relevant; showing up to 15 compact citations):"
     )
     for src in included_sources[:15]:
         emp_lbl = src.employer or "Employer not disclosed"
         pay_lbl = f" · {src.original_pay_display}" if src.original_pay_display else ""
+        vendor_lbl = f" · via {src.source_vendor}" if src.source_vendor else ""
         link_lbl = f" — [Listing]({src.redirect_url})" if src.redirect_url else ""
         lines.append(
-            f"  - `{src.ref_code}` **{src.title}** ({emp_lbl}, {src.location or b.scope.normalized_location}{pay_lbl}){link_lbl}"
+            f"  - `{src.ref_code}` **{src.title}** ({emp_lbl}, {src.location or b.scope.normalized_location}{pay_lbl}{vendor_lbl}){link_lbl}"
         )
     lines.append("")
 

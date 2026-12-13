@@ -46,6 +46,7 @@ export interface BriefMetadata {
   prompt_version: string;
   model_id: string;
   taxonomy_version: string;
+  provider_id?: string | null;
   provider_contract_version: string;
   calculator_version: string;
   renderer_version: string;
@@ -174,6 +175,7 @@ export interface CreateRunRequest {
   lookback_days?: number | null;
   review_plan_before_search?: boolean | null;
   mode?: "offline_demo" | "live_research";
+  live_provider?: "adzuna" | "headcount_labs" | null;
   live_disclosure_acknowledged?: boolean;
   idempotency_key?: string | null;
   title?: string | null;
@@ -242,6 +244,7 @@ export interface DuplicateRunRequest {
   lookback_days?: number | null;
   review_plan_before_search?: boolean | null;
   mode?: "offline_demo" | "live_research" | null;
+  live_provider?: "adzuna" | "headcount_labs" | null;
   live_disclosure_acknowledged?: boolean;
 }
 
@@ -286,7 +289,13 @@ export interface EvidencePosting {
   employer?: string | null;
   location?: string | null;
   created_at_utc?: string | null;
+  first_seen_at_utc?: string | null;
+  updated_at_utc?: string | null;
   redirect_url?: string | null;
+  source_vendor?: string | null;
+  source_posting_id?: string | null;
+  source_attribution_text?: string | null;
+  source_attribution_url?: string | null;
   inclusion_status: "included" | "excluded" | "uncertain" | "duplicate" | "unprocessed";
   inclusion_reason: string;
   query_variant?: string;
@@ -452,6 +461,7 @@ export interface RunDetailResponse {
   request_text: string;
   constraints: Record<string, unknown>;
   mode: "offline_demo" | "live_research";
+  live_provider?: "adzuna" | "headcount_labs" | null;
   status: "queued" | "running" | "awaiting_answers" | "awaiting_approval" | "completed" | "partial" | "insufficient_evidence" | "retryable_error" | "failed" | "cancelled" | "expired";
   pinned: boolean;
   version: number;
@@ -515,6 +525,7 @@ export interface RunNotes {
   client_redaction_applied?: boolean;
   execution_trace?: string[];
   search_attempts?: Record<string, unknown>[];
+  provider_quota_telemetry?: Record<string, unknown> | null;
 }
 
 export interface RunSummaryResponse {
@@ -526,6 +537,7 @@ export interface RunSummaryResponse {
   normalized_location?: string | null;
   country_code?: string | null;
   mode: "offline_demo" | "live_research";
+  live_provider?: "adzuna" | "headcount_labs" | null;
   status: "queued" | "running" | "awaiting_answers" | "awaiting_approval" | "completed" | "partial" | "insufficient_evidence" | "retryable_error" | "failed" | "cancelled" | "expired";
   pinned?: boolean;
   version: number;

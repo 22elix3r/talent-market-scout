@@ -1851,6 +1851,17 @@
             "type": "string",
             "title": "Taxonomy Version"
           },
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Id"
+          },
           "provider_contract_version": {
             "type": "string",
             "title": "Provider Contract Version"
@@ -2751,6 +2762,21 @@
             "title": "Mode",
             "default": "offline_demo"
           },
+          "live_provider": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "adzuna",
+                  "headcount_labs"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Provider"
+          },
           "live_disclosure_acknowledged": {
             "type": "boolean",
             "title": "Live Disclosure Acknowledged",
@@ -3236,6 +3262,21 @@
             ],
             "title": "Mode"
           },
+          "live_provider": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "adzuna",
+                  "headcount_labs"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Provider"
+          },
           "live_disclosure_acknowledged": {
             "type": "boolean",
             "title": "Live Disclosure Acknowledged",
@@ -3505,6 +3546,30 @@
             ],
             "title": "Created At Utc"
           },
+          "first_seen_at_utc": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Seen At Utc"
+          },
+          "updated_at_utc": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At Utc"
+          },
           "redirect_url": {
             "anyOf": [
               {
@@ -3515,6 +3580,50 @@
               }
             ],
             "title": "Redirect Url"
+          },
+          "source_vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Vendor"
+          },
+          "source_posting_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Posting Id"
+          },
+          "source_attribution_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Attribution Text"
+          },
+          "source_attribution_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Attribution Url"
           },
           "inclusion_status": {
             "type": "string",
@@ -4611,6 +4720,21 @@
             ],
             "title": "Mode"
           },
+          "live_provider": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "adzuna",
+                  "headcount_labs"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Provider"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -5032,6 +5156,18 @@
             },
             "type": "array",
             "title": "Search Attempts"
+          },
+          "provider_quota_telemetry": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Quota Telemetry"
           }
         },
         "additionalProperties": false,
@@ -5118,6 +5254,21 @@
               "live_research"
             ],
             "title": "Mode"
+          },
+          "live_provider": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "adzuna",
+                  "headcount_labs"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Provider"
           },
           "status": {
             "type": "string",

@@ -49,6 +49,28 @@ export class ScoutApiError extends Error {
   }
 }
 
+export type LiveJobsProviderId = "adzuna" | "headcount_labs";
+
+export interface LiveProviderDestinationInfo {
+  provider_id?: string;
+  provider: string;
+  endpoint: string;
+  fields_sent: string[];
+  attribution?: string;
+  attribution_url?: string;
+  rate_limits?: string;
+  license_note?: string;
+}
+
+export interface LiveProviderConfigInfo {
+  provider_id: LiveJobsProviderId;
+  display_name: string;
+  credentials_configured: boolean;
+  ready: boolean;
+  required_env_vars: string[];
+  destination: LiveProviderDestinationInfo;
+}
+
 export interface PublicConfigResponse {
   default_mode: "offline_demo" | "live_research";
   supported_markets: { code: string; name: string; default_currency: string }[];
@@ -63,16 +85,15 @@ export interface PublicConfigResponse {
     live_research: {
       enabled: boolean;
       credentials_configured: boolean;
+      llm_credentials_configured?: boolean;
       ready: boolean;
+      default_live_provider?: LiveJobsProviderId;
       llm_provider?: "gemini" | "anthropic" | "openai" | "groq";
       model_id: string;
       fallback_model_id?: string | null;
-      destinations: {
-        provider: string;
-        endpoint: string;
-        fields_sent: string[];
-        attribution?: string;
-      }[];
+      llm_destination?: LiveProviderDestinationInfo;
+      providers?: Partial<Record<LiveJobsProviderId, LiveProviderConfigInfo>>;
+      destinations: LiveProviderDestinationInfo[];
       limits: {
         max_rows_per_run: number;
         max_model_calls_per_run: number;

@@ -121,6 +121,11 @@ def owner_recover(
 def cli_run(
     request_text: str = typer.Argument(..., help="Hiring request, e.g. 'Data Analyst, Bangalore'."),
     mode: str = typer.Option("offline_demo", help="Execution mode: offline_demo or live_research."),
+    provider: str | None = typer.Option(
+        None,
+        "--provider",
+        help="Live jobs provider when mode=live_research: adzuna or headcount_labs.",
+    ),
     review: bool = typer.Option(
         False, "--review", help="Pause for search plan review before fetching."
     ),
@@ -137,7 +142,12 @@ def cli_run(
 
     async def _execute() -> MarketBrief:
         settings = get_settings()
-        provider = build_jobs_provider(mode, settings)
+        live_provider = (
+            (provider or settings.scout_default_live_provider)
+            if mode == "live_research"
+            else None
+        )
+        jobs_provider = build_jobs_provider(mode, settings, live_provider=live_provider)
         model = build_model_client(mode, settings)
         graph = build_scout_graph(checkpointer=MemorySaver())
 
@@ -145,7 +155,7 @@ def cli_run(
             console.print(f"[dim][{stage}][/dim] {message}")
 
         deps = GraphRuntimeDeps(
-            provider=provider,
+            provider=jobs_provider,
             model=model,
             settings=settings,
             emit_event=_print_stage,
@@ -154,16 +164,20 @@ def cli_run(
         thread_id = f"thr_{run_id}"
         cfg: dict[str, Any] = {"configurable": {"thread_id": thread_id, "deps": deps}}
 
+        constraints_map: dict[str, Any] = {
+            "currency": currency,
+            "seniority": seniority,
+            "work_mode": work_mode,
+        }
+        if live_provider is not None:
+            constraints_map["live_provider"] = live_provider
+
         init_state = make_initial_state(
             run_id=run_id,
             profile_id="cli-local",
             request_text=request_text,
             mode=mode,
-            constraints={
-                "currency": currency,
-                "seniority": seniority,
-                "work_mode": work_mode,
-            },
+            constraints=constraints_map,
             review_plan_before_search=review,
         )
         result = await graph.ainvoke(init_state, config=cfg)
@@ -346,7 +360,9 @@ def doctor() -> None:
             "Default mode",
             "[green]OK[/green]",
             f"{settings.scout_default_mode} (live enabled={settings.scout_allow_live_research}, "
-            f"keys configured={settings.live_credentials_configured})",
+            f"default_live_provider={settings.scout_default_live_provider}, "
+            f"llm_ready={settings.llm_credentials_configured}, "
+            f"providers={settings.live_provider_readiness()})",
         )
         table.add_row(
             "Static UI build",

@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from scout.contracts.brief import MarketBrief, RunMode
 from scout.contracts.graph_io import ClarifyingQuestion, PlanEdit, SearchPlan
-from scout.contracts.provider import CurrencyCode
+from scout.contracts.provider import CurrencyCode, LiveJobsProviderId
 
 RunStatus = Literal[
     "queued",
@@ -83,6 +83,7 @@ class CreateRunRequest(BaseModel):
     lookback_days: int | None = Field(default=None, ge=1, le=60)
     review_plan_before_search: bool | None = None
     mode: RunMode = "offline_demo"
+    live_provider: LiveJobsProviderId | None = None
     live_disclosure_acknowledged: bool = False
     idempotency_key: str | None = Field(default=None, max_length=128)
     title: str | None = Field(default=None, max_length=140)
@@ -102,6 +103,7 @@ class DuplicateRunRequest(BaseModel):
     lookback_days: int | None = Field(default=None, ge=1, le=60)
     review_plan_before_search: bool | None = None
     mode: RunMode | None = None
+    live_provider: LiveJobsProviderId | None = None
     live_disclosure_acknowledged: bool = False
 
 
@@ -176,6 +178,7 @@ class RunSummaryResponse(BaseModel):
     normalized_location: str | None = None
     country_code: str | None = None
     mode: RunMode
+    live_provider: LiveJobsProviderId | None = None
     status: RunStatus
     pinned: bool = False
     version: int
@@ -209,6 +212,7 @@ class RunDetailResponse(BaseModel):
     request_text: str
     constraints: dict[str, object]
     mode: RunMode
+    live_provider: LiveJobsProviderId | None = None
     status: RunStatus
     pinned: bool
     version: int

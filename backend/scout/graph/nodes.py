@@ -31,6 +31,7 @@ from scout.providers.base import (
     ProviderAuthError,
     ProviderCircuitOpenError,
     ProviderOutageError,
+    ProviderQuotaExceededError,
     ProviderRateLimitError,
 )
 from scout.providers.llm import StageUsage
@@ -579,6 +580,7 @@ async def select_search_node(state: ScoutState, config: RunnableConfig) -> dict[
                 "node_trace": ["select_search"],
             }
 
+        provider_id = deps.provider.contract.provider_id
         validated_args, rejection_reason = validate_tool_call_against_plan(
             tool_name=proposal.tool_name,
             raw_args=proposal.args,
@@ -588,9 +590,10 @@ async def select_search_node(state: ScoutState, config: RunnableConfig) -> dict[
             attempted_fingerprints=attempted_fps,
             provider_calls_used=provider_calls_used,
             max_provider_calls=plan.max_provider_calls,
+            provider_id=provider_id,
         )
         if validated_args is not None:
-            fp = query_fingerprint(validated_args)
+            fp = query_fingerprint(validated_args, provider_id=provider_id)
             return {
                 "pending_tool_call": {
                     "call_id": proposal.call_id,
@@ -677,6 +680,8 @@ async def execute_search_node(state: ScoutState, config: RunnableConfig) -> dict
     fp = str(pending["fingerprint"])
     args = SearchToolArgs.model_validate(pending["args"])
     round_index = int(state.get("expansions", 0))
+    provider_id = deps.provider.contract.provider_id
+    as_of = datetime.fromisoformat(state["as_of"]) if state.get("as_of") else datetime.now(UTC)
 
     # Idempotency check across crash/restart: never reissue a recorded successful live search call!
     cached_attempt = (
@@ -703,17 +708,59 @@ async def execute_search_node(state: ScoutState, config: RunnableConfig) -> dict
             "node_trace": ["execute_search"],
         }
 
-    await _emit(
-        deps,
-        "execute_search",
-        f"Searching {args.location} for '{args.query}' (page {args.page}, last {args.max_days_old}d)…",
-        {"query": args.query, "location": args.location, "page": args.page},
-    )
+    # Respect approved max_rows_per_run bound even across retries/resumes
+    req = state.get("request") or {}
+    max_rows = int(req.get("max_rows_per_run") or deps.settings.scout_max_rows_per_run)
+    raw_rows_so_far = int(state.get("raw_rows_fetched", 0))
+    remaining_rows = max(0, max_rows - raw_rows_so_far)
+    if remaining_rows == 0:
+        await _emit(
+            deps,
+            "execute_search",
+            f"Row cap reached ({raw_rows_so_far}/{max_rows}); skipping additional provider fetch.",
+        )
+        return {
+            "pending_tool_call": None,
+            "search_exhausted": True,
+            "last_page_has_more": False,
+            "node_trace": ["execute_search"],
+        }
+    effective_page_size = min(args.page_size, remaining_rows)
 
     search_log = list(state.get("search_log") or [])
     attempted_fps = list(state.get("attempted_fingerprints") or [])
     if fp not in attempted_fps:
         attempted_fps.append(fp)
+
+    # Resolve cursor from prior page in search_log for cursor-paginated providers (e.g. Headcount Labs)
+    prior_cursor: str | None = None
+    if args.page > 1:
+        for entry in reversed(search_log):
+            entry_provider = str(entry.get("provider") or provider_id)
+            if (
+                entry_provider == provider_id
+                and str(entry.get("query", "")).strip().lower() == args.query.strip().lower()
+                and int(entry.get("max_days_old", 0)) == args.max_days_old
+                and int(entry.get("page", 0)) == args.page - 1
+                and entry.get("status") == "ok"
+            ):
+                nc = entry.get("next_cursor")
+                if isinstance(nc, str) and nc.strip():
+                    prior_cursor = nc.strip()
+                break
+
+    await _emit(
+        deps,
+        "execute_search",
+        f"Searching {args.location} via {deps.provider.contract.display_name} for '{args.query}' "
+        f"(page {args.page}, last {args.max_days_old}d)…",
+        {
+            "provider": provider_id,
+            "query": args.query,
+            "location": args.location,
+            "page": args.page,
+        },
+    )
 
     pages_fetched = int(state.get("pages_fetched", 0))
     failed_pages = int(state.get("failed_pages", 0))
@@ -725,26 +772,30 @@ async def execute_search_node(state: ScoutState, config: RunnableConfig) -> dict
             location=args.location,
             max_days_old=args.max_days_old,
             page=args.page,
-            page_size=args.page_size,
+            page_size=effective_page_size,
             query_fingerprint=fp,
+            cursor=prior_cursor,
+            as_of=as_of,
         )
     except ProviderAuthError as exc:
         failed_pages += 1
         attempt_rec = QueryAttemptRecord(
             call_id=call_id,
             fingerprint=fp,
+            provider=provider_id,
             round_index=round_index,
             country=args.country,
             query=args.query,
             location=args.location,
             max_days_old=args.max_days_old,
             page=args.page,
-            page_size=args.page_size,
+            page_size=effective_page_size,
             status="fatal_error",
+            cursor_used=prior_cursor,
             error_detail=exc.message,
         )
         search_log.append(attempt_rec.model_dump(mode="json"))
-        await _emit(deps, "error", exc.message, {"error_code": exc.error_code})
+        await _emit(deps, "error", exc.message, {"error_code": exc.error_code, "provider": provider_id})
         return {
             "pending_tool_call": None,
             "search_log": search_log,
@@ -756,25 +807,86 @@ async def execute_search_node(state: ScoutState, config: RunnableConfig) -> dict
             "usage": {"provider_calls": 1},
             "node_trace": ["execute_search"],
         }
-    except (ProviderRateLimitError, ProviderOutageError, ProviderCircuitOpenError) as exc:
+    except ProviderQuotaExceededError as exc:
         failed_pages += 1
         attempt_rec = QueryAttemptRecord(
             call_id=call_id,
             fingerprint=fp,
+            provider=provider_id,
             round_index=round_index,
             country=args.country,
             query=args.query,
             location=args.location,
             max_days_old=args.max_days_old,
             page=args.page,
-            page_size=args.page_size,
+            page_size=effective_page_size,
+            status="fatal_error",
+            cursor_used=prior_cursor,
+            quota_telemetry=dict(exc.quota_telemetry),
+            error_detail=exc.message,
+        )
+        search_log.append(attempt_rec.model_dump(mode="json"))
+        if pages_fetched == 0:
+            await _emit(
+                deps,
+                "error",
+                exc.message,
+                {"error_code": exc.error_code, "provider": provider_id},
+            )
+            return {
+                "pending_tool_call": None,
+                "search_log": search_log,
+                "attempted_fingerprints": attempted_fps,
+                "failed_pages": failed_pages,
+                "outcome": "failed",
+                "outcome_detail": exc.message,
+                "last_search_error": {"error_code": exc.error_code, "message": exc.message},
+                "usage": {"provider_calls": 1},
+                "node_trace": ["execute_search"],
+            }
+        warn = (
+            f"Search page {args.page} for '{args.query}' stopped because "
+            f"{deps.provider.contract.display_name} quota was exhausted ({exc.message}); "
+            "continuing with previously verified postings (no automatic source switch)."
+        )
+        await _emit(deps, "execute_search", warn, {"error_code": exc.error_code, "provider": provider_id})
+        return {
+            "pending_tool_call": None,
+            "search_log": search_log,
+            "attempted_fingerprints": attempted_fps,
+            "failed_pages": failed_pages,
+            "search_exhausted": True,
+            "last_page_has_more": False,
+            "warnings": [warn],
+            "usage": {"provider_calls": 1},
+            "node_trace": ["execute_search"],
+        }
+    except (ProviderRateLimitError, ProviderOutageError, ProviderCircuitOpenError) as exc:
+        failed_pages += 1
+        attempt_rec = QueryAttemptRecord(
+            call_id=call_id,
+            fingerprint=fp,
+            provider=provider_id,
+            round_index=round_index,
+            country=args.country,
+            query=args.query,
+            location=args.location,
+            max_days_old=args.max_days_old,
+            page=args.page,
+            page_size=effective_page_size,
             status="retryable_error",
+            cursor_used=prior_cursor,
             error_detail=exc.message,
         )
         search_log.append(attempt_rec.model_dump(mode="json"))
         if pages_fetched == 0:
             # Total provider failure: exit to recoverable error state (NEVER empty-market brief!)
-            await _emit(deps, "retryable_error", exc.message, {"error_code": exc.error_code})
+            await _emit(
+                deps,
+                "retryable_error",
+                exc.message,
+                {"error_code": exc.error_code, "provider": provider_id},
+            )
             return {
                 "pending_tool_call": None,
                 "search_log": search_log,
@@ -810,18 +922,23 @@ async def execute_search_node(state: ScoutState, config: RunnableConfig) -> dict
     attempt_rec = QueryAttemptRecord(
         call_id=call_id,
         fingerprint=fp,
+        provider=provider_id,
         round_index=round_index,
         country=args.country,
         query=args.query,
         location=args.location,
         max_days_old=args.max_days_old,
         page=args.page,
-        page_size=args.page_size,
+        page_size=effective_page_size,
         status=status_str,  # type: ignore[arg-type]
         raw_count=raw_count,
         invalid_count=page_result.invalid_row_count,
         total_reported_count=page_result.total_reported_count,
         has_more_pages=page_result.has_more_pages,
+        cursor_used=prior_cursor,
+        next_cursor=page_result.next_cursor,
+        snapshot_watermark=page_result.snapshot_watermark,
+        quota_telemetry=dict(page_result.quota_telemetry),
         latency_ms=page_result.latency_ms,
         retries_used=page_result.retries_used,
     )

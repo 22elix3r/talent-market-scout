@@ -45,6 +45,7 @@ export function ExecutionTracePanel({
   const rn = brief.run_notes;
   const trace = rn.execution_trace || [];
   const attempts = (rn.search_attempts || []) as Array<Record<string, unknown>>;
+  const quota = (rn.provider_quota_telemetry ?? null) as Record<string, unknown> | null;
 
   return (
     <section
@@ -172,6 +173,7 @@ export function ExecutionTracePanel({
                   <thead>
                     <tr className="border-b border-[var(--hairline)] text-[var(--ink-muted)]">
                       <th className="py-2.5 px-3 font-medium">Round</th>
+                      <th className="py-2.5 px-3 font-medium">Provider</th>
                       <th className="py-2.5 px-3 font-medium">Query</th>
                       <th className="py-2.5 px-3 font-medium">Market / Location</th>
                       <th className="py-2.5 px-3 font-medium">Window</th>
@@ -187,6 +189,9 @@ export function ExecutionTracePanel({
                         <td className="py-2.5 px-3 font-mono-code text-[var(--ink-secondary)]">
                           R{String(a.round_index ?? 0)}
                         </td>
+                        <td className="py-2.5 px-3 font-mono-code text-[var(--ink-secondary)]">
+                          {String(a.provider || brief.metadata.provider_id || "—")}
+                        </td>
                         <td className="py-2.5 px-3 font-medium text-[var(--ink)]">
                           {String(a.query ?? "")}
                         </td>
@@ -198,6 +203,7 @@ export function ExecutionTracePanel({
                         </td>
                         <td className="py-2.5 px-3 font-mono-code text-[var(--ink-secondary)]">
                           p{String(a.page ?? 1)}
+                          {a.cursor_used ? " (cursor)" : ""}
                         </td>
                         <td className="py-2.5 px-3 font-mono-code text-[var(--ink-secondary)]">
                           {String(a.raw_count ?? 0)} / {String(a.new_unique_count ?? 0)} /{" "}
@@ -216,6 +222,30 @@ export function ExecutionTracePanel({
               </div>
             ) : (
               <p className="text-[var(--ink-muted)]">No search tool calls recorded for this run.</p>
+            )}
+            {quota && Object.keys(quota).length > 0 && (
+              <div className="rounded-lg bg-[var(--surface)] border border-[var(--hairline)] px-3 py-2 text-xs text-[var(--ink-secondary)] flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
+                <span className="font-medium text-[var(--ink)]">Provider quota telemetry:</span>
+                {quota.records_remaining !== undefined && (
+                  <span className="font-mono-code">
+                    records {String(quota.records_remaining)}
+                    {quota.records_limit !== undefined ? `/${String(quota.records_limit)}` : ""} rem
+                    {quota.records_window ? ` (${String(quota.records_window)})` : ""}
+                  </span>
+                )}
+                {quota.requests_remaining !== undefined && (
+                  <span className="font-mono-code">
+                    requests {String(quota.requests_remaining)}
+                    {quota.requests_limit !== undefined ? `/${String(quota.requests_limit)}` : ""}{" "}
+                    rem
+                  </span>
+                )}
+                {quota.rate_limit_remaining !== undefined && (
+                  <span className="font-mono-code">
+                    rate-limit {String(quota.rate_limit_remaining)} rem
+                  </span>
+                )}
+              </div>
             )}
           </div>
         </div>

@@ -27,8 +27,8 @@ def build_export_preview(
         redactions.extend(
             [
                 "Omitted private clarification Q&A transcripts",
-                "Omitted internal search diagnostics and exclusion breakdowns",
-                "Omitted raw third-party job ad snippet excerpts",
+                "Omitted internal search diagnostics, quota telemetry and exclusion breakdowns",
+                "Omitted employer-owned raw job description and snippet excerpts",
             ]
         )
         if brief.hiring_outlook.suppressed_in_client_view:
@@ -118,6 +118,7 @@ def project_brief_for_audience(
             "exclusion_breakdown": {},
             "execution_trace": [],
             "search_attempts": [],
+            "provider_quota_telemetry": None,
             "client_redaction_applied": True,
         }
     )

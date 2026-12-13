@@ -18,7 +18,11 @@ def compare_brief_revisions(left: MarketBrief, right: MarketBrief) -> BriefCompa
     same_currency = left.compensation.currency == right.compensation.currency
     same_window = left.scope.lookback_days_effective == right.scope.lookback_days_effective
     same_mode = left.metadata.mode == right.metadata.mode
-    same_source = left.scope.source_name == right.scope.source_name
+    same_source = left.scope.source_name == right.scope.source_name and (
+        left.metadata.provider_id is None
+        or right.metadata.provider_id is None
+        or left.metadata.provider_id == right.metadata.provider_id
+    )
 
     if not same_method:
         warnings.append(
@@ -225,6 +229,7 @@ def compare_brief_revisions(left: MarketBrief, right: MarketBrief) -> BriefCompa
             "location": left.scope.normalized_location,
             "mode": left.metadata.mode,
             "source": left.scope.source_name,
+            "provider_id": left.metadata.provider_id,
             "window_days": left.scope.lookback_days_effective,
             "relevant_count": left.demand.relevant_count,
             "currency": left.compensation.currency,
@@ -236,6 +241,7 @@ def compare_brief_revisions(left: MarketBrief, right: MarketBrief) -> BriefCompa
             "location": right.scope.normalized_location,
             "mode": right.metadata.mode,
             "source": right.scope.source_name,
+            "provider_id": right.metadata.provider_id,
             "window_days": right.scope.lookback_days_effective,
             "relevant_count": right.demand.relevant_count,
             "currency": right.compensation.currency,

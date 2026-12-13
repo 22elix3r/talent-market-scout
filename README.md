@@ -47,7 +47,24 @@ Every recruiting campaign begins with the same client questions: *What title sho
 | Mode | Default | Keys Required | Outbound Network | Behavior |
 |---|---|---|---|---|
 | **Offline Demo** | Yes | None | Zero | Runs the complete LangGraph workflow, PostgreSQL checkpoints/store, worker queue, pause/resume protocol, calculators, evidence drawer, integrity gate, JD comparator, and exports using deterministic synthetic fixtures. |
-| **Live Research** | Opt-in per run | One LLM key (`GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `GROQ_API_KEY`) + `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | Adzuna + configured LLM provider | Requires `SCOUT_ALLOW_LIVE_RESEARCH=true` and explicit per-run UI disclosure acknowledgement. Credentials are mounted in the worker container only. A live failure **never** silently switches to fixtures. |
+| **Live Research** | Opt-in per run | One LLM key (`GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `GROQ_API_KEY`) + either `ADZUNA_APP_ID`/`ADZUNA_APP_KEY` **or** `HEADCOUNT_LABS_API_KEY` | Chosen live jobs provider (Adzuna or Headcount Labs) + configured LLM provider | Requires `SCOUT_ALLOW_LIVE_RESEARCH=true`, explicit per-run live provider selection, and UI disclosure acknowledgement. Credentials are mounted in the worker container only. A live failure or quota exhaustion **never** silently switches providers or falls back to fixtures. |
+
+### Free-Account Setup for Headcount Labs (No Paid Usage Required)
+
+Headcount Labs offers a free API tier (**100,000 returned records/UTC month**, **1,000 requests/UTC day**, **1 request/second**) without enabling paid usage or entering a credit card:
+
+1. Create a free API key in the Headcount Labs dashboard (do not enable paid usage).
+2. Add these worker-only settings to your local `.env`:
+   ```dotenv
+   SCOUT_ALLOW_LIVE_RESEARCH=true
+   SCOUT_DEFAULT_LIVE_PROVIDER=headcount_labs   # optional; legacy default stays adzuna
+   HEADCOUNT_LABS_API_KEY=jc_live_...
+   SCOUT_HEADCOUNT_LABS_BASE_URL=https://api.headcountlabs.com
+   SCOUT_HEADCOUNT_LABS_MIN_INTERVAL_SEC=1.05
+   # Plus one LLM key (e.g. GEMINI_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY, or GROQ_API_KEY)
+   ```
+3. Rebuild and restart the local stack (`docker compose up -d --build api worker`), then select **Live Research → Headcount Labs Jobs API** in the UI (or pass `--mode live_research --provider headcount_labs` to `uv run scout run`).
+4. Structured job metadata is attributed under ODbL 1.0 (`https://headcountlabs.com/license/`); employer-owned raw job description text is omitted from `client_handoff` exports.
 
 Supported live LLM providers (`SCOUT_LLM_PROVIDER=auto|gemini|anthropic|openai|groq`):
 - **Google Gemini:** `gemini-2.5-flash` (`SCOUT_GEMINI_MODEL`, free-tier friendly)
@@ -171,14 +188,16 @@ uv run scout verify samples/clear/brief.json
 
 ## Supported Global Markets, Attribution & Cost Controls
 
-- **5 Qualified Adzuna Markets:**
+- **5 Qualified Markets (Adzuna & Headcount Labs):**
   - **India (`in`, default `INR` ₹):** `Bangalore → Bengaluru`, `Bombay → Mumbai`, `Gurgaon → Gurugram`, `LPA`/`crore`/`monthly` pay parsing.
   - **United States (`us`, default `USD` $):** city/state disambiguation (`Texas`, `Portland`, `Springfield`), hourly `× 2,080` full-time annualization.
   - **United Kingdom (`gb`, default `GBP` £):** London, Manchester, Edinburgh, Bristol, Cambridge, Oxford, remote UK; annual GBP parsing.
   - **Canada (`ca`, default `CAD` C$):** Toronto, Vancouver, Montreal, Ottawa, Calgary, Waterloo, remote Canada; annual CAD parsing.
   - **Australia (`au`, default `AUD` A$):** Sydney, Melbourne, Brisbane, Perth, Adelaide, remote Australia; annual AUD parsing.
   - Unqualified markets (e.g., Germany, France, Singapore, UAE, Japan, Switzerland) are blocked cleanly before any search.
-- **Provider Attribution:** Live postings are fetched via [The Adzuna API](https://www.adzuna.co.uk/) (`GET /v1/api/jobs/{country}/search/{page}`) without scraping linked employer pages. Attribution is displayed in the workspace and all JSON, Markdown, and PDF exports.
+- **Provider Attribution & Licensing:**
+  - **Adzuna:** Live postings fetched via [The Adzuna API](https://www.adzuna.co.uk/) (`GET /v1/api/jobs/{country}/search/{page}`) without scraping linked employer pages.
+  - **Headcount Labs:** Live postings fetched via [Headcount Labs API](https://headcountlabs.com/docs/openapi-reference/) (`GET /v1/jobs`, cursor-paginated, never calling detail/history endpoints). Attribution follows [ODbL 1.0 terms](https://headcountlabs.com/license/) (`Job data: Headcount Labs (https://headcountlabs.com), ODbL 1.0. Job descriptions belong to their employers. Location data © OpenStreetMap contributors and Overture Maps.`), and employer-owned raw job description text is excluded from `client_handoff` exports.
 - **Budgets & Cost Controls:** Configurable live ceilings default to `SCOUT_MAX_ROWS_PER_RUN=300`, `SCOUT_MAX_MODEL_CALLS_PER_RUN=30`, `SCOUT_MAX_RUN_COST_USD=1.50`, `SCOUT_MAX_DAILY_COST_USD=10.00`, with per-stage token/cost accounting using versioned pricing (`PRICING_VERSION=2026-12-01`).
 
 ---

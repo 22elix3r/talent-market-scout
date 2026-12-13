@@ -125,6 +125,7 @@ class Settings(BaseSettings):
     # Execution mode
     scout_default_mode: Literal["offline_demo", "live_research"] = "offline_demo"
     scout_allow_live_research: bool = False
+    scout_default_live_provider: Literal["adzuna", "headcount_labs"] = "adzuna"
 
     # Live provider credentials (worker-only at runtime)
     scout_llm_provider: Literal["auto", "gemini", "anthropic", "openai", "groq"] = "auto"
@@ -141,6 +142,9 @@ class Settings(BaseSettings):
     adzuna_app_id: SecretStr = SecretStr("")
     adzuna_app_key: SecretStr = SecretStr("")
     scout_adzuna_base_url: str = "https://api.adzuna.com"
+    headcount_labs_api_key: SecretStr = SecretStr("")
+    scout_headcount_labs_base_url: str = "https://api.headcountlabs.com"
+    scout_headcount_labs_min_interval_sec: float = 1.05
 
     # Bounded search & analysis budgets
     scout_default_target_postings: int = 40
@@ -225,14 +229,8 @@ class Settings(BaseSettings):
         return self.scout_claude_model
 
     @property
-    def live_credentials_configured(self) -> bool:
-        """True when Adzuna keys and the active LLM provider key are configured."""
-        has_adzuna = bool(
-            self.adzuna_app_id.get_secret_value().strip()
-            and self.adzuna_app_key.get_secret_value().strip()
-        )
-        if not has_adzuna:
-            return False
+    def llm_credentials_configured(self) -> bool:
+        """True when the active LLM provider API key is configured."""
         prov = self.resolved_llm_provider
         if prov == "gemini":
             return bool(self.resolved_gemini_api_key)
@@ -243,6 +241,49 @@ class Settings(BaseSettings):
         return bool(self.anthropic_api_key.get_secret_value().strip())
 
     @property
+    def adzuna_credentials_configured(self) -> bool:
+        """True when both ADZUNA_APP_ID and ADZUNA_APP_KEY are configured."""
+        return bool(
+            self.adzuna_app_id.get_secret_value().strip()
+            and self.adzuna_app_key.get_secret_value().strip()
+        )
+
+    @property
+    def headcount_labs_credentials_configured(self) -> bool:
+        """True when HEADCOUNT_LABS_API_KEY is configured."""
+        return bool(self.headcount_labs_api_key.get_secret_value().strip())
+
+    def provider_credentials_configured(self, provider_id: str) -> bool:
+        """Return whether credentials exist for a specific live jobs provider."""
+        if provider_id == "adzuna":
+            return self.adzuna_credentials_configured
+        if provider_id == "headcount_labs":
+            return self.headcount_labs_credentials_configured
+        return False
+
+    def live_provider_readiness(self) -> dict[str, bool]:
+        """Per-provider worker credential readiness (booleans only, zero secrets)."""
+        return {
+            "adzuna": self.adzuna_credentials_configured,
+            "headcount_labs": self.headcount_labs_credentials_configured,
+        }
+
+    @property
+    def live_credentials_configured(self) -> bool:
+        """True when the active LLM key and at least one live jobs provider are configured."""
+        return self.llm_credentials_configured and (
+            self.adzuna_credentials_configured or self.headcount_labs_credentials_configured
+        )
+
+    def live_research_ready_for(self, provider_id: str) -> bool:
+        """True only when live mode is enabled AND both LLM and chosen jobs provider keys exist."""
+        return (
+            self.scout_allow_live_research
+            and self.llm_credentials_configured
+            and self.provider_credentials_configured(provider_id)
+        )
+
+    @property
     def live_research_ready(self) -> bool:
         """True only when live mode is explicitly enabled AND keys exist."""
         return self.scout_allow_live_research and self.live_credentials_configured
@@ -250,12 +291,20 @@ class Settings(BaseSettings):
     def public_outbound_disclosure(
         self,
         worker_live_ready: bool | None = None,
+        worker_llm_ready: bool | None = None,
+        worker_provider_readiness: dict[str, bool] | None = None,
+        worker_default_live_provider: str | None = None,
         worker_llm_provider: str | None = None,
         worker_model_id: str | None = None,
     ) -> dict[str, object]:
         """Describe outbound destinations and fields sent in live mode (no secrets)."""
         provider_kind = worker_llm_provider or self.resolved_llm_provider
         model_id = worker_model_id or self.active_live_model_id
+        default_live_provider = (
+            worker_default_live_provider
+            if worker_default_live_provider in {"adzuna", "headcount_labs"}
+            else self.scout_default_live_provider
+        )
         llm_fields = [
             "minimized_hiring_request_without_contact_pii",
             "clarification_answers",
@@ -285,10 +334,100 @@ class Settings(BaseSettings):
             },
         }
         llm_dest = llm_dest_map.get(provider_kind, llm_dest_map["anthropic"])
+        llm_ready = (
+            bool(worker_llm_ready)
+            if worker_llm_ready is not None
+            else (
+                bool(worker_live_ready)
+                if worker_live_ready is not None and worker_provider_readiness is None
+                else self.llm_credentials_configured
+            )
+        )
+        if worker_provider_readiness is not None:
+            adzuna_ready = bool(worker_provider_readiness.get("adzuna", False))
+            hcl_ready = bool(worker_provider_readiness.get("headcount_labs", False))
+        elif worker_live_ready is not None:
+            # Backward compatibility with older heartbeats that only emitted a single boolean.
+            adzuna_ready = bool(worker_live_ready)
+            hcl_ready = self.headcount_labs_credentials_configured
+        else:
+            adzuna_ready = self.adzuna_credentials_configured
+            hcl_ready = self.headcount_labs_credentials_configured
+
         creds_ready = (
             bool(worker_live_ready)
-            if worker_live_ready is not None
-            else self.live_credentials_configured
+            if worker_live_ready is not None and worker_provider_readiness is None
+            else (llm_ready and (adzuna_ready or hcl_ready))
+        )
+
+        adzuna_dest: dict[str, object] = {
+            "provider_id": "adzuna",
+            "provider": "Adzuna Jobs API",
+            "endpoint": f"{self.scout_adzuna_base_url}/v1/api/jobs/{{country}}/search/{{page}}",
+            "fields_sent": [
+                "country",
+                "approved_search_query",
+                "normalized_location",
+                "max_days_old",
+                "page",
+                "results_per_page",
+            ],
+            "attribution": "Job listings powered by The Adzuna API (https://www.adzuna.co.uk/)",
+            "attribution_url": "https://www.adzuna.co.uk/",
+            "rate_limits": "Subject to your Adzuna developer key tier.",
+            "license_note": (
+                "Adzuna API terms require visible attribution and cap local snippet retention."
+            ),
+        }
+        hcl_dest: dict[str, object] = {
+            "provider_id": "headcount_labs",
+            "provider": "Headcount Labs Jobs API",
+            "endpoint": f"{self.scout_headcount_labs_base_url}/v1/jobs",
+            "fields_sent": [
+                "country",
+                "title",
+                "city_or_state_location",
+                "posted_since",
+                "currentness=current",
+                "limit",
+                "cursor",
+            ],
+            "attribution": (
+                "Job data: Headcount Labs (https://headcountlabs.com), ODbL 1.0. "
+                "Job descriptions belong to their employers. "
+                "Location data © OpenStreetMap contributors and Overture Maps."
+            ),
+            "attribution_url": "https://headcountlabs.com/license/",
+            "rate_limits": (
+                "Free account: 100,000 returned records/UTC month, 1,000 requests/UTC day, "
+                "1 request/second (no paid usage required)."
+            ),
+            "license_note": (
+                "Structured job metadata is licensed under ODbL 1.0 with attribution; "
+                "employer-owned job description text is excluded from client handoff exports."
+            ),
+        }
+
+        providers_map: dict[str, dict[str, object]] = {
+            "adzuna": {
+                "provider_id": "adzuna",
+                "display_name": "Adzuna Jobs API",
+                "credentials_configured": adzuna_ready,
+                "ready": self.scout_allow_live_research and llm_ready and adzuna_ready,
+                "required_env_vars": ["ADZUNA_APP_ID", "ADZUNA_APP_KEY"],
+                "destination": adzuna_dest,
+            },
+            "headcount_labs": {
+                "provider_id": "headcount_labs",
+                "display_name": "Headcount Labs Jobs API",
+                "credentials_configured": hcl_ready,
+                "ready": self.scout_allow_live_research and llm_ready and hcl_ready,
+                "required_env_vars": ["HEADCOUNT_LABS_API_KEY"],
+                "destination": hcl_dest,
+            },
+        }
+        default_jobs_dest = (
+            hcl_dest if default_live_provider == "headcount_labs" else adzuna_dest
         )
         return {
             "offline_demo": {
@@ -303,28 +442,15 @@ class Settings(BaseSettings):
             "live_research": {
                 "enabled": self.scout_allow_live_research,
                 "credentials_configured": creds_ready,
+                "llm_credentials_configured": llm_ready,
                 "ready": self.scout_allow_live_research and creds_ready,
+                "default_live_provider": default_live_provider,
                 "llm_provider": provider_kind,
                 "model_id": model_id,
                 "fallback_model_id": self.scout_fallback_model or None,
-                "destinations": [
-                    {
-                        "provider": "Adzuna Search API",
-                        "endpoint": (
-                            f"{self.scout_adzuna_base_url}/v1/api/jobs/{{country}}/search/{{page}}"
-                        ),
-                        "fields_sent": [
-                            "country",
-                            "approved_search_query",
-                            "normalized_location",
-                            "max_days_old",
-                            "page",
-                            "results_per_page",
-                        ],
-                        "attribution": "Powered by The Adzuna API (https://www.adzuna.co.uk/)",
-                    },
-                    llm_dest,
-                ],
+                "llm_destination": llm_dest,
+                "providers": providers_map,
+                "destinations": [default_jobs_dest, llm_dest],
                 "limits": {
                     "max_rows_per_run": self.scout_max_rows_per_run,
                     "max_model_calls_per_run": self.scout_max_model_calls_per_run,

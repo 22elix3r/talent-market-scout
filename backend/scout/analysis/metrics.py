@@ -325,7 +325,13 @@ def compute_market_analysis(
             employer=post.employer_raw,
             location=post.location_raw,
             created_at_utc=post.created_at_utc,
+            first_seen_at_utc=post.first_seen_at_utc,
+            updated_at_utc=post.updated_at_utc,
             redirect_url=post.redirect_url,
+            source_vendor=post.source_vendor,
+            source_posting_id=post.source_posting_id,
+            source_attribution_text=post.source_attribution_text,
+            source_attribution_url=post.source_attribution_url,
             inclusion_status=inclusion_status,  # type: ignore[arg-type]
             inclusion_reason=inclusion_reason,
             query_variant=post.query_variant,
@@ -356,7 +362,13 @@ def compute_market_analysis(
             employer=dup.employer_raw,
             location=dup.location_raw,
             created_at_utc=dup.created_at_utc,
+            first_seen_at_utc=dup.first_seen_at_utc,
+            updated_at_utc=dup.updated_at_utc,
             redirect_url=dup.redirect_url,
+            source_vendor=dup.source_vendor,
+            source_posting_id=dup.source_posting_id,
+            source_attribution_text=dup.source_attribution_text,
+            source_attribution_url=dup.source_attribution_url,
             inclusion_status="duplicate",
             inclusion_reason=f"Collapsed as duplicate of {dup.duplicate_of}.",
             query_variant=dup.query_variant,
@@ -1121,6 +1133,14 @@ def compute_market_analysis(
     )
     effective_invalid = reconciled_raw - duplicate_rows_collapsed - unique_candidates
 
+    # Capture the latest provider quota telemetry snapshot if reported by search attempts
+    latest_quota: dict[str, object] | None = None
+    for attempt in reversed(list(search_attempts or [])):
+        qt = attempt.get("quota_telemetry")
+        if isinstance(qt, dict) and qt:
+            latest_quota = dict(qt)
+            break
+
     run_notes = RunNotes(
         qa_history=list(qa_history),
         approved_plan_edits=list(plan.user_edits_applied),
@@ -1144,6 +1164,7 @@ def compute_market_analysis(
         analyst_notes=list(analyst_notes or []),
         execution_trace=list(execution_trace or []),
         search_attempts=list(search_attempts or []),
+        provider_quota_telemetry=latest_quota,
     )
 
     brief_status: str
