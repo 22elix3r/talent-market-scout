@@ -221,6 +221,29 @@ async def test_full_api_worker_pause_restart_resume_preferences_and_corrections(
         assert len(ev_items) >= 20
         target_pid = ev_items[0]["posting_id"]
 
+        # Pre-export integrity audit & Client Draft JD Comparator endpoints
+        r_int = await client.get(f"/api/v1/runs/{run_id}/revisions/1/integrity")
+        assert r_int.status_code == 200
+        assert r_int.json()["passed"] is True
+        assert len(r_int.json()["checks_run"]) == 5
+
+        r_jd = await client.post(
+            f"/api/v1/runs/{run_id}/revisions/1/compare-draft-jd",
+            headers=headers,
+            json={
+                "draft_title": "Software Ninja Level IV",
+                "draft_text": "Build web backends using Python and SQL.",
+                "offered_pay_min": 80000,
+                "offered_pay_max": 95000,
+                "offered_currency": "USD",
+                "offered_period": "annual",
+            },
+        )
+        assert r_jd.status_code == 200
+        jd_body = r_jd.json()
+        assert jd_body["pay_assessment"]["position"] == "below_p25"
+        assert len(jd_body["rewrite_checklist"]) >= 1
+
         # Approve v1 first, then create correction v2 -> v1 approval invalidated!
         r_app1 = await client.post(
             f"/api/v1/runs/{run_id}/revisions/1/approve", headers=headers, json={}

@@ -138,6 +138,31 @@ def test_playwright_both_journeys_evidence_correction_mobile_and_a11y() -> None:
             page.get_by_role(
                 "heading", name="Comparable annual pay median and middle 50%"
             ).wait_for(timeout=8_000)
+            page.get_by_text("Verified: 100% evidence reconciled").wait_for(timeout=8_000)
+
+            capture_shots = os.environ.get("SCOUT_CAPTURE_SCREENSHOTS") == "1"
+            if capture_shots:
+                Path("docs/assets").mkdir(parents=True, exist_ok=True)
+                page.screenshot(
+                    path="docs/assets/workspace-brief-evidence.png", full_page=False
+                )
+
+            # Verify Execution Trace Inspector & Draft JD Comparator interactively!
+            page.get_by_role("button", name="Inspect LangGraph trace & tool calls").click()
+            page.get_by_text("LangGraph node execution path").wait_for(timeout=5_000)
+
+            page.get_by_role("button", name="Load sample draft JD").click()
+            page.get_by_role("button", name="Benchmark draft JD").click()
+            page.get_by_text("Evidence-backed rewrite checklist for client call").wait_for(
+                timeout=8_000
+            )
+            if capture_shots:
+                page.get_by_role(
+                    "heading", name="Compare client’s draft job ad against this market"
+                ).scroll_into_view_if_needed()
+                page.screenshot(
+                    path="docs/assets/jd-comparator-and-trace.png", full_page=False
+                )
 
             # Human correction workflow: correct a posting & verify Revision v2 appears!
             page.get_by_role("button", name="Correct record").first.click()
@@ -163,6 +188,8 @@ def test_playwright_both_journeys_evidence_correction_mobile_and_a11y() -> None:
             page.get_by_role("heading", name="Quick clarification before searching").wait_for(
                 timeout=10_000
             )
+            if capture_shots:
+                page.screenshot(path="docs/assets/clarification-pause.png", full_page=False)
 
             page.get_by_role("button", name="Software engineering").click()
             page.get_by_role("button", name="Austin, Texas").click()
