@@ -7,9 +7,12 @@ import type {
   CreateCorrectionRevisionRequest,
   CreateRunRequest,
   DiagnosticsResponse,
+  DraftJDCompareRequest,
+  DraftJDComparisonResponse,
   DuplicateRunRequest,
   EvidencePageResponse,
   ExportPreviewResponse,
+  IntegrityCheckResult,
   MarketBrief,
   PreferenceSet,
   PreferenceUpdateRequest,
@@ -61,8 +64,9 @@ export interface PublicConfigResponse {
       enabled: boolean;
       credentials_configured: boolean;
       ready: boolean;
-      llm_provider?: "gemini" | "anthropic";
+      llm_provider?: "gemini" | "anthropic" | "openai" | "groq";
       model_id: string;
+      fallback_model_id?: string | null;
       destinations: {
         provider: string;
         endpoint: string;
@@ -197,6 +201,18 @@ export const scoutApi = {
 
   getRevision: (runId: string, rev: number) =>
     apiFetch<MarketBrief>(`/api/v1/runs/${encodeURIComponent(runId)}/revisions/${rev}`),
+  verifyIntegrity: (runId: string, rev: number) =>
+    apiFetch<IntegrityCheckResult>(
+      `/api/v1/runs/${encodeURIComponent(runId)}/revisions/${rev}/integrity`
+    ),
+  compareDraftJd: (runId: string, rev: number, body: DraftJDCompareRequest) =>
+    apiFetch<DraftJDComparisonResponse>(
+      `/api/v1/runs/${encodeURIComponent(runId)}/revisions/${rev}/compare-draft-jd`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      }
+    ),
   getEvidence: (
     runId: string,
     rev: number,

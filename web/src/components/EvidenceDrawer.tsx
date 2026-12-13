@@ -13,7 +13,7 @@ import { formatMoneyExact, formatShortDate } from "@/lib/format";
 interface EvidenceDrawerProps {
   runId: string;
   revisionNumber: number;
-  currency: "INR" | "USD";
+  currency: "INR" | "USD" | "GBP" | "CAD" | "AUD";
   factId: string | null;
   open: boolean;
   onClose: () => void;

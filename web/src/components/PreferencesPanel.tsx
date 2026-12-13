@@ -13,7 +13,9 @@ interface PreferencesPanelProps {
 
 export function PreferencesPanel({ preferences, onUpdated }: PreferencesPanelProps) {
   const [rememberCurrency, setRememberCurrency] = useState(false);
-  const [defaultCurrency, setDefaultCurrency] = useState<"INR" | "USD">("USD");
+  const [defaultCurrency, setDefaultCurrency] = useState<"INR" | "USD" | "GBP" | "CAD" | "AUD">(
+    "USD"
+  );
   const [rememberWindow, setRememberWindow] = useState(false);
   const [defaultWindow, setDefaultWindow] = useState<number>(30);
   const [rememberReview, setRememberReview] = useState(false);
@@ -26,7 +28,9 @@ export function PreferencesPanel({ preferences, onUpdated }: PreferencesPanelPro
   useEffect(() => {
     if (!preferences) return;
     setRememberCurrency(Boolean(preferences.remember_currency));
-    setDefaultCurrency((preferences.default_currency as "INR" | "USD") || "USD");
+    setDefaultCurrency(
+      (preferences.default_currency as "INR" | "USD" | "GBP" | "CAD" | "AUD") || "USD"
+    );
     setRememberWindow(Boolean(preferences.remember_lookback_days));
     setDefaultWindow(preferences.default_lookback_days || 30);
     setRememberReview(Boolean(preferences.remember_review_plan));
@@ -118,11 +122,16 @@ export function PreferencesPanel({ preferences, onUpdated }: PreferencesPanelPro
               <select
                 id="pref-currency"
                 value={defaultCurrency}
-                onChange={(e) => setDefaultCurrency(e.target.value as "INR" | "USD")}
+                onChange={(e) =>
+                  setDefaultCurrency(e.target.value as "INR" | "USD" | "GBP" | "CAD" | "AUD")
+                }
                 className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#0F1D3A]"
               >
                 <option value="INR">INR (₹)</option>
                 <option value="USD">USD ($)</option>
+                <option value="GBP">GBP (£)</option>
+                <option value="CAD">CAD (C$)</option>
+                <option value="AUD">AUD (A$)</option>
               </select>
             </div>
           )}

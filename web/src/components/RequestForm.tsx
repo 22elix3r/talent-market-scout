@@ -38,7 +38,7 @@ export function RequestForm({
   const [requestText, setRequestText] = useState(initialRequestText);
   const [seniority, setSeniority] = useState<NonNullable<CreateRunRequest["seniority"]>>("any");
   const [workMode, setWorkMode] = useState<NonNullable<CreateRunRequest["work_mode"]>>("any");
-  const [currency, setCurrency] = useState<"" | "INR" | "USD">("");
+  const [currency, setCurrency] = useState<"" | "INR" | "USD" | "GBP" | "CAD" | "AUD">("");
   const [lookbackDays, setLookbackDays] = useState<string>("");
   const [reviewPlan, setReviewPlan] = useState<boolean>(
     Boolean(preferences?.remember_review_plan && preferences.review_plan_before_search)
@@ -47,10 +47,14 @@ export function RequestForm({
   const [liveAck, setLiveAck] = useState(false);
 
   const liveReady = Boolean(config?.modes.live_research.ready);
+  const liveProviderMap: Record<string, string> = {
+    gemini: "Google Gemini",
+    anthropic: "Anthropic Claude",
+    openai: "OpenAI",
+    groq: "Groq",
+  };
   const liveLlmName =
-    config?.modes.live_research.llm_provider === "anthropic"
-      ? "Anthropic Claude"
-      : "Google Gemini";
+    liveProviderMap[config?.modes.live_research.llm_provider ?? "gemini"] ?? "Configured LLM";
 
   function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -80,8 +84,9 @@ export function RequestForm({
           Build a client-ready talent market brief
         </h1>
         <p className="mt-1.5 text-sm text-slate-600">
-          Enter a role and location in India or the United States. Every demand count, pay band, and
-          skill ranking links directly back to the underlying job postings and exclusions.
+          Enter a role and location across India, the United States, UK, Canada, or Australia. Every
+          demand count, pay band, and skill ranking links directly back to the underlying job
+          postings and exclusions.
         </p>
       </div>
 
@@ -208,6 +213,23 @@ export function RequestForm({
             </button>
           ))}
         </div>
+        <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+          <span className="font-medium">More global markets:</span>
+          {[
+            "Software Engineer, London, UK",
+            "Data Analyst, Toronto, Canada",
+            "DevOps Engineer, Sydney, Australia",
+          ].map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => setRequestText(preset)}
+              className="rounded-full border border-slate-200 bg-slate-50 hover:border-[#3730A3] hover:text-[#3730A3] px-2.5 py-0.5 font-medium text-slate-700 transition-colors cursor-pointer"
+            >
+              {preset}
+            </button>
+          ))}
+        </div>
       </div>
 
       {error && (
@@ -289,16 +311,21 @@ export function RequestForm({
             <select
               id="req-currency"
               value={currency}
-              onChange={(e) => setCurrency(e.target.value as "" | "INR" | "USD")}
+              onChange={(e) =>
+                setCurrency(e.target.value as "" | "INR" | "USD" | "GBP" | "CAD" | "AUD")
+              }
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F1D3A]"
             >
               <option value="">
                 {preferences?.remember_currency && preferences.default_currency
                   ? `Saved preference (${preferences.default_currency})`
-                  : "Market default (INR / USD)"}
+                  : "Market default (auto)"}
               </option>
               <option value="INR">INR (₹)</option>
               <option value="USD">USD ($)</option>
+              <option value="GBP">GBP (£)</option>
+              <option value="CAD">CAD (C$)</option>
+              <option value="AUD">AUD (A$)</option>
             </select>
           </div>
 

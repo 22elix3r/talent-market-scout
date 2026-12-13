@@ -1,9 +1,25 @@
+function currencySymbol(currency: string): string {
+  switch (currency.toUpperCase()) {
+    case "INR":
+      return "₹";
+    case "GBP":
+      return "£";
+    case "CAD":
+      return "C$";
+    case "AUD":
+      return "A$";
+    default:
+      return "$";
+  }
+}
+
 export function formatMoney(amount: number | null | undefined, currency: string): string {
   if (amount === null || amount === undefined || Number.isNaN(amount)) {
     return "Unavailable";
   }
   const rounded = Math.round(amount);
-  if (currency.toUpperCase() === "INR") {
+  const code = currency.toUpperCase();
+  if (code === "INR") {
     if (rounded >= 10_000_000) {
       return `₹${(rounded / 10_000_000).toFixed(2)} Cr`;
     }
@@ -12,7 +28,8 @@ export function formatMoney(amount: number | null | undefined, currency: string)
     }
     return `₹${rounded.toLocaleString("en-IN")}`;
   }
-  return `$${rounded.toLocaleString("en-US")}`;
+  const locale = code === "GBP" ? "en-GB" : "en-US";
+  return `${currencySymbol(code)}${rounded.toLocaleString(locale)}`;
 }
 
 export function formatMoneyExact(amount: number | null | undefined, currency: string): string {
@@ -20,10 +37,12 @@ export function formatMoneyExact(amount: number | null | undefined, currency: st
     return "Unavailable";
   }
   const rounded = Math.round(amount);
-  if (currency.toUpperCase() === "INR") {
+  const code = currency.toUpperCase();
+  if (code === "INR") {
     return `₹${rounded.toLocaleString("en-IN")}`;
   }
-  return `$${rounded.toLocaleString("en-US")}`;
+  const locale = code === "GBP" ? "en-GB" : "en-US";
+  return `${currencySymbol(code)}${rounded.toLocaleString(locale)}`;
 }
 
 export function formatPct(ratio: number | null | undefined): string {

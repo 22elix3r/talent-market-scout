@@ -14,6 +14,8 @@ import {
   Search,
 } from "lucide-react";
 import { useState } from "react";
+import { DraftJDComparator } from "@/components/DraftJDComparator";
+import { ExecutionTracePanel } from "@/components/ExecutionTracePanel";
 import { scoutApi } from "@/lib/api-client";
 import type { MarketBrief, RevisionSummary, RunDetailResponse } from "@/lib/api-types";
 import {
@@ -709,6 +711,21 @@ export function BriefView({
           ))}
         </div>
       </section>
+
+      {/* Client Draft Job Ad Comparator */}
+      <DraftJDComparator
+        runId={run.run_id}
+        revisionNumber={selectedRevision}
+        brief={brief}
+        onInspectFact={onInspectFact}
+      />
+
+      {/* LangGraph Execution Trace & Independent Pre-Export Integrity Audit */}
+      <ExecutionTracePanel
+        runId={run.run_id}
+        revisionNumber={selectedRevision}
+        brief={brief}
+      />
 
       {/* Run Notes, Q&A, Reconciliation, Assumptions & Attribution */}
       <section aria-labelledby="run-notes-heading" className="space-y-4 pt-4 border-t border-slate-200 text-xs text-slate-700">
