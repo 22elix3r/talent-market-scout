@@ -12,12 +12,12 @@ Joveo_Talent_Agent_Assessment.pdf
 secrets/
 .scout_setup_code
 
-# Local runtime data, backups, exports, logs, raw payloads
-data/
-backups/
-exports/
-logs/
-raw_payloads/
+# Local runtime data, backups, exports, logs, raw payloads (anchored at repo root!)
+/data/
+/backups/
+/exports/
+/logs/
+/raw_payloads/
 *.sql.gz
 *.sql.enc
 *.dump
