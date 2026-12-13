@@ -1355,6 +1355,120 @@
         }
       }
     },
+    "/api/v1/runs/{run_id}/revisions/{rev}/integrity": {
+      "get": {
+        "tags": [
+          "revisions"
+        ],
+        "summary": "Check Revision Integrity",
+        "description": "Independently verify that every brief statistic reconciles with stored evidence.",
+        "operationId": "check_revision_integrity_api_v1_runs__run_id__revisions__rev__integrity_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "rev",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rev"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrityCheckResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{run_id}/revisions/{rev}/compare-draft-jd": {
+      "post": {
+        "tags": [
+          "revisions"
+        ],
+        "summary": "Compare Draft Jd",
+        "description": "Compare a client's draft job description against a completed market brief revision.",
+        "operationId": "compare_draft_jd_api_v1_runs__run_id__revisions__rev__compare_draft_jd_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "rev",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rev"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftJDCompareRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftJDComparisonResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/compare": {
       "get": {
         "tags": [
@@ -1916,7 +2030,10 @@
             "type": "string",
             "enum": [
               "in",
-              "us"
+              "us",
+              "gb",
+              "ca",
+              "au"
             ],
             "title": "Country Code"
           },
@@ -1932,7 +2049,10 @@
             "type": "string",
             "enum": [
               "INR",
-              "USD"
+              "USD",
+              "GBP",
+              "CAD",
+              "AUD"
             ],
             "title": "Currency"
           },
@@ -2126,7 +2246,10 @@
             "type": "string",
             "enum": [
               "INR",
-              "USD"
+              "USD",
+              "GBP",
+              "CAD",
+              "AUD"
             ],
             "title": "Currency"
           },
@@ -2206,7 +2329,10 @@
             "type": "string",
             "enum": [
               "INR",
-              "USD"
+              "USD",
+              "GBP",
+              "CAD",
+              "AUD"
             ],
             "title": "Currency"
           },
@@ -2456,7 +2582,10 @@
                 "type": "string",
                 "enum": [
                   "INR",
-                  "USD"
+                  "USD",
+                  "GBP",
+                  "CAD",
+                  "AUD"
                 ]
               },
               {
@@ -2577,7 +2706,10 @@
                 "type": "string",
                 "enum": [
                   "INR",
-                  "USD"
+                  "USD",
+                  "GBP",
+                  "CAD",
+                  "AUD"
                 ]
               },
               {
@@ -2849,6 +2981,151 @@
         "title": "DiagnosticsResponse",
         "description": "Authenticated sanitized local operator diagnostics."
       },
+      "DraftJDCompareRequest": {
+        "properties": {
+          "draft_title": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 2,
+            "title": "Draft Title"
+          },
+          "draft_text": {
+            "type": "string",
+            "maxLength": 8000,
+            "minLength": 10,
+            "title": "Draft Text"
+          },
+          "offered_pay_min": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offered Pay Min"
+          },
+          "offered_pay_max": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offered Pay Max"
+          },
+          "offered_currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "INR",
+                  "USD",
+                  "GBP",
+                  "CAD",
+                  "AUD"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offered Currency"
+          },
+          "offered_period": {
+            "type": "string",
+            "enum": [
+              "annual",
+              "monthly",
+              "hourly"
+            ],
+            "title": "Offered Period",
+            "default": "annual"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "draft_title",
+          "draft_text"
+        ],
+        "title": "DraftJDCompareRequest",
+        "description": "Client draft job ad submitted for market comparison against a completed brief."
+      },
+      "DraftJDComparisonResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "revision_number": {
+            "type": "integer",
+            "title": "Revision Number"
+          },
+          "market_role": {
+            "type": "string",
+            "title": "Market Role"
+          },
+          "market_location": {
+            "type": "string",
+            "title": "Market Location"
+          },
+          "title_assessment": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Title Assessment"
+          },
+          "pay_assessment": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Pay Assessment"
+          },
+          "skills_assessment": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Skills Assessment"
+          },
+          "rewrite_checklist": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Rewrite Checklist"
+          },
+          "evidence_fact_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Fact Ids"
+          },
+          "caveat": {
+            "type": "string",
+            "title": "Caveat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "revision_number",
+          "market_role",
+          "market_location",
+          "title_assessment",
+          "pay_assessment",
+          "skills_assessment",
+          "rewrite_checklist",
+          "evidence_fact_ids",
+          "caveat"
+        ],
+        "title": "DraftJDComparisonResponse",
+        "description": "Deterministic comparison of a client's draft JD against observed market evidence."
+      },
       "DuplicateRunRequest": {
         "properties": {
           "request_text": {
@@ -2908,7 +3185,10 @@
                 "type": "string",
                 "enum": [
                   "INR",
-                  "USD"
+                  "USD",
+                  "GBP",
+                  "CAD",
+                  "AUD"
                 ]
               },
               {
@@ -3639,6 +3919,49 @@
         "title": "InsightItem",
         "description": "Single evidence-backed finding covering demand, compensation or skills."
       },
+      "IntegrityCheckResult": {
+        "properties": {
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "checked_at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked At Utc"
+          },
+          "checks_run": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Checks Run"
+          },
+          "discrepancies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Discrepancies"
+          },
+          "verified_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Verified Counts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "passed",
+          "checked_at_utc",
+          "checks_run"
+        ],
+        "title": "IntegrityCheckResult",
+        "description": "Pre-export independent verification proving every headline metric matches stored evidence."
+      },
       "MarketBrief": {
         "properties": {
           "status": {
@@ -3832,7 +4155,10 @@
                 "type": "string",
                 "enum": [
                   "INR",
-                  "USD"
+                  "USD",
+                  "GBP",
+                  "CAD",
+                  "AUD"
                 ]
               },
               {
@@ -3906,7 +4232,10 @@
                 "type": "string",
                 "enum": [
                   "INR",
-                  "USD"
+                  "USD",
+                  "GBP",
+                  "CAD",
+                  "AUD"
                 ]
               },
               {
@@ -4656,6 +4985,21 @@
             "type": "boolean",
             "title": "Client Redaction Applied",
             "default": false
+          },
+          "execution_trace": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Execution Trace"
+          },
+          "search_attempts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Search Attempts"
           }
         },
         "additionalProperties": false,
@@ -4866,7 +5210,10 @@
             "type": "string",
             "enum": [
               "in",
-              "us"
+              "us",
+              "gb",
+              "ca",
+              "au"
             ],
             "title": "Country Code"
           },
@@ -4971,7 +5318,10 @@
             "type": "string",
             "enum": [
               "INR",
-              "USD"
+              "USD",
+              "GBP",
+              "CAD",
+              "AUD"
             ],
             "title": "Currency",
             "default": "USD"

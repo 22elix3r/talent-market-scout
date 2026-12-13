@@ -73,10 +73,10 @@ export interface BriefScope {
   title_variants_searched: string[];
   requested_location: string;
   normalized_location: string;
-  country_code: "in" | "us";
+  country_code: "in" | "us" | "gb" | "ca" | "au";
   seniority: string;
   work_mode: string;
-  currency: "INR" | "USD";
+  currency: "INR" | "USD" | "GBP" | "CAD" | "AUD";
   currency_source: "explicit_request" | "saved_preference" | "market_default";
   source_name: string;
   collected_at_utc: string;
@@ -108,7 +108,7 @@ export interface CompareMetricDelta {
 
 export interface CompensationRecommendation {
   available: boolean;
-  currency: "INR" | "USD";
+  currency: "INR" | "USD" | "GBP" | "CAD" | "AUD";
   period?: "annual";
   p25?: number | null;
   median?: number | null;
@@ -120,7 +120,7 @@ export interface CompensationRecommendation {
 }
 
 export interface CompensationStats {
-  currency: "INR" | "USD";
+  currency: "INR" | "USD" | "GBP" | "CAD" | "AUD";
   period?: "annual";
   relevant_count: number;
   disclosed_count: number;
@@ -154,7 +154,7 @@ export interface CorrectionItem {
   override_skills_add?: string[];
   override_skills_remove?: string[];
   override_annual_pay?: number | null;
-  override_pay_currency?: "INR" | "USD" | null;
+  override_pay_currency?: "INR" | "USD" | "GBP" | "CAD" | "AUD" | null;
   override_pay_exclude_reason?: string | null;
   source_reference: string;
   reason: string;
@@ -170,7 +170,7 @@ export interface CreateRunRequest {
   request_text: string;
   seniority?: "intern" | "junior" | "mid" | "senior" | "lead" | "staff" | "manager" | "any";
   work_mode?: "any" | "remote" | "hybrid" | "onsite";
-  currency?: "INR" | "USD" | null;
+  currency?: "INR" | "USD" | "GBP" | "CAD" | "AUD" | null;
   lookback_days?: number | null;
   review_plan_before_search?: boolean | null;
   mode?: "offline_demo" | "live_research";
@@ -212,11 +212,33 @@ export interface DiagnosticsResponse {
   mode_config: Record<string, unknown>;
 }
 
+export interface DraftJDCompareRequest {
+  draft_title: string;
+  draft_text: string;
+  offered_pay_min?: number | null;
+  offered_pay_max?: number | null;
+  offered_currency?: "INR" | "USD" | "GBP" | "CAD" | "AUD" | null;
+  offered_period?: "annual" | "monthly" | "hourly";
+}
+
+export interface DraftJDComparisonResponse {
+  run_id: string;
+  revision_number: number;
+  market_role: string;
+  market_location: string;
+  title_assessment: Record<string, unknown>;
+  pay_assessment: Record<string, unknown>;
+  skills_assessment: Record<string, unknown>;
+  rewrite_checklist: string[];
+  evidence_fact_ids: string[];
+  caveat: string;
+}
+
 export interface DuplicateRunRequest {
   request_text?: string | null;
   seniority?: "intern" | "junior" | "mid" | "senior" | "lead" | "staff" | "manager" | "any" | null;
   work_mode?: "any" | "remote" | "hybrid" | "onsite" | null;
-  currency?: "INR" | "USD" | null;
+  currency?: "INR" | "USD" | "GBP" | "CAD" | "AUD" | null;
   lookback_days?: number | null;
   review_plan_before_search?: boolean | null;
   mode?: "offline_demo" | "live_research" | null;
@@ -328,6 +350,14 @@ export interface InsightItem {
   caveat?: string | null;
 }
 
+export interface IntegrityCheckResult {
+  passed: boolean;
+  checked_at_utc: string;
+  checks_run: string[];
+  discrepancies?: string[];
+  verified_counts?: Record<string, number>;
+}
+
 export interface MarketBrief {
   status: "completed" | "partial" | "insufficient_evidence";
   metadata: BriefMetadata;
@@ -356,7 +386,7 @@ export interface PlanEdit {
 
 export interface PreferenceSet {
   remember_currency?: boolean;
-  default_currency?: "INR" | "USD" | null;
+  default_currency?: "INR" | "USD" | "GBP" | "CAD" | "AUD" | null;
   remember_lookback_days?: boolean;
   default_lookback_days?: number | null;
   remember_review_plan?: boolean;
@@ -366,7 +396,7 @@ export interface PreferenceSet {
 
 export interface PreferenceUpdateRequest {
   remember_currency?: boolean;
-  default_currency?: "INR" | "USD" | null;
+  default_currency?: "INR" | "USD" | "GBP" | "CAD" | "AUD" | null;
   remember_lookback_days?: boolean;
   default_lookback_days?: number | null;
   remember_review_plan?: boolean;
@@ -480,6 +510,8 @@ export interface RunNotes {
   method_version: string;
   analyst_notes?: string[];
   client_redaction_applied?: boolean;
+  execution_trace?: string[];
+  search_attempts?: Record<string, unknown>[];
 }
 
 export interface RunSummaryResponse {
@@ -506,7 +538,7 @@ export interface RunSummaryResponse {
 export interface SearchPlan {
   primary_query: string;
   title_variants: string[];
-  country_code: "in" | "us";
+  country_code: "in" | "us" | "gb" | "ca" | "au";
   location_display: string;
   location_query: string;
   location_locked?: boolean;
@@ -520,7 +552,7 @@ export interface SearchPlan {
   max_provider_calls?: number;
   seniority?: "intern" | "junior" | "mid" | "senior" | "lead" | "staff" | "manager" | "any";
   work_mode?: "any" | "remote" | "hybrid" | "onsite";
-  currency?: "INR" | "USD";
+  currency?: "INR" | "USD" | "GBP" | "CAD" | "AUD";
   permitted_expansions?: string[];
   estimated_call_budget?: number;
   approved?: boolean;

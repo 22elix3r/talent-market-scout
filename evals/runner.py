@@ -24,6 +24,7 @@ from scout.analysis.compensation import (
     linear_percentile,
     normalize_predicted_flag,
 )
+from scout.analysis.integrity import verify_brief_integrity
 from scout.analysis.skills import verify_skill_spans
 from scout.contracts.brief import MarketBrief
 from scout.contracts.graph_io import QARecord
@@ -343,7 +344,10 @@ async def eval_brief_traceability() -> dict[str, Any]:
         )
         try:
             brief = MarketBrief.model_validate(res["brief"])
-            # Double-check every insight fact resolves cleanly
+            # Double-check every insight fact resolves cleanly & passes independent integrity audit
+            integrity = verify_brief_integrity(brief)
+            if not integrity.passed:
+                fabricated_claims += len(integrity.discrepancies)
             for ins in brief.insights:
                 if ins.evidence_key not in brief.evidence.facts:
                     fabricated_claims += 1

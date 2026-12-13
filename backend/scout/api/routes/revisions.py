@@ -8,6 +8,8 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import select
 
 from scout.analysis.compare import compare_brief_revisions
+from scout.analysis.integrity import verify_brief_integrity
+from scout.analysis.jd_compare import compare_draft_jd_to_brief
 from scout.api.deps import AuthContext, get_app_db, raise_api_error, require_auth
 from scout.briefs.projections import build_export_preview
 from scout.briefs.revisions import apply_human_corrections_and_recompute
@@ -15,8 +17,11 @@ from scout.contracts.api import (
     ApproveRevisionRequest,
     BriefComparisonResponse,
     CreateCorrectionRevisionRequest,
+    DraftJDCompareRequest,
+    DraftJDComparisonResponse,
     EvidencePageResponse,
     ExportPreviewResponse,
+    IntegrityCheckResult,
     RevisionSummary,
 )
 from scout.contracts.brief import MarketBrief
@@ -363,6 +368,17 @@ async def export_revision(
             raise AssertionError
 
         brief = MarketBrief.model_validate(row.brief_json)
+        integrity = verify_brief_integrity(brief)
+        if not integrity.passed:
+            raise_api_error(
+                status_code=409,
+                error_code="integrity_check_failed",
+                message=(
+                    "Pre-export evidence integrity verification failed: "
+                    + "; ".join(integrity.discrepancies[:3])
+                ),
+                recovery_action="Recompute the revision from frozen evidence before exporting.",
+            )
         preview = build_export_preview(brief, audience=audience)
         if not preview.allowed:
             raise_api_error(
@@ -416,6 +432,54 @@ async def export_revision(
             "Cache-Control": "no-store",
         },
     )
+
+
+@router.get("/runs/{run_id}/revisions/{rev}/integrity", response_model=IntegrityCheckResult)
+async def check_revision_integrity(
+    run_id: str,
+    rev: int,
+    auth: AuthContext = Depends(require_auth),
+    db: DatabaseManager = Depends(get_app_db),
+) -> IntegrityCheckResult:
+    """Independently verify that every brief statistic reconciles with stored evidence."""
+    async with db.session() as session:
+        run = await get_run_for_profile(session, auth.profile.id, run_id)
+        if run is None:
+            raise_api_error(status_code=404, error_code="run_not_found", message="Run not found.")
+        row = await get_brief_revision(session, run_id, rev)
+    if row is None:
+        raise_api_error(
+            status_code=404, error_code="revision_not_found", message=f"Revision {rev} not found."
+        )
+        raise AssertionError
+    brief = MarketBrief.model_validate(row.brief_json)
+    return verify_brief_integrity(brief)
+
+
+@router.post(
+    "/runs/{run_id}/revisions/{rev}/compare-draft-jd",
+    response_model=DraftJDComparisonResponse,
+)
+async def compare_draft_jd(
+    run_id: str,
+    rev: int,
+    body: DraftJDCompareRequest,
+    auth: AuthContext = Depends(require_auth),
+    db: DatabaseManager = Depends(get_app_db),
+) -> DraftJDComparisonResponse:
+    """Compare a client's draft job description against a completed market brief revision."""
+    async with db.session() as session:
+        run = await get_run_for_profile(session, auth.profile.id, run_id)
+        if run is None:
+            raise_api_error(status_code=404, error_code="run_not_found", message="Run not found.")
+        row = await get_brief_revision(session, run_id, rev)
+    if row is None:
+        raise_api_error(
+            status_code=404, error_code="revision_not_found", message=f"Revision {rev} not found."
+        )
+        raise AssertionError
+    brief = MarketBrief.model_validate(row.brief_json)
+    return compare_draft_jd_to_brief(brief, body)
 
 
 @router.get("/compare", response_model=BriefComparisonResponse)
