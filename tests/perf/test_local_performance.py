@@ -57,7 +57,9 @@ async def test_local_performance_1000_runs_and_3_active_runs() -> None:
                     "usage_ledger, audit_events, runs, sessions, setup_codes, profiles CASCADE"
                 )
             )
-            prof = await create_profile_direct(sess, "perf_owner", "PerfPassword!2026", is_owner=True)
+            prof = await create_profile_direct(
+                sess, "perf_owner", "PerfPassword!2026", is_owner=True
+            )
             sess_row, raw_tok = await create_session(sess, prof.id)
             now = datetime.now(UTC)
 
@@ -68,8 +70,12 @@ async def test_local_performance_1000_runs_and_3_active_runs() -> None:
                     profile_id=prof.id,
                     thread_id=f"thr_perf_{uuid.uuid4().hex[:16]}",
                     graph_version=GRAPH_VERSION,
-                    title=f"Data Analyst Bengaluru #{i}" if i % 2 == 0 else f"Software Engineer Austin #{i}",
-                    request_text="Data Analyst, Bangalore" if i % 2 == 0 else "Software Engineer, Austin",
+                    title=f"Data Analyst Bengaluru #{i}"
+                    if i % 2 == 0
+                    else f"Software Engineer Austin #{i}",
+                    request_text="Data Analyst, Bangalore"
+                    if i % 2 == 0
+                    else "Software Engineer, Austin",
                     constraints_json={},
                     mode="offline_demo",
                     status="completed",

@@ -110,6 +110,9 @@ async def public_config(
         "supported_markets": [
             {"code": "in", "name": "India", "default_currency": "INR"},
             {"code": "us", "name": "United States", "default_currency": "USD"},
+            {"code": "gb", "name": "United Kingdom", "default_currency": "GBP"},
+            {"code": "ca", "name": "Canada", "default_currency": "CAD"},
+            {"code": "au", "name": "Australia", "default_currency": "AUD"},
         ],
         "versions": {
             "schema": SCHEMA_VERSION,

@@ -292,7 +292,11 @@ async def test_full_api_worker_pause_restart_resume_preferences_and_corrections(
         r_run_ovr = await client.post(
             "/api/v1/runs",
             headers=headers,
-            json={"request_text": "Data Analyst, Bangalore", "currency": "INR", "mode": "offline_demo"},
+            json={
+                "request_text": "Data Analyst, Bangalore",
+                "currency": "INR",
+                "mode": "offline_demo",
+            },
         )
         ovr_run_id = r_run_ovr.json()["run_id"]
         assert await _run_until_settled(worker1) == 1
@@ -363,7 +367,9 @@ async def test_concurrent_workers_crash_recovery_retention_and_restore_hygiene(
                         await sess.execute(
                             select(BriefRevisionRow).where(BriefRevisionRow.run_id == rid)
                         )
-                    ).scalars().all()
+                    )
+                    .scalars()
+                    .all()
                 )
                 assert len(revs) == 1
 
@@ -413,7 +419,9 @@ async def test_concurrent_workers_crash_recovery_retention_and_restore_hygiene(
                             SourceObservationRow.run_id == run_ids[0]
                         )
                     )
-                ).scalars().all()
+                )
+                .scalars()
+                .all()
             )
             assert all(o.snippet_text is None for o in obs)
 

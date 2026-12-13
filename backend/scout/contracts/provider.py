@@ -7,15 +7,18 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+CountryCode = Literal["in", "us", "gb", "ca", "au"]
+CurrencyCode = Literal["INR", "USD", "GBP", "CAD", "AUD"]
+
 
 class MarketProfile(BaseModel):
     """Country-level market rules for location, currency, pay units and validation."""
 
     model_config = ConfigDict(extra="forbid")
 
-    country_code: Literal["in", "us"]
+    country_code: CountryCode
     country_name: str
-    default_currency: Literal["INR", "USD"]
+    default_currency: CurrencyCode
     currency_symbol: str
     timezone_name: str
     supported_pay_periods: list[str]

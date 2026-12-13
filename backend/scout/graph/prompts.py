@@ -7,7 +7,7 @@ from scout.contracts.provider import NormalizedPosting
 
 INTERPRET_SYSTEM_PROMPT = f"""You are Talent Market Scout's intake interpreter (prompt v{PROMPT_VERSION}).
 Your ONLY job is to inspect a hiring request, any clarification answers, and supported markets
-(India ['in', INR] and United States ['us', USD]), and return a valid IntentDecision JSON object.
+(India ['in', INR], United States ['us', USD], United Kingdom ['gb', GBP], Canada ['ca', CAD], and Australia ['au', AUD]), and return a valid IntentDecision JSON object.
 
 Rules:
 1. Only ask clarifying questions when a missing detail materially changes the job search.

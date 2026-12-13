@@ -519,3 +519,106 @@ def test_gemini_and_anthropic_provider_selection_and_key_redaction() -> None:
     redacted = redact_secrets("Error calling AIzaSyFakeTestKeyForUnitVerification1234567")
     assert "AIzaSyFakeTest" not in redacted
     assert "[REDACTED_GEMINI_KEY]" in redacted
+
+    # OpenAI & Groq selection + fallback chat wiring + redaction
+    from scout.providers.llm import GroqScoutModel, OpenAIScoutModel
+
+    oai_settings = Settings(
+        scout_allow_live_research=True,
+        scout_llm_provider="openai",
+        openai_api_key="sk-proj-FakeOpenAIKeyForUnitTestVerification1234567890",
+        scout_fallback_model="gpt-4o-mini",
+        adzuna_app_id="adz_id",
+        adzuna_app_key="adz_key",
+    )
+    oai_model = build_model_client("live_research", oai_settings)
+    assert isinstance(oai_model, OpenAIScoutModel)
+    assert oai_model._fallback_model_id == "gpt-4o-mini"
+
+    groq_settings = Settings(
+        scout_allow_live_research=True,
+        scout_llm_provider="groq",
+        groq_api_key="gsk_FakeGroqApiKeyForUnitTestVerification1234567890",
+        adzuna_app_id="adz_id",
+        adzuna_app_key="adz_key",
+    )
+    groq_model = build_model_client("live_research", groq_settings)
+    assert isinstance(groq_model, GroqScoutModel)
+
+    assert "[REDACTED_OPENAI_KEY]" in redact_secrets(
+        "Failed sk-proj-FakeOpenAIKeyForUnitTestVerification1234567890"
+    )
+    assert "[REDACTED_GROQ_KEY]" in redact_secrets(
+        "Failed gsk_FakeGroqApiKeyForUnitTestVerification1234567890"
+    )
+
+
+@pytest.mark.asyncio
+async def test_global_markets_uk_canada_australia_and_execution_trace() -> None:
+    graph = build_scout_graph(checkpointer=MemorySaver())
+    deps = _deps()
+
+    for idx, (prompt, exp_country, exp_curr) in enumerate(
+        [
+            ("Software Engineer, London, UK", "gb", "GBP"),
+            ("Data Analyst, Toronto, Canada", "ca", "CAD"),
+            ("DevOps Engineer, Sydney, Australia", "au", "AUD"),
+        ],
+        start=1,
+    ):
+        res = await graph.ainvoke(
+            make_initial_state(run_id=f"gm_{idx}", profile_id="p", request_text=prompt),
+            config={"configurable": {"thread_id": f"t_gm_{idx}", "deps": deps}},
+        )
+        brief = MarketBrief.model_validate(res["brief"])
+        assert brief.scope.country_code == exp_country
+        assert brief.scope.currency == exp_curr
+        assert brief.demand.relevant_count > 0
+        assert "interpret_request" in brief.run_notes.execution_trace
+        assert "compute_metrics" in brief.run_notes.execution_trace
+        assert len(brief.run_notes.search_attempts) >= 1
+
+
+@pytest.mark.asyncio
+async def test_fallback_chat_model_recovers_after_primary_and_repair_fail() -> None:
+    from pydantic import BaseModel
+
+    from scout.providers.llm import _BaseLangChainScoutModel
+
+    class _MiniSchema(BaseModel):
+        answer: str
+
+    class _FailingRunnable:
+        async def ainvoke(self, _messages: object) -> object:
+            raise ValueError("Simulated malformed JSON from primary model")
+
+    class _SuccessRunnable:
+        async def ainvoke(self, _messages: object) -> dict[str, object]:
+            return {"parsed": _MiniSchema(answer="recovered_by_fallback"), "raw": None}
+
+    class _FakeChat:
+        def __init__(self, succeed: bool) -> None:
+            self._succeed = succeed
+
+        def bind_tools(self, _tools: object) -> object:
+            return self
+
+        def with_structured_output(self, _schema: object, include_raw: bool = True) -> object:
+            return _SuccessRunnable() if self._succeed else _FailingRunnable()
+
+    client = _BaseLangChainScoutModel(
+        model_id="primary-model",
+        chat=_FakeChat(succeed=False),  # type: ignore[arg-type]
+        fallback_chat=_FakeChat(succeed=True),  # type: ignore[arg-type]
+        fallback_model_id="fallback-model",
+    )
+    parsed, usage = await client._invoke_structured_with_repair(
+        stage="interpret",
+        schema=_MiniSchema,
+        system_prompt="sys",
+        user_prompt="usr",
+    )
+    assert parsed.answer == "recovered_by_fallback"
+    assert usage.model_id == "fallback-model"
+    assert usage.retries_used == 2
+    assert usage.schema_failed is False

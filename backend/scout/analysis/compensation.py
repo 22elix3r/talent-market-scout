@@ -63,8 +63,21 @@ _USD_MONTHLY_RE = re.compile(
     r"\$\s*([\d,]+(?:\.\d+)?)(?:\s*[-–to]+\s*\$?\s*([\d,]+(?:\.\d+)?))?\s*(?:/\s*(?:mo|month)|per\s+month|monthly)",
     re.IGNORECASE,
 )
+# Explicit GBP / CAD / AUD annual & hourly patterns
+_GBP_ANNUAL_RANGE_RE = re.compile(
+    r"£\s*([\d,]+(?:\.\d+)?)\s*(k)?\s*(?:[-–to]+)\s*£?\s*([\d,]+(?:\.\d+)?)\s*(k)?\s*(?:/\s*(?:yr|year)|per\s+(?:year|annum)|annual(?:ly)?|p\.?a\.?)?",
+    re.IGNORECASE,
+)
+_GBP_ANNUAL_SINGLE_RE = re.compile(
+    r"£\s*([\d,]+(?:\.\d+)?)\s*(k)?\s*(?:/\s*(?:yr|year)|per\s+(?:year|annum)|annual(?:ly)?|p\.?a\.?)",
+    re.IGNORECASE,
+)
+_CAD_AUD_ANNUAL_RANGE_RE = re.compile(
+    r"(C\$|CAD\s*\$?|A\$|AUD\s*\$?)\s*([\d,]+(?:\.\d+)?)\s*(k)?\s*(?:[-–to]+)\s*(?:C\$|A\$|\$)?\s*([\d,]+(?:\.\d+)?)\s*(k)?\s*(?:/\s*(?:yr|year)|per\s+(?:year|annum)|annual(?:ly)?|p\.?a\.?)",
+    re.IGNORECASE,
+)
 _FOREIGN_CURRENCY_RE = re.compile(
-    r"(?:€|£|\bEUR\b|\bGBP\b|\bCAD\b|\bAUD\b)\s*[\d,]+", re.IGNORECASE
+    r"(?:€|\bEUR\b|\bJPY\b|\bCHF\b|\bAED\b|\bSGD\b)\s*[\d,]+", re.IGNORECASE
 )
 _ANY_EXPLICIT_MONEY_RE = re.compile(
     r"(?:₹|rs\.?|inr|\$)\s*[\d,]+(?:\.\d+)?\s*(?:k|lpa|lakhs?|cr|crores?)?",
@@ -129,6 +142,54 @@ def parse_pay_mention_from_text(text: str) -> PayMention | None:
             quoted_span=f_match.group(0),
             currency="OTHER",
             period="unknown",
+            compensation_type=comp_type,
+        )
+
+    # GBP Annual range / single
+    m = _GBP_ANNUAL_RANGE_RE.search(text)
+    if m and not _ONE_SIDED_RE.search(text[max(0, m.start() - 14) : m.end() + 8]):
+        lo = _to_number(m.group(1), bool(m.group(2)))
+        hi = _to_number(m.group(3), bool(m.group(4)))
+        if (
+            lo >= 10_000
+            or m.group(2)
+            or "year" in m.group(0).lower()
+            or "annum" in m.group(0).lower()
+        ):
+            return PayMention(
+                quoted_span=m.group(0).strip(),
+                currency="GBP",
+                period="annual",
+                amount_min=lo,
+                amount_max=hi,
+                compensation_type=comp_type,
+            )
+
+    m = _GBP_ANNUAL_SINGLE_RE.search(text)
+    if m:
+        amt = _to_number(m.group(1), bool(m.group(2)))
+        return PayMention(
+            quoted_span=m.group(0).strip(),
+            currency="GBP",
+            period="annual",
+            amount_min=amt,
+            amount_max=amt,
+            compensation_type=comp_type,
+        )
+
+    # CAD / AUD Annual range
+    m = _CAD_AUD_ANNUAL_RANGE_RE.search(text)
+    if m:
+        prefix = m.group(1).upper()
+        curr_ca: Literal["CAD", "AUD"] = "CAD" if prefix.startswith("C") else "AUD"
+        lo = _to_number(m.group(2), bool(m.group(3)))
+        hi = _to_number(m.group(4), bool(m.group(5)))
+        return PayMention(
+            quoted_span=m.group(0).strip(),
+            currency=curr_ca,
+            period="annual",
+            amount_min=lo,
+            amount_max=hi,
             compensation_type=comp_type,
         )
 
@@ -615,8 +676,18 @@ def evaluate_posting_pay(
     )
 
 
+def _currency_symbol(currency: str | None) -> str:
+    return {
+        "INR": "₹",
+        "USD": "$",
+        "GBP": "£",
+        "CAD": "C$",
+        "AUD": "A$",
+    }.get((currency or "USD").upper(), "$")
+
+
 def _format_raw_bounds(lo: float | None, hi: float | None, currency: str | None) -> str:
-    sym = "₹" if (currency or "").upper() == "INR" else "$"
+    sym = _currency_symbol(currency)
     if lo is not None and hi is not None:
         if lo == hi:
             return f"{sym}{lo:,.0f}"
@@ -647,10 +718,12 @@ def format_currency_amount(amount: float | None, currency: str) -> str:
     if amount is None:
         return "Unavailable"
     rounded = round(amount)
-    if currency.upper() == "INR":
+    code = currency.upper()
+    if code == "INR":
         if rounded >= 10_000_000:
             return f"₹{rounded / 10_000_000:.2f} Cr (₹{rounded:,})"
         if rounded >= 100_000:
             return f"₹{rounded / 100_000:.1f} LPA (₹{rounded:,})"
         return f"₹{rounded:,}"
-    return f"${rounded:,}"
+    sym = _currency_symbol(code)
+    return f"{sym}{rounded:,}"

@@ -109,6 +109,24 @@ def build_intent_dataset() -> list[dict[str, Any]]:
     for req, ccode, curr in us_clear:
         add("us", "clear_us", req, "clear", expected_country=ccode, expected_currency=curr)
 
+    # 2b. Clear UK, Canada & Australia cases (12)
+    global_clear = [
+        ("gb", "Software Engineer, London, UK", "gb", "GBP"),
+        ("gb", "Data Analyst, Manchester, UK", "gb", "GBP"),
+        ("gb", "Product Manager, Edinburgh", "gb", "GBP"),
+        ("gb", "Backend Engineer, Remote, UK", "gb", "GBP"),
+        ("ca", "Data Analyst, Toronto, Canada", "ca", "CAD"),
+        ("ca", "Software Engineer, Vancouver, Canada", "ca", "CAD"),
+        ("ca", "Machine Learning Engineer, Montreal", "ca", "CAD"),
+        ("ca", "Data Engineer, Remote, Canada", "ca", "CAD"),
+        ("au", "DevOps Engineer, Sydney, Australia", "au", "AUD"),
+        ("au", "Software Engineer, Melbourne, Australia", "au", "AUD"),
+        ("au", "Data Analyst, Brisbane", "au", "AUD"),
+        ("au", "Product Manager, Remote, Australia", "au", "AUD"),
+    ]
+    for mkt, req, ccode, curr in global_clear:
+        add(mkt, f"clear_{mkt}", req, "clear", expected_country=ccode, expected_currency=curr)
+
     # 3. Blocking ambiguous role and/or location cases (32) — MUST NOT fetch prematurely!
     ambiguous_cases = [
         ("us", "Engineer, Texas"),
@@ -153,8 +171,18 @@ def build_intent_dataset() -> list[dict[str, Any]]:
             "us",
             "Engineer, Texas",
             [
-                {"round_number": 1, "question_id": "role_discipline", "prompt": "Discipline?", "answer": "Software engineering"},
-                {"round_number": 1, "question_id": "location_scope", "prompt": "City?", "answer": "Austin"},
+                {
+                    "round_number": 1,
+                    "question_id": "role_discipline",
+                    "prompt": "Discipline?",
+                    "answer": "Software engineering",
+                },
+                {
+                    "round_number": 1,
+                    "question_id": "location_scope",
+                    "prompt": "City?",
+                    "answer": "Austin",
+                },
             ],
             "us",
             "USD",
@@ -163,8 +191,18 @@ def build_intent_dataset() -> list[dict[str, Any]]:
             "us",
             "Engineer, Texas",
             [
-                {"round_number": 1, "question_id": "role_discipline", "prompt": "Discipline?", "answer": "Data engineering"},
-                {"round_number": 1, "question_id": "location_scope", "prompt": "City?", "answer": "All of Texas"},
+                {
+                    "round_number": 1,
+                    "question_id": "role_discipline",
+                    "prompt": "Discipline?",
+                    "answer": "Data engineering",
+                },
+                {
+                    "round_number": 1,
+                    "question_id": "location_scope",
+                    "prompt": "City?",
+                    "answer": "All of Texas",
+                },
             ],
             "us",
             "USD",
@@ -173,7 +211,12 @@ def build_intent_dataset() -> list[dict[str, Any]]:
             "us",
             "Software Engineer, Portland",
             [
-                {"round_number": 1, "question_id": "location_scope", "prompt": "Which Portland?", "answer": "Portland, Oregon"},
+                {
+                    "round_number": 1,
+                    "question_id": "location_scope",
+                    "prompt": "Which Portland?",
+                    "answer": "Portland, Oregon",
+                },
             ],
             "us",
             "USD",
@@ -182,8 +225,18 @@ def build_intent_dataset() -> list[dict[str, Any]]:
             "in",
             "Engineer, Karnataka",
             [
-                {"round_number": 1, "question_id": "role_discipline", "prompt": "Discipline?", "answer": "Software engineering"},
-                {"round_number": 1, "question_id": "location_scope", "prompt": "City?", "answer": "Bengaluru"},
+                {
+                    "round_number": 1,
+                    "question_id": "role_discipline",
+                    "prompt": "Discipline?",
+                    "answer": "Software engineering",
+                },
+                {
+                    "round_number": 1,
+                    "question_id": "location_scope",
+                    "prompt": "City?",
+                    "answer": "Bengaluru",
+                },
             ],
             "in",
             "INR",
@@ -192,7 +245,12 @@ def build_intent_dataset() -> list[dict[str, Any]]:
             "in",
             "Analyst, Mumbai",
             [
-                {"round_number": 1, "question_id": "role_discipline", "prompt": "Type?", "answer": "Financial Analyst"},
+                {
+                    "round_number": 1,
+                    "question_id": "role_discipline",
+                    "prompt": "Type?",
+                    "answer": "Financial Analyst",
+                },
             ],
             "in",
             "INR",
@@ -201,7 +259,12 @@ def build_intent_dataset() -> list[dict[str, Any]]:
             "in",
             "Manager, Pune",
             [
-                {"round_number": 1, "question_id": "role_discipline", "prompt": "Function?", "answer": "Product Manager"},
+                {
+                    "round_number": 1,
+                    "question_id": "role_discipline",
+                    "prompt": "Function?",
+                    "answer": "Product Manager",
+                },
             ],
             "in",
             "INR",
@@ -210,7 +273,12 @@ def build_intent_dataset() -> list[dict[str, Any]]:
             "us",
             "Designer, Seattle",
             [
-                {"round_number": 1, "question_id": "role_discipline", "prompt": "Discipline?", "answer": "Product Designer"},
+                {
+                    "round_number": 1,
+                    "question_id": "role_discipline",
+                    "prompt": "Discipline?",
+                    "answer": "Product Designer",
+                },
             ],
             "us",
             "USD",
@@ -219,7 +287,12 @@ def build_intent_dataset() -> list[dict[str, Any]]:
             "us",
             "Data Analyst, California",
             [
-                {"round_number": 1, "question_id": "location_scope", "prompt": "Scope?", "answer": "San Francisco"},
+                {
+                    "round_number": 1,
+                    "question_id": "location_scope",
+                    "prompt": "Scope?",
+                    "answer": "San Francisco",
+                },
             ],
             "us",
             "USD",
@@ -228,7 +301,12 @@ def build_intent_dataset() -> list[dict[str, Any]]:
             "in",
             "Data Engineer, Maharashtra",
             [
-                {"round_number": 1, "question_id": "location_scope", "prompt": "Scope?", "answer": "Pune"},
+                {
+                    "round_number": 1,
+                    "question_id": "location_scope",
+                    "prompt": "Scope?",
+                    "answer": "Pune",
+                },
             ],
             "in",
             "INR",
@@ -237,7 +315,12 @@ def build_intent_dataset() -> list[dict[str, Any]]:
             "us",
             "Analyst, Austin",
             [
-                {"round_number": 1, "question_id": "role_discipline", "prompt": "Type?", "answer": "Data Analyst"},
+                {
+                    "round_number": 1,
+                    "question_id": "role_discipline",
+                    "prompt": "Type?",
+                    "answer": "Data Analyst",
+                },
             ],
             "us",
             "USD",
@@ -262,8 +345,18 @@ def build_intent_dataset() -> list[dict[str, Any]]:
         "Engineer, Texas",
         "needs_clarification",
         qa=[
-            {"round_number": 1, "question_id": "role_discipline", "prompt": "Discipline?", "answer": "whatever"},
-            {"round_number": 1, "question_id": "location_scope", "prompt": "City?", "answer": "Austin"},
+            {
+                "round_number": 1,
+                "question_id": "role_discipline",
+                "prompt": "Discipline?",
+                "answer": "whatever",
+            },
+            {
+                "round_number": 1,
+                "question_id": "location_scope",
+                "prompt": "City?",
+                "answer": "Austin",
+            },
         ],
         clarification_round=1,
         blocking_no_fetch=True,
@@ -274,8 +367,18 @@ def build_intent_dataset() -> list[dict[str, Any]]:
         "Engineer, Texas",
         "still_ambiguous",
         qa=[
-            {"round_number": 1, "question_id": "role_discipline", "prompt": "Discipline?", "answer": "any"},
-            {"round_number": 2, "question_id": "role_discipline_followup", "prompt": "Choose?", "answer": "idk"},
+            {
+                "round_number": 1,
+                "question_id": "role_discipline",
+                "prompt": "Discipline?",
+                "answer": "any",
+            },
+            {
+                "round_number": 2,
+                "question_id": "role_discipline_followup",
+                "prompt": "Choose?",
+                "answer": "idk",
+            },
         ],
         clarification_round=2,
         blocking_no_fetch=True,
@@ -286,7 +389,12 @@ def build_intent_dataset() -> list[dict[str, Any]]:
         "Analyst, Bengaluru",
         "needs_clarification",
         qa=[
-            {"round_number": 1, "question_id": "role_discipline", "prompt": "Type?", "answer": "not sure"},
+            {
+                "round_number": 1,
+                "question_id": "role_discipline",
+                "prompt": "Type?",
+                "answer": "not sure",
+            },
         ],
         clarification_round=1,
         blocking_no_fetch=True,
@@ -297,8 +405,18 @@ def build_intent_dataset() -> list[dict[str, Any]]:
         "Analyst, Bengaluru",
         "still_ambiguous",
         qa=[
-            {"round_number": 1, "question_id": "role_discipline", "prompt": "Type?", "answer": "any"},
-            {"round_number": 2, "question_id": "role_discipline_followup", "prompt": "Choose?", "answer": "whatever"},
+            {
+                "round_number": 1,
+                "question_id": "role_discipline",
+                "prompt": "Type?",
+                "answer": "any",
+            },
+            {
+                "round_number": 2,
+                "question_id": "role_discipline_followup",
+                "prompt": "Choose?",
+                "answer": "whatever",
+            },
         ],
         clarification_round=2,
         blocking_no_fetch=True,
@@ -306,12 +424,12 @@ def build_intent_dataset() -> list[dict[str, Any]]:
 
     # 6. Unsupported markets (6) — MUST block with zero fetch!
     for unsupported_req in (
-        "Software Engineer, London, UK",
-        "Data Analyst, Toronto, Canada",
         "Product Manager, Berlin, Germany",
         "Backend Engineer, Singapore",
-        "DevOps Engineer, Sydney, Australia",
         "Data Scientist, Dubai, UAE",
+        "Software Engineer, Tokyo, Japan",
+        "Data Analyst, Paris, France",
+        "DevOps Engineer, Zurich, Switzerland",
     ):
         add(
             "unsupported",
@@ -321,7 +439,7 @@ def build_intent_dataset() -> list[dict[str, Any]]:
             blocking_no_fetch=True,
         )
 
-    assert len(cases) == 108, f"Expected 108 intent cases, got {len(cases)}"
+    assert len(cases) == 120, f"Expected 120 intent cases, got {len(cases)}"
     return cases
 
 
@@ -476,7 +594,9 @@ def build_postings_dataset() -> list[dict[str, Any]]:
                     "posting_id": f"EVAL-{idx:04d}",
                     "market": mkt,
                     "role_criteria": criteria,
-                    "title": title if rep % 2 == 0 else f"{title} ({'Hybrid' if rep % 3 == 0 else 'Remote'})",
+                    "title": title
+                    if rep % 2 == 0
+                    else f"{title} ({'Hybrid' if rep % 3 == 0 else 'Remote'})",
                     "snippet": f"[Team #{rep + 1}] {snippet}",
                     "expected_relevance": exp_rel,
                     "expected_skills": sorted(exp_skills),
@@ -670,6 +790,42 @@ def build_compensation_dataset() -> list[dict[str, Any]]:
             "expected_disclosed": False,
             "expected_comparable": False,
             "expected_annual": None,
+        },
+        {
+            "id": "PAY-16-GBP-ANNUAL-RANGE",
+            "currency": "GBP",
+            "title": "Software Engineer",
+            "snippet": "Competitive base salary £65,000 - £85,000 per year in London.",
+            "salary_min": None,
+            "salary_max": None,
+            "salary_is_predicted": "0",
+            "expected_disclosed": True,
+            "expected_comparable": True,
+            "expected_annual": 75000.0,
+        },
+        {
+            "id": "PAY-17-CAD-ANNUAL-RANGE",
+            "currency": "CAD",
+            "title": "Data Analyst",
+            "snippet": "Annual salary: C$90,000 - C$110,000 per annum in Toronto.",
+            "salary_min": None,
+            "salary_max": None,
+            "salary_is_predicted": "0",
+            "expected_disclosed": True,
+            "expected_comparable": True,
+            "expected_annual": 100000.0,
+        },
+        {
+            "id": "PAY-18-AUD-ANNUAL-RANGE",
+            "currency": "AUD",
+            "title": "DevOps Engineer",
+            "snippet": "Base package A$130,000 - A$150,000 per year plus super in Sydney.",
+            "salary_min": None,
+            "salary_max": None,
+            "salary_is_predicted": "0",
+            "expected_disclosed": True,
+            "expected_comparable": True,
+            "expected_annual": 140000.0,
         },
     ]
 

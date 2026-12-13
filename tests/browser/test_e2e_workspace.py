@@ -61,9 +61,7 @@ def _start_live_local_server(settings: Settings) -> tuple[uvicorn.Server, thread
             await worker.initialize()
             worker_task = asyncio.create_task(worker.run_forever())
 
-            config = uvicorn.Config(
-                app=app, host="127.0.0.1", port=18765, log_level="warning"
-            )
+            config = uvicorn.Config(app=app, host="127.0.0.1", port=18765, log_level="warning")
             server = uvicorn.Server(config)
             server_box.append(server)
             ready_evt.set()
@@ -179,7 +177,9 @@ def test_playwright_both_journeys_evidence_correction_mobile_and_a11y() -> None:
             page.get_by_role("button", name="Preferences").click()
             page.get_by_role("heading", name="Long-term preference memory").wait_for(timeout=8_000)
             page.get_by_role("button", name="Diagnostics").click()
-            page.get_by_role("heading", name="Local workstation diagnostics").wait_for(timeout=8_000)
+            page.get_by_role("heading", name="Local workstation diagnostics").wait_for(
+                timeout=8_000
+            )
 
             # 4. Mobile 390px viewport + accessible modal dialog + focus return
             page.set_viewport_size({"width": 390, "height": 844})
@@ -215,7 +215,9 @@ def test_playwright_both_journeys_evidence_correction_mobile_and_a11y() -> None:
             }"""
             )
             assert a11y_issues == [], f"Accessibility issues found: {a11y_issues}"
-            assert external_requests == [], f"Offline mode made external requests: {external_requests}"
+            assert external_requests == [], (
+                f"Offline mode made external requests: {external_requests}"
+            )
 
             browser.close()
     finally:

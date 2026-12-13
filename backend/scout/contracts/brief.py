@@ -7,6 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from scout.contracts.provider import CountryCode, CurrencyCode
+
 RunMode = Literal["offline_demo", "live_research"]
 ConfidenceLevel = Literal["High", "Medium", "Low"]
 HiringOutlookLabel = Literal["Favourable", "Competitive", "Hard to fill"]
@@ -55,10 +57,10 @@ class BriefScope(BaseModel):
     title_variants_searched: list[str]
     requested_location: str
     normalized_location: str
-    country_code: Literal["in", "us"]
+    country_code: CountryCode
     seniority: str
     work_mode: str
-    currency: Literal["INR", "USD"]
+    currency: CurrencyCode
     currency_source: Literal["explicit_request", "saved_preference", "market_default"]
     source_name: str
     collected_at_utc: datetime
@@ -105,7 +107,7 @@ class CompensationRecommendation(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     available: bool
-    currency: Literal["INR", "USD"]
+    currency: CurrencyCode
     period: Literal["annual"] = "annual"
     p25: float | None = None
     median: float | None = None
@@ -223,7 +225,7 @@ class CompensationStats(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    currency: Literal["INR", "USD"]
+    currency: CurrencyCode
     period: Literal["annual"] = "annual"
     relevant_count: int = Field(ge=0)
     disclosed_count: int = Field(ge=0)
@@ -299,6 +301,8 @@ class RunNotes(BaseModel):
     method_version: str
     analyst_notes: list[str] = Field(default_factory=list)
     client_redaction_applied: bool = False
+    execution_trace: list[str] = Field(default_factory=list)
+    search_attempts: list[dict[str, object]] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_reconciliation(self) -> RunNotes:

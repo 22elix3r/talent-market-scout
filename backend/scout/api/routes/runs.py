@@ -192,7 +192,8 @@ async def _validate_mode_and_admit(
                 error_code="live_disclosure_required",
                 message=(
                     "Live Research sends approved search terms to Adzuna and minimized inputs to "
-                    "Claude. Explicitly acknowledge live data disclosure before running."
+                    "your configured LLM provider. Explicitly acknowledge live data disclosure "
+                    "before running."
                 ),
                 recovery_action="Review and confirm the Live Research disclosure, or use Offline Demo mode.",
             )
@@ -226,8 +227,9 @@ async def _validate_mode_and_admit(
                 status_code=400,
                 error_code="live_credentials_missing",
                 message=(
-                    "Live Research requires GEMINI_API_KEY (or ANTHROPIC_API_KEY) plus "
-                    "ADZUNA_APP_ID and ADZUNA_APP_KEY in the worker environment."
+                    "Live Research requires an LLM API key (GEMINI_API_KEY, ANTHROPIC_API_KEY, "
+                    "OPENAI_API_KEY, or GROQ_API_KEY) plus ADZUNA_APP_ID and ADZUNA_APP_KEY "
+                    "in the worker environment."
                 ),
                 recovery_action="Configure live credentials in .env (offline demo remains available without keys).",
             )

@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from scout.contracts.brief import MarketBrief, RunMode
 from scout.contracts.graph_io import ClarifyingQuestion, PlanEdit, SearchPlan
+from scout.contracts.provider import CurrencyCode
 
 RunStatus = Literal[
     "queued",
@@ -78,7 +79,7 @@ class CreateRunRequest(BaseModel):
         "any"
     )
     work_mode: Literal["any", "remote", "hybrid", "onsite"] = "any"
-    currency: Literal["INR", "USD"] | None = None
+    currency: CurrencyCode | None = None
     lookback_days: int | None = Field(default=None, ge=1, le=60)
     review_plan_before_search: bool | None = None
     mode: RunMode = "offline_demo"
@@ -97,7 +98,7 @@ class DuplicateRunRequest(BaseModel):
         Literal["intern", "junior", "mid", "senior", "lead", "staff", "manager", "any"] | None
     ) = None
     work_mode: Literal["any", "remote", "hybrid", "onsite"] | None = None
-    currency: Literal["INR", "USD"] | None = None
+    currency: CurrencyCode | None = None
     lookback_days: int | None = Field(default=None, ge=1, le=60)
     review_plan_before_search: bool | None = None
     mode: RunMode | None = None
@@ -258,7 +259,7 @@ class CorrectionItem(BaseModel):
     override_skills_add: list[str] = Field(default_factory=list)
     override_skills_remove: list[str] = Field(default_factory=list)
     override_annual_pay: float | None = Field(default=None, gt=0)
-    override_pay_currency: Literal["INR", "USD"] | None = None
+    override_pay_currency: CurrencyCode | None = None
     override_pay_exclude_reason: str | None = None
     source_reference: str = Field(min_length=2, max_length=200)
     reason: str = Field(min_length=5, max_length=300)
@@ -335,7 +336,7 @@ class PreferenceSet(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     remember_currency: bool = False
-    default_currency: Literal["INR", "USD"] | None = None
+    default_currency: CurrencyCode | None = None
     remember_lookback_days: bool = False
     default_lookback_days: int | None = Field(default=None, ge=1, le=60)
     remember_review_plan: bool = False
@@ -349,7 +350,7 @@ class PreferenceUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     remember_currency: bool = False
-    default_currency: Literal["INR", "USD"] | None = None
+    default_currency: CurrencyCode | None = None
     remember_lookback_days: bool = False
     default_lookback_days: int | None = Field(default=None, ge=1, le=60)
     remember_review_plan: bool = False
@@ -379,3 +380,45 @@ class DiagnosticsResponse(BaseModel):
     usage_summary: dict[str, object]
     pricing_metadata: dict[str, object]
     mode_config: dict[str, object]
+
+
+class IntegrityCheckResult(BaseModel):
+    """Pre-export independent verification proving every headline metric matches stored evidence."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    passed: bool
+    checked_at_utc: datetime
+    checks_run: list[str]
+    discrepancies: list[str] = Field(default_factory=list)
+    verified_counts: dict[str, int] = Field(default_factory=dict)
+
+
+class DraftJDCompareRequest(BaseModel):
+    """Client draft job ad submitted for market comparison against a completed brief."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    draft_title: str = Field(min_length=2, max_length=160)
+    draft_text: str = Field(min_length=10, max_length=8000)
+    offered_pay_min: float | None = Field(default=None, gt=0)
+    offered_pay_max: float | None = Field(default=None, gt=0)
+    offered_currency: CurrencyCode | None = None
+    offered_period: Literal["annual", "monthly", "hourly"] = "annual"
+
+
+class DraftJDComparisonResponse(BaseModel):
+    """Deterministic comparison of a client's draft JD against observed market evidence."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    run_id: str
+    revision_number: int
+    market_role: str
+    market_location: str
+    title_assessment: dict[str, object]
+    pay_assessment: dict[str, object]
+    skills_assessment: dict[str, object]
+    rewrite_checklist: list[str]
+    evidence_fact_ids: list[str]
+    caveat: str

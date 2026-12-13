@@ -160,7 +160,9 @@ def test_edge_sample_sizes_0_1_4_5(sample_n: int) -> None:
             posting_id=pid,
             relevance="relevant",
             relevance_reason="Matches",
-            skills=extract_verified_skills_from_text("Software Engineer", postings[pid].snippet_sanitized),
+            skills=extract_verified_skills_from_text(
+                "Software Engineer", postings[pid].snippet_sanitized
+            ),
         )
 
     brief = replay_brief_from_records(
@@ -318,7 +320,9 @@ def test_outlook_favourable_and_instability_downgrade() -> None:
         warnings=[],
         method_version=METHOD_VERSION,
     )
-    comp_ins = next(i for i in inst_analysis.insights if i.insight_id == "insight.compensation_band")
+    comp_ins = next(
+        i for i in inst_analysis.insights if i.insight_id == "insight.compensation_band"
+    )
     assert comp_ins.confidence == "Low"
     assert comp_ins.confidence_detail.capped_or_downgraded_reason is not None
 
@@ -345,8 +349,12 @@ async def test_201_postings_parallel_vs_sequential_parity_and_exports_and_correc
         constraints={"target_relevant_postings": 205, "max_pages_per_round": 5},
         sequential_analysis=True,
     )
-    r_par = await graph.ainvoke(st_par, config={"configurable": {"thread_id": "t_p201", "deps": deps}})
-    r_seq = await graph.ainvoke(st_seq, config={"configurable": {"thread_id": "t_s201", "deps": deps}})
+    r_par = await graph.ainvoke(
+        st_par, config={"configurable": {"thread_id": "t_p201", "deps": deps}}
+    )
+    r_seq = await graph.ainvoke(
+        st_seq, config={"configurable": {"thread_id": "t_s201", "deps": deps}}
+    )
 
     b_par = MarketBrief.model_validate(r_par["brief"])
     b_seq = MarketBrief.model_validate(r_seq["brief"])
@@ -381,9 +389,7 @@ async def test_201_postings_parallel_vs_sequential_parity_and_exports_and_correc
     postings_map = {
         pid: NormalizedPosting.model_validate(v) for pid, v in r_par["postings"].items()
     }
-    extractions_map = {
-        pid: ExtractionRow.model_validate(v) for pid, v in r_par["analyses"].items()
-    }
+    extractions_map = {pid: ExtractionRow.model_validate(v) for pid, v in r_par["analyses"].items()}
     first_pid = sorted(postings_map.keys())[0]
     v2_brief, _ov, _audit, diff = apply_human_corrections_and_recompute(
         base_brief=approved_brief,

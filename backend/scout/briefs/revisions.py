@@ -161,6 +161,8 @@ def apply_human_corrections_and_recompute(
         warnings=base_brief.run_notes.warnings,
         analyst_overrides=merged_overrides,
         analyst_notes=notes,
+        execution_trace=base_brief.run_notes.execution_trace,
+        search_attempts=base_brief.run_notes.search_attempts,
     )
 
     diff_summary = compute_revision_diff(base_brief, new_brief)

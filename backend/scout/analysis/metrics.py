@@ -188,6 +188,8 @@ def compute_market_analysis(
     method_version: str,
     analyst_overrides: dict[str, dict[str, object]] | None = None,
     analyst_notes: list[str] | None = None,
+    execution_trace: list[str] | None = None,
+    search_attempts: list[dict[str, object]] | None = None,
 ) -> ComputedMarketAnalysis:
     """Compute every statistic, evidence fact, confidence tag and hiring outlook in pure Python."""
     market = get_market_profile(plan.country_code)
@@ -1120,6 +1122,8 @@ def compute_market_analysis(
         warnings=computed_warnings,
         method_version=method_version,
         analyst_notes=list(analyst_notes or []),
+        execution_trace=list(execution_trace or []),
+        search_attempts=list(search_attempts or []),
     )
 
     brief_status: str

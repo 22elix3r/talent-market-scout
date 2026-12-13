@@ -17,7 +17,7 @@ FIXTURE_CONTRACT = ProviderContract(
     provider_id="offline_fixture",
     display_name="Offline Demo Synthetic Fixture Dataset",
     contract_version=f"fixture-{PROVIDER_CONTRACT_VERSION}",
-    supported_countries=["in", "us"],
+    supported_countries=["in", "us", "gb", "ca", "au"],
     max_results_per_page=50,
     default_sort_order="relevance",
     snippet_only=True,
@@ -376,7 +376,13 @@ def _build_large_scale_pool(
     """Generate >200 realistic postings for batching, Send concurrency and scale verification."""
     rows: list[RawPosting] = []
     employers = _BANGALORE_EMPLOYERS if country == "in" else _AUSTIN_EMPLOYERS
-    currency = "INR" if country == "in" else "USD"
+    currency = {
+        "in": "INR",
+        "us": "USD",
+        "gb": "GBP",
+        "ca": "CAD",
+        "au": "AUD",
+    }.get(country, "USD")
     skills_pool = _SWE_SKILLS_POOL if "engineer" in query.lower() else _DATA_ANALYST_SKILLS_POOL
 
     teams = [
@@ -448,7 +454,13 @@ def _build_sparse_pool(
     country: str, query: str, location: str, max_days_old: int, as_of: datetime
 ) -> list[RawPosting]:
     """Build sparse niche postings (only 3 initial, +3 on 60d window or synonym) for expansion tests."""
-    currency = "INR" if country == "in" else "USD"
+    currency = {
+        "in": "INR",
+        "us": "USD",
+        "gb": "GBP",
+        "ca": "CAD",
+        "au": "AUD",
+    }.get(country, "USD")
     rows: list[RawPosting] = []
     # Base 3 postings within 30 days
     for i in range(3):
@@ -507,7 +519,13 @@ def _build_low_yield_50_raw_6_relevant(
     country: str, query: str, location: str, as_of: datetime
 ) -> list[RawPosting]:
     """Exactly 50 raw matches with only 6 relevant ads (tests relevance-before-count routing)."""
-    currency = "INR" if country == "in" else "USD"
+    currency = {
+        "in": "INR",
+        "us": "USD",
+        "gb": "GBP",
+        "ca": "CAD",
+        "au": "AUD",
+    }.get(country, "USD")
     rows: list[RawPosting] = []
     for i in range(6):
         low = 120_000.0 + i * 5_000.0
@@ -679,7 +697,13 @@ def _build_generic_pool(
     max_days_old: int,
 ) -> list[RawPosting]:
     """Generate a realistic 24-posting synthetic pool for arbitrary India/US queries."""
-    currency = "INR" if country == "in" else "USD"
+    currency = {
+        "in": "INR",
+        "us": "USD",
+        "gb": "GBP",
+        "ca": "CAD",
+        "au": "AUD",
+    }.get(country, "USD")
     employers = _BANGALORE_EMPLOYERS if country == "in" else _AUSTIN_EMPLOYERS
     is_nontech = any(
         k in query.lower()
@@ -704,6 +728,7 @@ def _build_generic_pool(
     )
     rows: list[RawPosting] = []
     count = 24 if max_days_old <= 30 else 32
+    sym = {"INR": "₹", "USD": "$", "GBP": "£", "CAD": "C$", "AUD": "A$"}.get(currency, "$")
     for i in range(count):
         emp = employers[i % len(employers)]
         skills = skill_sets[i % len(skill_sets)]
@@ -712,6 +737,14 @@ def _build_generic_pool(
             low = float((7 + (i % 7) * 2) * 100_000)
             high = low + 300_000.0
             pay_txt = f"₹{int(low // 100_000)}–{int(high // 100_000)} LPA annual."
+        elif country == "gb":
+            low = float(55_000 + (i % 8) * 6_000)
+            high = low + 15_000.0
+            pay_txt = f"£{int(low):,} - £{int(high):,} per year."
+        elif country in {"ca", "au"}:
+            low = float(95_000 + (i % 8) * 9_000)
+            high = low + 22_000.0
+            pay_txt = f"{sym}{int(low):,} - {sym}{int(high):,} per year."
         else:
             low = float(85_000 + (i % 8) * 10_000)
             high = low + 22_000.0

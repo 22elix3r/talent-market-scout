@@ -13,6 +13,7 @@ from langchain_anthropic import ChatAnthropic
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, ValidationError
 
 from scout.analysis.compensation import parse_pay_mention_from_text
@@ -136,12 +137,21 @@ class ScoutModelClient(Protocol):
 
 
 class _BaseLangChainScoutModel:
-    """Shared LangChain adapter using bind_tools([search_jobs]) and Pydantic structured output."""
+    """Shared LangChain adapter with bind_tools([search_jobs]), structured-output repair & fallback model."""
 
-    def __init__(self, *, model_id: str, chat: BaseChatModel) -> None:
+    def __init__(
+        self,
+        *,
+        model_id: str,
+        chat: BaseChatModel,
+        fallback_chat: BaseChatModel | None = None,
+        fallback_model_id: str | None = None,
+    ) -> None:
         self._model_id = model_id
         self._chat = chat
         self._tool_bound = chat.bind_tools([search_jobs])
+        self._fallback_chat = fallback_chat
+        self._fallback_model_id = fallback_model_id
 
     @property
     def model_id(self) -> str:
@@ -155,62 +165,87 @@ class _BaseLangChainScoutModel:
         system_prompt: str,
         user_prompt: str,
     ) -> tuple[TModel, StageUsage]:
-        """Call structured output with one schema-guided validation repair turn on failure."""
-        structured = self._chat.with_structured_output(schema, include_raw=True)
+        """Call structured output with 1 validation repair turn, then optional fallback model."""
         t0 = time.monotonic()
         total_in = 0
         total_out = 0
         retries = 0
         last_err: str | None = None
 
-        messages: list[Any] = [
+        base_messages: list[Any] = [
             SystemMessage(content=system_prompt),
             HumanMessage(content=user_prompt),
         ]
 
-        for attempt in range(2):
-            result = await structured.ainvoke(messages)
-            raw_msg = result.get("raw") if isinstance(result, dict) else None
-            if isinstance(raw_msg, AIMessage) and raw_msg.usage_metadata:
-                total_in += int(raw_msg.usage_metadata.get("input_tokens", 0))
-                total_out += int(raw_msg.usage_metadata.get("output_tokens", 0))
-
-            parsed = result.get("parsed") if isinstance(result, dict) else result
-            parsing_error = result.get("parsing_error") if isinstance(result, dict) else None
-
-            if parsed is not None and parsing_error is None:
+        async def _try_chat(
+            chat_model: BaseChatModel, active_model_id: str, max_attempts: int
+        ) -> tuple[TModel, StageUsage] | None:
+            nonlocal total_in, total_out, retries, last_err
+            structured = chat_model.with_structured_output(schema, include_raw=True)
+            messages = list(base_messages)
+            for attempt in range(max_attempts):
                 try:
-                    validated = schema.model_validate(parsed)
-                    latency = int((time.monotonic() - t0) * 1000)
-                    return validated, StageUsage(
-                        stage=stage,
-                        model_id=self._model_id,
-                        input_tokens=total_in,
-                        output_tokens=total_out,
-                        latency_ms=latency,
-                        estimated_cost_usd=estimate_token_cost_usd(
-                            self._model_id, total_in, total_out
-                        ),
-                        retries_used=retries,
-                        schema_failed=False,
-                    )
-                except ValidationError as exc:
-                    last_err = str(exc)
-            else:
-                last_err = str(parsing_error or "Model returned empty or unparseable output.")
+                    result = await structured.ainvoke(messages)
+                except Exception as exc:
+                    last_err = f"{type(exc).__name__}: {exc}"
+                    if attempt + 1 < max_attempts:
+                        retries += 1
+                    continue
+                raw_msg = result.get("raw") if isinstance(result, dict) else None
+                if isinstance(raw_msg, AIMessage) and raw_msg.usage_metadata:
+                    total_in += int(raw_msg.usage_metadata.get("input_tokens", 0))
+                    total_out += int(raw_msg.usage_metadata.get("output_tokens", 0))
 
-            if attempt == 0:
-                retries += 1
-                messages.append(
-                    HumanMessage(
-                        content=(
-                            f"Your previous output failed strict schema validation:\n{last_err}\n"
-                            "Return a strictly valid JSON object matching the exact schema."
+                parsed = result.get("parsed") if isinstance(result, dict) else result
+                parsing_error = result.get("parsing_error") if isinstance(result, dict) else None
+
+                if parsed is not None and parsing_error is None:
+                    try:
+                        validated = schema.model_validate(parsed)
+                        latency = int((time.monotonic() - t0) * 1000)
+                        return validated, StageUsage(
+                            stage=stage,
+                            model_id=active_model_id,
+                            input_tokens=total_in,
+                            output_tokens=total_out,
+                            latency_ms=latency,
+                            estimated_cost_usd=estimate_token_cost_usd(
+                                active_model_id, total_in, total_out
+                            ),
+                            retries_used=retries,
+                            schema_failed=False,
+                        )
+                    except ValidationError as exc:
+                        last_err = str(exc)
+                else:
+                    last_err = str(parsing_error or "Model returned empty or unparseable output.")
+
+                if attempt + 1 < max_attempts:
+                    retries += 1
+                    messages.append(
+                        HumanMessage(
+                            content=(
+                                f"Your previous output failed strict schema validation:\n{last_err}\n"
+                                "Return a strictly valid JSON object matching the exact schema."
+                            )
                         )
                     )
-                )
+            return None
 
-        raise ValueError(f"Structured output validation failed after repair in {stage}: {last_err}")
+        primary_res = await _try_chat(self._chat, self._model_id, max_attempts=2)
+        if primary_res is not None:
+            return primary_res
+
+        if self._fallback_chat is not None:
+            retries += 1
+            fb_id = self._fallback_model_id or f"{self._model_id}:fallback"
+            fb_res = await _try_chat(self._fallback_chat, fb_id, max_attempts=1)
+            if fb_res is not None:
+                return fb_res
+
+        raise ValueError(
+            f"Structured output validation failed after repair & fallback in {stage}: {last_err}"
+        )
 
     async def interpret_request(
         self,
@@ -225,7 +260,13 @@ class _BaseLangChainScoutModel:
             "explicit_constraints": constraints,
             "qa_history": [q.model_dump(mode="json") for q in qa_history],
             "clarification_round": clarification_round,
-            "supported_markets": ["India (in, INR)", "United States (us, USD)"],
+            "supported_markets": [
+                "India (in, INR)",
+                "United States (us, USD)",
+                "United Kingdom (gb, GBP)",
+                "Canada (ca, CAD)",
+                "Australia (au, AUD)",
+            ],
         }
         return await self._invoke_structured_with_repair(
             stage="interpret",
@@ -378,7 +419,13 @@ class _BaseLangChainScoutModel:
 class GeminiScoutModel(_BaseLangChainScoutModel):
     """Production Google Gemini adapter via langchain-google-genai (free tier supported)."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        fallback_chat: BaseChatModel | None = None,
+        fallback_model_id: str | None = None,
+    ) -> None:
         api_key = settings.resolved_gemini_api_key
         if not api_key:
             raise ValueError("GEMINI_API_KEY (or GOOGLE_API_KEY) is required for Gemini live mode.")
@@ -390,13 +437,24 @@ class GeminiScoutModel(_BaseLangChainScoutModel):
             timeout=settings.scout_http_read_timeout_sec,
             max_retries=settings.scout_http_max_transient_retries,
         )
-        super().__init__(model_id=settings.scout_gemini_model, chat=chat)
+        super().__init__(
+            model_id=settings.scout_gemini_model,
+            chat=chat,
+            fallback_chat=fallback_chat,
+            fallback_model_id=fallback_model_id,
+        )
 
 
 class AnthropicScoutModel(_BaseLangChainScoutModel):
     """Production Anthropic Claude adapter via langchain-anthropic."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        fallback_chat: BaseChatModel | None = None,
+        fallback_model_id: str | None = None,
+    ) -> None:
         api_key = settings.anthropic_api_key.get_secret_value().strip()
         if not api_key:
             raise ValueError("ANTHROPIC_API_KEY is required for Anthropic Claude live mode.")
@@ -409,7 +467,69 @@ class AnthropicScoutModel(_BaseLangChainScoutModel):
             max_retries=settings.scout_http_max_transient_retries,
             stop=None,
         )
-        super().__init__(model_id=settings.scout_claude_model, chat=chat)
+        super().__init__(
+            model_id=settings.scout_claude_model,
+            chat=chat,
+            fallback_chat=fallback_chat,
+            fallback_model_id=fallback_model_id,
+        )
+
+
+class OpenAIScoutModel(_BaseLangChainScoutModel):
+    """Production OpenAI adapter via langchain-openai."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        fallback_chat: BaseChatModel | None = None,
+        fallback_model_id: str | None = None,
+    ) -> None:
+        api_key = settings.openai_api_key.get_secret_value().strip()
+        if not api_key:
+            raise ValueError("OPENAI_API_KEY is required for OpenAI live mode.")
+        chat = ChatOpenAI(
+            model=settings.scout_openai_model,
+            api_key=api_key,  # type: ignore[arg-type]
+            temperature=0.0,
+            timeout=settings.scout_http_read_timeout_sec,
+            max_retries=settings.scout_http_max_transient_retries,
+        )
+        super().__init__(
+            model_id=settings.scout_openai_model,
+            chat=chat,
+            fallback_chat=fallback_chat,
+            fallback_model_id=fallback_model_id,
+        )
+
+
+class GroqScoutModel(_BaseLangChainScoutModel):
+    """Production Groq adapter via OpenAI-compatible LangChain client."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        fallback_chat: BaseChatModel | None = None,
+        fallback_model_id: str | None = None,
+    ) -> None:
+        api_key = settings.groq_api_key.get_secret_value().strip()
+        if not api_key:
+            raise ValueError("GROQ_API_KEY is required for Groq live mode.")
+        chat = ChatOpenAI(
+            model=settings.scout_groq_model,
+            api_key=api_key,  # type: ignore[arg-type]
+            base_url="https://api.groq.com/openai/v1",
+            temperature=0.0,
+            timeout=settings.scout_http_read_timeout_sec,
+            max_retries=settings.scout_http_max_transient_retries,
+        )
+        super().__init__(
+            model_id=settings.scout_groq_model,
+            chat=chat,
+            fallback_chat=fallback_chat,
+            fallback_model_id=fallback_model_id,
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -831,8 +951,8 @@ class ScriptedScoutModel:
                     location=location_obj,
                     blocking_reason=(
                         f"{location_obj.country_name} ({location_obj.original_text}) is outside "
-                        "the currently qualified markets (India and United States). "
-                        "Select an India or US market to continue."
+                        "the currently qualified markets (India, US, UK, Canada, and Australia). "
+                        "Select a qualified market to continue."
                     ),
                 ),
                 StageUsage(
@@ -849,13 +969,14 @@ class ScriptedScoutModel:
                     ClarifyingQuestion(
                         question_id="location_scope",
                         field_name="location_scope",
-                        prompt="Which city or market (India or US) should we research?",
-                        rationale="Scout currently supports India (INR) and United States (USD) markets.",
+                        prompt="Which city or market (India, US, UK, Canada, or Australia) should we research?",
+                        rationale="Scout supports India (INR), US (USD), UK (GBP), Canada (CAD), and Australia (AUD).",
                         options=[
                             "Bengaluru, India",
-                            "Mumbai, India",
                             "Austin, Texas",
-                            "San Francisco, California",
+                            "London, UK",
+                            "Toronto, Canada",
+                            "Sydney, Australia",
                         ],
                     )
                 )
@@ -977,7 +1098,7 @@ class ScriptedScoutModel:
     ) -> tuple[SearchPlan, StageUsage]:
         assert intent.normalized_role is not None
         assert intent.location is not None
-        assert intent.location.country_code in {"in", "us"}
+        assert intent.location.country_code in {"in", "us", "gb", "ca", "au"}
 
         primary = intent.normalized_role
         if intent.seniority != "any" and intent.seniority not in primary.lower():
@@ -1354,8 +1475,94 @@ def _classify_posting_relevance(
     return "excluded", f"Title '{post.title_raw}' does not match '{role_criteria}'.", "wrong_role"
 
 
+def _build_optional_fallback_chat(
+    primary_provider: str, settings: Settings
+) -> tuple[BaseChatModel | None, str | None]:
+    """Build an optional fallback chat model for malformed-output recovery."""
+    fb_name = settings.scout_fallback_model.strip()
+    if fb_name:
+        if (
+            primary_provider == "anthropic"
+            and settings.anthropic_api_key.get_secret_value().strip()
+        ):
+            return (
+                ChatAnthropic(
+                    model_name=fb_name,
+                    api_key=settings.anthropic_api_key.get_secret_value().strip(),  # type: ignore[arg-type]
+                    temperature=0.0,
+                    max_tokens_to_sample=4096,
+                    timeout=settings.scout_http_read_timeout_sec,
+                    stop=None,
+                ),
+                fb_name,
+            )
+        if primary_provider == "gemini" and settings.resolved_gemini_api_key:
+            return (
+                ChatGoogleGenerativeAI(
+                    model=fb_name,
+                    google_api_key=settings.resolved_gemini_api_key,
+                    temperature=0.0,
+                    max_output_tokens=4096,
+                ),
+                fb_name,
+            )
+        if primary_provider == "openai" and settings.openai_api_key.get_secret_value().strip():
+            return (
+                ChatOpenAI(
+                    model=fb_name,
+                    api_key=settings.openai_api_key.get_secret_value().strip(),  # type: ignore[arg-type]
+                    temperature=0.0,
+                ),
+                fb_name,
+            )
+        if primary_provider == "groq" and settings.groq_api_key.get_secret_value().strip():
+            return (
+                ChatOpenAI(
+                    model=fb_name,
+                    api_key=settings.groq_api_key.get_secret_value().strip(),  # type: ignore[arg-type]
+                    base_url="https://api.groq.com/openai/v1",
+                    temperature=0.0,
+                ),
+                fb_name,
+            )
+
+    # Cross-provider fallback if a second distinct API key is configured
+    if primary_provider != "anthropic" and settings.anthropic_api_key.get_secret_value().strip():
+        return (
+            ChatAnthropic(
+                model_name=settings.scout_claude_model,
+                api_key=settings.anthropic_api_key.get_secret_value().strip(),  # type: ignore[arg-type]
+                temperature=0.0,
+                max_tokens_to_sample=4096,
+                timeout=settings.scout_http_read_timeout_sec,
+                stop=None,
+            ),
+            settings.scout_claude_model,
+        )
+    if primary_provider != "openai" and settings.openai_api_key.get_secret_value().strip():
+        return (
+            ChatOpenAI(
+                model=settings.scout_openai_model,
+                api_key=settings.openai_api_key.get_secret_value().strip(),  # type: ignore[arg-type]
+                temperature=0.0,
+            ),
+            settings.scout_openai_model,
+        )
+    if primary_provider != "gemini" and settings.resolved_gemini_api_key:
+        return (
+            ChatGoogleGenerativeAI(
+                model=settings.scout_gemini_model,
+                google_api_key=settings.resolved_gemini_api_key,
+                temperature=0.0,
+                max_output_tokens=4096,
+            ),
+            settings.scout_gemini_model,
+        )
+    return None, None
+
+
 def build_model_client(mode: str, settings: Settings) -> ScoutModelClient:
-    """Explicit mode gate: offline_demo -> ScriptedScoutModel; live_research -> Gemini or Claude.
+    """Explicit mode gate: offline_demo -> ScriptedScoutModel; live_research -> Gemini/Claude/OpenAI/Groq.
 
     NEVER silently falls back from live_research to offline fixtures!
     """
@@ -1366,7 +1573,13 @@ def build_model_client(mode: str, settings: Settings) -> ScoutModelClient:
             raise ValueError(
                 "Live Research mode is disabled in local settings (SCOUT_ALLOW_LIVE_RESEARCH=false)."
             )
-        if settings.resolved_llm_provider == "gemini":
-            return GeminiScoutModel(settings)
-        return AnthropicScoutModel(settings)
+        prov = settings.resolved_llm_provider
+        fb_chat, fb_id = _build_optional_fallback_chat(prov, settings)
+        if prov == "gemini":
+            return GeminiScoutModel(settings, fallback_chat=fb_chat, fallback_model_id=fb_id)
+        if prov == "openai":
+            return OpenAIScoutModel(settings, fallback_chat=fb_chat, fallback_model_id=fb_id)
+        if prov == "groq":
+            return GroqScoutModel(settings, fallback_chat=fb_chat, fallback_model_id=fb_id)
+        return AnthropicScoutModel(settings, fallback_chat=fb_chat, fallback_model_id=fb_id)
     raise ValueError(f"Unsupported execution mode: '{mode}'.")

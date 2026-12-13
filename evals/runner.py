@@ -56,7 +56,10 @@ async def eval_intent(model: ScriptedScoutModel, dataset: list[dict[str, Any]]) 
         )
         ok = decision.status == case["expected_status"]
         if ok and case.get("expected_country"):
-            ok = decision.location is not None and decision.location.country_code == case["expected_country"]
+            ok = (
+                decision.location is not None
+                and decision.location.country_code == case["expected_country"]
+            )
         if ok and case.get("expected_currency"):
             ok = decision.currency == case["expected_currency"]
 
@@ -210,13 +213,20 @@ def eval_compensation(dataset: list[dict[str, Any]]) -> dict[str, Any]:
     failures: list[dict[str, Any]] = []
 
     for item in dataset:
+        currency_to_country = {
+            "INR": "in",
+            "USD": "us",
+            "GBP": "gb",
+            "CAD": "ca",
+            "AUD": "au",
+        }
         post = NormalizedPosting(
             posting_id=str(item["id"]),
             provider="eval_fixture",
             provider_id=str(item["id"]),
             title_raw=str(item["title"]),
             title_normalized=str(item["title"]).lower(),
-            country_code="in" if item["currency"] == "INR" else "us",
+            country_code=currency_to_country.get(str(item["currency"]), "us"),
             snippet_raw=str(item["snippet"]),
             snippet_sanitized=str(item["snippet"]),
             salary_min=item.get("salary_min"),
@@ -313,9 +323,9 @@ async def eval_brief_traceability() -> dict[str, Any]:
         "Platform Engineer, Raleigh",
         "Security Engineer, Washington DC",
         "UX Designer, Kochi",
-        "Marketing Manager, Los Angeles",
-        "Account Executive, Dallas",
-        "Solutions Architect, Noida",
+        "Software Engineer, London, UK",
+        "Data Analyst, Toronto, Canada",
+        "DevOps Engineer, Sydney, Australia",
     ]
     assert len(prompts) == 30
 
@@ -469,7 +479,9 @@ def main() -> None:
                 "Live evaluation requires SCOUT_ALLOW_LIVE_RESEARCH=true, ANTHROPIC_API_KEY, "
                 "ADZUNA_APP_ID, and ADZUNA_APP_KEY."
             )
-        print(f"Live evaluation configured with ceiling ${args.budget_usd:.2f}. Run via `scout run --mode live_research`.")
+        print(
+            f"Live evaluation configured with ceiling ${args.budget_usd:.2f}. Run via `scout run --mode live_research`."
+        )
         return
 
     code = asyncio.run(run_offline_eval())

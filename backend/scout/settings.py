@@ -54,6 +54,21 @@ MODEL_PRICING_TABLE: dict[str, ModelPricing] = {
         input_per_million_usd=0.80,
         output_per_million_usd=4.00,
     ),
+    "gpt-4.1-mini": ModelPricing(
+        model_id="gpt-4.1-mini",
+        input_per_million_usd=0.40,
+        output_per_million_usd=1.60,
+    ),
+    "gpt-4o-mini": ModelPricing(
+        model_id="gpt-4o-mini",
+        input_per_million_usd=0.15,
+        output_per_million_usd=0.60,
+    ),
+    "llama-3.3-70b-versatile": ModelPricing(
+        model_id="llama-3.3-70b-versatile",
+        input_per_million_usd=0.59,
+        output_per_million_usd=0.79,
+    ),
     "scripted-offline-v1": ModelPricing(
         model_id="scripted-offline-v1",
         input_per_million_usd=0.0,
@@ -112,12 +127,17 @@ class Settings(BaseSettings):
     scout_allow_live_research: bool = False
 
     # Live provider credentials (worker-only at runtime)
-    scout_llm_provider: Literal["auto", "gemini", "anthropic"] = "auto"
+    scout_llm_provider: Literal["auto", "gemini", "anthropic", "openai", "groq"] = "auto"
     gemini_api_key: SecretStr = SecretStr("")
     google_api_key: SecretStr = SecretStr("")
     scout_gemini_model: str = "gemini-2.5-flash"
     anthropic_api_key: SecretStr = SecretStr("")
     scout_claude_model: str = "claude-sonnet-4-20250514"
+    openai_api_key: SecretStr = SecretStr("")
+    scout_openai_model: str = "gpt-4.1-mini"
+    groq_api_key: SecretStr = SecretStr("")
+    scout_groq_model: str = "llama-3.3-70b-versatile"
+    scout_fallback_model: str = ""
     adzuna_app_id: SecretStr = SecretStr("")
     adzuna_app_key: SecretStr = SecretStr("")
     scout_adzuna_base_url: str = "https://api.adzuna.com"
@@ -178,23 +198,30 @@ class Settings(BaseSettings):
         )
 
     @property
-    def resolved_llm_provider(self) -> Literal["gemini", "anthropic"]:
+    def resolved_llm_provider(self) -> Literal["gemini", "anthropic", "openai", "groq"]:
         """Resolve active live LLM provider (explicit setting, else auto-detect from keys)."""
-        if self.scout_llm_provider == "gemini":
-            return "gemini"
-        if self.scout_llm_provider == "anthropic":
-            return "anthropic"
+        if self.scout_llm_provider in {"gemini", "anthropic", "openai", "groq"}:
+            return self.scout_llm_provider
         if self.resolved_gemini_api_key:
             return "gemini"
         if self.anthropic_api_key.get_secret_value().strip():
             return "anthropic"
+        if self.openai_api_key.get_secret_value().strip():
+            return "openai"
+        if self.groq_api_key.get_secret_value().strip():
+            return "groq"
         return "gemini"
 
     @property
     def active_live_model_id(self) -> str:
         """Return configured model ID for the active live LLM provider."""
-        if self.resolved_llm_provider == "gemini":
+        prov = self.resolved_llm_provider
+        if prov == "gemini":
             return self.scout_gemini_model
+        if prov == "openai":
+            return self.scout_openai_model
+        if prov == "groq":
+            return self.scout_groq_model
         return self.scout_claude_model
 
     @property
@@ -206,8 +233,13 @@ class Settings(BaseSettings):
         )
         if not has_adzuna:
             return False
-        if self.resolved_llm_provider == "gemini":
+        prov = self.resolved_llm_provider
+        if prov == "gemini":
             return bool(self.resolved_gemini_api_key)
+        if prov == "openai":
+            return bool(self.openai_api_key.get_secret_value().strip())
+        if prov == "groq":
+            return bool(self.groq_api_key.get_secret_value().strip())
         return bool(self.anthropic_api_key.get_secret_value().strip())
 
     @property
@@ -224,29 +256,35 @@ class Settings(BaseSettings):
         """Describe outbound destinations and fields sent in live mode (no secrets)."""
         provider_kind = worker_llm_provider or self.resolved_llm_provider
         model_id = worker_model_id or self.active_live_model_id
-        llm_dest = (
-            {
+        llm_fields = [
+            "minimized_hiring_request_without_contact_pii",
+            "clarification_answers",
+            "stripped_job_titles_and_snippets_for_extraction",
+            "computed_fact_ids_for_brief_phrasing",
+        ]
+        llm_dest_map: dict[str, dict[str, object]] = {
+            "gemini": {
                 "provider": "Google Gemini",
                 "endpoint": "https://generativelanguage.googleapis.com/v1beta/models",
-                "fields_sent": [
-                    "minimized_hiring_request_without_contact_pii",
-                    "clarification_answers",
-                    "stripped_job_titles_and_snippets_for_extraction",
-                    "computed_fact_ids_for_brief_phrasing",
-                ],
-            }
-            if provider_kind == "gemini"
-            else {
+                "fields_sent": llm_fields,
+            },
+            "anthropic": {
                 "provider": "Anthropic Claude",
                 "endpoint": "https://api.anthropic.com/v1/messages",
-                "fields_sent": [
-                    "minimized_hiring_request_without_contact_pii",
-                    "clarification_answers",
-                    "stripped_job_titles_and_snippets_for_extraction",
-                    "computed_fact_ids_for_brief_phrasing",
-                ],
-            }
-        )
+                "fields_sent": llm_fields,
+            },
+            "openai": {
+                "provider": "OpenAI",
+                "endpoint": "https://api.openai.com/v1/chat/completions",
+                "fields_sent": llm_fields,
+            },
+            "groq": {
+                "provider": "Groq",
+                "endpoint": "https://api.groq.com/openai/v1/chat/completions",
+                "fields_sent": llm_fields,
+            },
+        }
+        llm_dest = llm_dest_map.get(provider_kind, llm_dest_map["anthropic"])
         creds_ready = (
             bool(worker_live_ready)
             if worker_live_ready is not None
@@ -268,6 +306,7 @@ class Settings(BaseSettings):
                 "ready": self.scout_allow_live_research and creds_ready,
                 "llm_provider": provider_kind,
                 "model_id": model_id,
+                "fallback_model_id": self.scout_fallback_model or None,
                 "destinations": [
                     {
                         "provider": "Adzuna Search API",

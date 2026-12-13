@@ -262,6 +262,8 @@ def replay_brief_from_records(
     warnings: list[str],
     analyst_overrides: dict[str, dict[str, object]] | None = None,
     analyst_notes: list[str] | None = None,
+    execution_trace: list[str] | None = None,
+    search_attempts: list[dict[str, object]] | None = None,
 ) -> MarketBrief:
     """Deterministically rebuild a complete validated MarketBrief from frozen records (0 tokens)."""
     analysis = compute_market_analysis(
@@ -283,6 +285,8 @@ def replay_brief_from_records(
         method_version=METHOD_VERSION,
         analyst_overrides=analyst_overrides,
         analyst_notes=analyst_notes,
+        execution_trace=execution_trace,
+        search_attempts=search_attempts,
     )
     return compose_market_brief(
         analysis=analysis,

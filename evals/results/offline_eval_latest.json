@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-13T13:31:33.485787+00:00",
+  "generated_at_utc": "2026-12-13T14:23:14.810398+00:00",
   "mode": "offline_demo",
   "versions": {
     "schema": "1.0.0",
@@ -11,12 +11,27 @@
   },
   "all_thresholds_passed": true,
   "intent_and_clarification": {
-    "total": 108,
-    "correct": 108,
+    "total": 120,
+    "correct": 120,
     "accuracy": 1.0,
     "premature_fetches_on_blocking": 0,
     "threshold_passed": true,
     "per_market": {
+      "au": {
+        "total": 4,
+        "correct": 4,
+        "accuracy": 1.0
+      },
+      "ca": {
+        "total": 4,
+        "correct": 4,
+        "accuracy": 1.0
+      },
+      "gb": {
+        "total": 4,
+        "correct": 4,
+        "accuracy": 1.0
+      },
       "in": {
         "total": 46,
         "correct": 46,
@@ -66,8 +81,8 @@
     }
   },
   "compensation": {
-    "total_fixtures": 15,
-    "exact_matches": 15,
+    "total_fixtures": 18,
+    "exact_matches": 18,
     "exact_match_rate": 1.0,
     "predicted_accepted_as_disclosed": 0,
     "worked_quartiles_exact": true,

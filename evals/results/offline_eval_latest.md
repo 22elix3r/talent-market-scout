@@ -1,6 +1,6 @@
 # Talent Market Scout — Deterministic Offline Evaluation Report
 
-- **Generated (UTC):** `2026-12-13T13:31:33.485787+00:00`
+- **Generated (UTC):** `2026-12-13T14:23:14.810398+00:00`
 - **Mode:** `offline_demo` (deterministic fixture datasets; live provider scores reported separately)
 - **Versions:** schema `1.0.0` · method `2026.12.1` · graph `1.0.0` · prompt `1.0.0` · taxonomy `2026.12.1` · calculator `1.0.0`
 
@@ -8,10 +8,10 @@
 
 | Check | Measured Result | Minimum Threshold | Status |
 |---|---|---|---|
-| Intent & clarification routing | 108/108 (100.0%), premature fetches=0 | >=95%, 0 premature fetches | PASS |
+| Intent & clarification routing | 120/120 (100.0%), premature fetches=0 | >=95%, 0 premature fetches | PASS |
 | Relevance precision / recall | P=100.0%, R=100.0% (n=320) | P>=95%, R>=90% | PASS |
 | Canonical skill F1 | F1=100.0% (P=100.0%, R=100.0%) | F1>=85% | PASS |
-| Compensation exact match | 15/15 (100.0%), predicted accepted=0 | 100%, 0 predicted accepted | PASS |
+| Compensation exact match | 18/18 (100.0%), predicted accepted=0 | 100%, 0 predicted accepted | PASS |
 | Brief traceability (30 stratified briefs) | 30/30, fabricated=0 | 100%, 0 fabricated | PASS |
 
 ## Per-Market Breakdown (Relevance & Skills)

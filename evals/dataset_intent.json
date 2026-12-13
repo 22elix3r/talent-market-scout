@@ -673,6 +673,150 @@
   },
   {
     "case_id": "INT-057",
+    "market": "gb",
+    "category": "clear_gb",
+    "request_text": "Software Engineer, London, UK",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "gb",
+    "expected_currency": "GBP"
+  },
+  {
+    "case_id": "INT-058",
+    "market": "gb",
+    "category": "clear_gb",
+    "request_text": "Data Analyst, Manchester, UK",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "gb",
+    "expected_currency": "GBP"
+  },
+  {
+    "case_id": "INT-059",
+    "market": "gb",
+    "category": "clear_gb",
+    "request_text": "Product Manager, Edinburgh",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "gb",
+    "expected_currency": "GBP"
+  },
+  {
+    "case_id": "INT-060",
+    "market": "gb",
+    "category": "clear_gb",
+    "request_text": "Backend Engineer, Remote, UK",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "gb",
+    "expected_currency": "GBP"
+  },
+  {
+    "case_id": "INT-061",
+    "market": "ca",
+    "category": "clear_ca",
+    "request_text": "Data Analyst, Toronto, Canada",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "ca",
+    "expected_currency": "CAD"
+  },
+  {
+    "case_id": "INT-062",
+    "market": "ca",
+    "category": "clear_ca",
+    "request_text": "Software Engineer, Vancouver, Canada",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "ca",
+    "expected_currency": "CAD"
+  },
+  {
+    "case_id": "INT-063",
+    "market": "ca",
+    "category": "clear_ca",
+    "request_text": "Machine Learning Engineer, Montreal",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "ca",
+    "expected_currency": "CAD"
+  },
+  {
+    "case_id": "INT-064",
+    "market": "ca",
+    "category": "clear_ca",
+    "request_text": "Data Engineer, Remote, Canada",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "ca",
+    "expected_currency": "CAD"
+  },
+  {
+    "case_id": "INT-065",
+    "market": "au",
+    "category": "clear_au",
+    "request_text": "DevOps Engineer, Sydney, Australia",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "au",
+    "expected_currency": "AUD"
+  },
+  {
+    "case_id": "INT-066",
+    "market": "au",
+    "category": "clear_au",
+    "request_text": "Software Engineer, Melbourne, Australia",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "au",
+    "expected_currency": "AUD"
+  },
+  {
+    "case_id": "INT-067",
+    "market": "au",
+    "category": "clear_au",
+    "request_text": "Data Analyst, Brisbane",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "au",
+    "expected_currency": "AUD"
+  },
+  {
+    "case_id": "INT-068",
+    "market": "au",
+    "category": "clear_au",
+    "request_text": "Product Manager, Remote, Australia",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "clear",
+    "blocking_no_fetch": false,
+    "expected_country": "au",
+    "expected_currency": "AUD"
+  },
+  {
+    "case_id": "INT-069",
     "market": "us",
     "category": "ambiguous_blocking",
     "request_text": "Engineer, Texas",
@@ -684,7 +828,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-058",
+    "case_id": "INT-070",
     "market": "us",
     "category": "ambiguous_blocking",
     "request_text": "Engineer, Austin",
@@ -696,7 +840,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-059",
+    "case_id": "INT-071",
     "market": "us",
     "category": "ambiguous_blocking",
     "request_text": "Analyst, California",
@@ -708,7 +852,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-060",
+    "case_id": "INT-072",
     "market": "us",
     "category": "ambiguous_blocking",
     "request_text": "Manager, New York State",
@@ -720,7 +864,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-061",
+    "case_id": "INT-073",
     "market": "us",
     "category": "ambiguous_blocking",
     "request_text": "Designer, Seattle",
@@ -732,7 +876,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-062",
+    "case_id": "INT-074",
     "market": "us",
     "category": "ambiguous_blocking",
     "request_text": "Consultant, Chicago",
@@ -744,7 +888,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-063",
+    "case_id": "INT-075",
     "market": "us",
     "category": "ambiguous_blocking",
     "request_text": "Architect, Boston",
@@ -756,7 +900,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-064",
+    "case_id": "INT-076",
     "market": "us",
     "category": "ambiguous_blocking",
     "request_text": "Specialist, Denver",
@@ -768,7 +912,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-065",
+    "case_id": "INT-077",
     "market": "us",
     "category": "ambiguous_blocking",
     "request_text": "Lead, Atlanta",
@@ -780,7 +924,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-066",
+    "case_id": "INT-078",
     "market": "us",
     "category": "ambiguous_blocking",
     "request_text": "Coordinator, Miami",
@@ -792,7 +936,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-067",
+    "case_id": "INT-079",
     "market": "us",
     "category": "ambiguous_blocking",
     "request_text": "Data Analyst, Texas",
@@ -804,7 +948,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-068",
+    "case_id": "INT-080",
     "market": "us",
     "category": "ambiguous_blocking",
     "request_text": "Software Engineer, California",
@@ -816,7 +960,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-069",
+    "case_id": "INT-081",
     "market": "us",
     "category": "ambiguous_blocking",
     "request_text": "Product Manager, Florida",
@@ -828,7 +972,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-070",
+    "case_id": "INT-082",
     "market": "us",
     "category": "ambiguous_blocking",
     "request_text": "Data Engineer, North Carolina",
@@ -840,7 +984,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-071",
+    "case_id": "INT-083",
     "market": "us",
     "category": "ambiguous_blocking",
     "request_text": "Software Engineer, Portland",
@@ -852,7 +996,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-072",
+    "case_id": "INT-084",
     "market": "us",
     "category": "ambiguous_blocking",
     "request_text": "Data Analyst, Springfield",
@@ -864,7 +1008,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-073",
+    "case_id": "INT-085",
     "market": "us",
     "category": "ambiguous_blocking",
     "request_text": "DevOps Engineer, Columbus",
@@ -876,7 +1020,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-074",
+    "case_id": "INT-086",
     "market": "us",
     "category": "ambiguous_blocking",
     "request_text": "Backend Engineer, Kansas City",
@@ -888,7 +1032,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-075",
+    "case_id": "INT-087",
     "market": "us",
     "category": "ambiguous_blocking",
     "request_text": "Software Engineer, United States",
@@ -900,7 +1044,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-076",
+    "case_id": "INT-088",
     "market": "in",
     "category": "ambiguous_blocking",
     "request_text": "Engineer, Karnataka",
@@ -912,7 +1056,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-077",
+    "case_id": "INT-089",
     "market": "in",
     "category": "ambiguous_blocking",
     "request_text": "Engineer, Bengaluru",
@@ -924,7 +1068,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-078",
+    "case_id": "INT-090",
     "market": "in",
     "category": "ambiguous_blocking",
     "request_text": "Analyst, Mumbai",
@@ -936,7 +1080,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-079",
+    "case_id": "INT-091",
     "market": "in",
     "category": "ambiguous_blocking",
     "request_text": "Manager, Pune",
@@ -948,7 +1092,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-080",
+    "case_id": "INT-092",
     "market": "in",
     "category": "ambiguous_blocking",
     "request_text": "Designer, Hyderabad",
@@ -960,7 +1104,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-081",
+    "case_id": "INT-093",
     "market": "in",
     "category": "ambiguous_blocking",
     "request_text": "Consultant, Chennai",
@@ -972,7 +1116,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-082",
+    "case_id": "INT-094",
     "market": "in",
     "category": "ambiguous_blocking",
     "request_text": "Data Analyst, Karnataka",
@@ -984,7 +1128,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-083",
+    "case_id": "INT-095",
     "market": "in",
     "category": "ambiguous_blocking",
     "request_text": "Software Engineer, Maharashtra",
@@ -996,7 +1140,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-084",
+    "case_id": "INT-096",
     "market": "in",
     "category": "ambiguous_blocking",
     "request_text": "Data Engineer, Tamil Nadu",
@@ -1008,7 +1152,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-085",
+    "case_id": "INT-097",
     "market": "in",
     "category": "ambiguous_blocking",
     "request_text": "Software Engineer, India",
@@ -1020,7 +1164,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-086",
+    "case_id": "INT-098",
     "market": "in",
     "category": "ambiguous_blocking",
     "request_text": "Data Analyst, Aurangabad",
@@ -1032,7 +1176,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-087",
+    "case_id": "INT-099",
     "market": "in",
     "category": "ambiguous_blocking",
     "request_text": "Developer, Bengaluru",
@@ -1044,7 +1188,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-088",
+    "case_id": "INT-100",
     "market": "us",
     "category": "ambiguous_blocking",
     "request_text": "Developer, Austin",
@@ -1056,7 +1200,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-089",
+    "case_id": "INT-101",
     "market": "us",
     "category": "clarified_followup",
     "request_text": "Engineer, Texas",
@@ -1081,7 +1225,7 @@
     "expected_currency": "USD"
   },
   {
-    "case_id": "INT-090",
+    "case_id": "INT-102",
     "market": "us",
     "category": "clarified_followup",
     "request_text": "Engineer, Texas",
@@ -1106,7 +1250,7 @@
     "expected_currency": "USD"
   },
   {
-    "case_id": "INT-091",
+    "case_id": "INT-103",
     "market": "us",
     "category": "clarified_followup",
     "request_text": "Software Engineer, Portland",
@@ -1125,7 +1269,7 @@
     "expected_currency": "USD"
   },
   {
-    "case_id": "INT-092",
+    "case_id": "INT-104",
     "market": "in",
     "category": "clarified_followup",
     "request_text": "Engineer, Karnataka",
@@ -1150,7 +1294,7 @@
     "expected_currency": "INR"
   },
   {
-    "case_id": "INT-093",
+    "case_id": "INT-105",
     "market": "in",
     "category": "clarified_followup",
     "request_text": "Analyst, Mumbai",
@@ -1169,7 +1313,7 @@
     "expected_currency": "INR"
   },
   {
-    "case_id": "INT-094",
+    "case_id": "INT-106",
     "market": "in",
     "category": "clarified_followup",
     "request_text": "Manager, Pune",
@@ -1188,7 +1332,7 @@
     "expected_currency": "INR"
   },
   {
-    "case_id": "INT-095",
+    "case_id": "INT-107",
     "market": "us",
     "category": "clarified_followup",
     "request_text": "Designer, Seattle",
@@ -1207,7 +1351,7 @@
     "expected_currency": "USD"
   },
   {
-    "case_id": "INT-096",
+    "case_id": "INT-108",
     "market": "us",
     "category": "clarified_followup",
     "request_text": "Data Analyst, California",
@@ -1226,7 +1370,7 @@
     "expected_currency": "USD"
   },
   {
-    "case_id": "INT-097",
+    "case_id": "INT-109",
     "market": "in",
     "category": "clarified_followup",
     "request_text": "Data Engineer, Maharashtra",
@@ -1245,7 +1389,7 @@
     "expected_currency": "INR"
   },
   {
-    "case_id": "INT-098",
+    "case_id": "INT-110",
     "market": "us",
     "category": "clarified_followup",
     "request_text": "Analyst, Austin",
@@ -1264,7 +1408,7 @@
     "expected_currency": "USD"
   },
   {
-    "case_id": "INT-099",
+    "case_id": "INT-111",
     "market": "us",
     "category": "vague_answer_round1",
     "request_text": "Engineer, Texas",
@@ -1289,7 +1433,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-100",
+    "case_id": "INT-112",
     "market": "us",
     "category": "vague_answer_round2_blocked",
     "request_text": "Engineer, Texas",
@@ -1314,7 +1458,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-101",
+    "case_id": "INT-113",
     "market": "in",
     "category": "vague_answer_round1_in",
     "request_text": "Analyst, Bengaluru",
@@ -1333,7 +1477,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-102",
+    "case_id": "INT-114",
     "market": "in",
     "category": "vague_answer_round2_in",
     "request_text": "Analyst, Bengaluru",
@@ -1358,31 +1502,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-103",
-    "market": "unsupported",
-    "category": "unsupported_market",
-    "request_text": "Software Engineer, London, UK",
-    "qa": [],
-    "clarification_round": 0,
-    "expected_status": "blocked_unsupported",
-    "blocking_no_fetch": true,
-    "expected_country": null,
-    "expected_currency": null
-  },
-  {
-    "case_id": "INT-104",
-    "market": "unsupported",
-    "category": "unsupported_market",
-    "request_text": "Data Analyst, Toronto, Canada",
-    "qa": [],
-    "clarification_round": 0,
-    "expected_status": "blocked_unsupported",
-    "blocking_no_fetch": true,
-    "expected_country": null,
-    "expected_currency": null
-  },
-  {
-    "case_id": "INT-105",
+    "case_id": "INT-115",
     "market": "unsupported",
     "category": "unsupported_market",
     "request_text": "Product Manager, Berlin, Germany",
@@ -1394,7 +1514,7 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-106",
+    "case_id": "INT-116",
     "market": "unsupported",
     "category": "unsupported_market",
     "request_text": "Backend Engineer, Singapore",
@@ -1406,10 +1526,10 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-107",
+    "case_id": "INT-117",
     "market": "unsupported",
     "category": "unsupported_market",
-    "request_text": "DevOps Engineer, Sydney, Australia",
+    "request_text": "Data Scientist, Dubai, UAE",
     "qa": [],
     "clarification_round": 0,
     "expected_status": "blocked_unsupported",
@@ -1418,10 +1538,34 @@
     "expected_currency": null
   },
   {
-    "case_id": "INT-108",
+    "case_id": "INT-118",
     "market": "unsupported",
     "category": "unsupported_market",
-    "request_text": "Data Scientist, Dubai, UAE",
+    "request_text": "Software Engineer, Tokyo, Japan",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "blocked_unsupported",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-119",
+    "market": "unsupported",
+    "category": "unsupported_market",
+    "request_text": "Data Analyst, Paris, France",
+    "qa": [],
+    "clarification_round": 0,
+    "expected_status": "blocked_unsupported",
+    "blocking_no_fetch": true,
+    "expected_country": null,
+    "expected_currency": null
+  },
+  {
+    "case_id": "INT-120",
+    "market": "unsupported",
+    "category": "unsupported_market",
+    "request_text": "DevOps Engineer, Zurich, Switzerland",
     "qa": [],
     "clarification_round": 0,
     "expected_status": "blocked_unsupported",

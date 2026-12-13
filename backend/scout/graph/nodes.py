@@ -141,11 +141,11 @@ async def interpret_request_node(state: ScoutState, config: RunnableConfig) -> d
         explicit_curr = (req.get("constraints") or {}).get("currency")
         saved_curr = (req.get("saved_preferences") or {}).get("default_currency")
         market = get_market_profile(decision.location.country_code)
-        if explicit_curr in {"INR", "USD"}:
+        if explicit_curr in {"INR", "USD", "GBP", "CAD", "AUD"}:
             decision = decision.model_copy(
                 update={"currency": explicit_curr, "currency_source": "explicit_request"}
             )
-        elif saved_curr in {"INR", "USD"}:
+        elif saved_curr in {"INR", "USD", "GBP", "CAD", "AUD"}:
             decision = decision.model_copy(
                 update={"currency": saved_curr, "currency_source": "saved_preference"}
             )
@@ -438,7 +438,7 @@ async def review_interrupt_node(state: ScoutState, config: RunnableConfig) -> di
         if loc_obj is None or loc_obj.country_code == "unsupported":
             raise ValueError(
                 f"Edited location '{edit.location_display}' is unsupported or unrecognized. "
-                "Specify a valid India or US city/state."
+                "Specify a valid India, US, UK, Canada, or Australia city/region."
             )
         new_loc_query = loc_obj.city or loc_obj.state_or_region or loc_obj.country_name
         updates["country_code"] = loc_obj.country_code
@@ -1256,6 +1256,8 @@ async def compute_metrics_node(state: ScoutState, config: RunnableConfig) -> dic
         assumptions=list(state.get("assumptions") or []),
         warnings=list(state.get("warnings") or []),
         method_version=METHOD_VERSION,
+        execution_trace=list(state.get("node_trace") or []),
+        search_attempts=list(state.get("search_log") or []),
     )
 
     return {
@@ -1314,6 +1316,8 @@ async def compose_brief_node(state: ScoutState, config: RunnableConfig) -> dict[
         assumptions=list(state.get("assumptions") or []),
         warnings=list(state.get("warnings") or []),
         method_version=METHOD_VERSION,
+        execution_trace=list(state.get("node_trace") or []) + ["compose_brief"],
+        search_attempts=list(state.get("search_log") or []),
     )
 
     facts_summary = {

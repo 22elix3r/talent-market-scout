@@ -116,6 +116,8 @@ def project_brief_for_audience(
         update={
             "qa_history": [],
             "exclusion_breakdown": {},
+            "execution_trace": [],
+            "search_attempts": [],
             "client_redaction_applied": True,
         }
     )

@@ -178,5 +178,41 @@
     "expected_disclosed": false,
     "expected_comparable": false,
     "expected_annual": null
+  },
+  {
+    "id": "PAY-16-GBP-ANNUAL-RANGE",
+    "currency": "GBP",
+    "title": "Software Engineer",
+    "snippet": "Competitive base salary £65,000 - £85,000 per year in London.",
+    "salary_min": null,
+    "salary_max": null,
+    "salary_is_predicted": "0",
+    "expected_disclosed": true,
+    "expected_comparable": true,
+    "expected_annual": 75000.0
+  },
+  {
+    "id": "PAY-17-CAD-ANNUAL-RANGE",
+    "currency": "CAD",
+    "title": "Data Analyst",
+    "snippet": "Annual salary: C$90,000 - C$110,000 per annum in Toronto.",
+    "salary_min": null,
+    "salary_max": null,
+    "salary_is_predicted": "0",
+    "expected_disclosed": true,
+    "expected_comparable": true,
+    "expected_annual": 100000.0
+  },
+  {
+    "id": "PAY-18-AUD-ANNUAL-RANGE",
+    "currency": "AUD",
+    "title": "DevOps Engineer",
+    "snippet": "Base package A$130,000 - A$150,000 per year plus super in Sydney.",
+    "salary_min": null,
+    "salary_max": null,
+    "salary_is_predicted": "0",
+    "expected_disclosed": true,
+    "expected_comparable": true,
+    "expected_annual": 140000.0
   }
 ]

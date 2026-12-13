@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from scout.contracts.provider import CountryCode, CurrencyCode
+
 
 class LocationHierarchy(BaseModel):
     """Normalized location resolution keeping both original and canonical strings."""
@@ -16,7 +18,7 @@ class LocationHierarchy(BaseModel):
     normalized_display: str
     city: str | None = None
     state_or_region: str | None = None
-    country_code: Literal["in", "us", "unsupported"]
+    country_code: Literal["in", "us", "gb", "ca", "au", "unsupported"]
     country_name: str
     scope_level: Literal["city", "state", "country", "remote_country", "ambiguous"]
     alias_applied: str | None = None
@@ -62,7 +64,7 @@ class IntentDecision(BaseModel):
         "any"
     )
     work_mode: Literal["any", "remote", "hybrid", "onsite"] = "any"
-    currency: Literal["INR", "USD"] | None = None
+    currency: CurrencyCode | None = None
     currency_source: Literal["explicit_request", "saved_preference", "market_default"] = (
         "market_default"
     )
@@ -92,7 +94,7 @@ class SearchPlan(BaseModel):
 
     primary_query: str = Field(min_length=2, max_length=120)
     title_variants: list[str] = Field(min_length=1, max_length=5)
-    country_code: Literal["in", "us"]
+    country_code: CountryCode
     location_display: str = Field(min_length=2, max_length=120)
     location_query: str = Field(min_length=2, max_length=120)
     location_locked: bool = True
@@ -108,7 +110,7 @@ class SearchPlan(BaseModel):
         "any"
     )
     work_mode: Literal["any", "remote", "hybrid", "onsite"] = "any"
-    currency: Literal["INR", "USD"] = "USD"
+    currency: CurrencyCode = "USD"
     permitted_expansions: list[str] = Field(default_factory=list)
     estimated_call_budget: int = Field(default=4, ge=1, le=12)
     approved: bool = False
@@ -149,7 +151,9 @@ class SearchToolArgs(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    country: Literal["in", "us"] = Field(description="ISO 2-letter market code: 'in' or 'us'.")
+    country: CountryCode = Field(
+        description="ISO 2-letter Adzuna market code: 'in', 'us', 'gb', 'ca', or 'au'."
+    )
     query: str = Field(
         min_length=2,
         max_length=120,
@@ -192,7 +196,7 @@ class PayMention(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     quoted_span: str = Field(min_length=1, max_length=120)
-    currency: Literal["INR", "USD", "OTHER", "UNKNOWN"] = "UNKNOWN"
+    currency: Literal["INR", "USD", "GBP", "CAD", "AUD", "OTHER", "UNKNOWN"] = "UNKNOWN"
     period: Literal["annual", "monthly", "hourly", "daily", "weekly", "unknown"] = "unknown"
     amount_min: float | None = None
     amount_max: float | None = None

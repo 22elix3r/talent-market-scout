@@ -25,7 +25,7 @@ ADZUNA_CONTRACT = ProviderContract(
     provider_id="adzuna",
     display_name="Adzuna Jobs API",
     contract_version=PROVIDER_CONTRACT_VERSION,
-    supported_countries=["in", "us"],
+    supported_countries=["in", "us", "gb", "ca", "au"],
     max_results_per_page=50,
     default_sort_order="relevance",
     snippet_only=True,
@@ -141,7 +141,13 @@ class AdzunaJobsProvider:
             "sort_by": self.contract.default_sort_order,
             "content-type": "application/json",
         }
-        currency = "INR" if country_code == "in" else "USD"
+        currency = {
+            "in": "INR",
+            "us": "USD",
+            "gb": "GBP",
+            "ca": "CAD",
+            "au": "AUD",
+        }.get(country_code, "USD")
         max_retries = self._settings.scout_http_max_transient_retries
         retries_used = 0
         start_time = time.monotonic()

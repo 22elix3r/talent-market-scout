@@ -127,6 +127,9 @@ class ScoutWorker:
                             "live_credentials_configured": self.settings.live_credentials_configured,
                             "live_llm_provider": self.settings.resolved_llm_provider,
                             "live_model_id": self.settings.active_live_model_id,
+                            "live_fallback_model_id": (
+                                self.settings.scout_fallback_model.strip() or None
+                            ),
                         },
                     )
                     await session.commit()
@@ -537,7 +540,7 @@ class ScoutWorker:
             loc_obj = intent.get("location") or {}
             if loc_obj.get("normalized_display"):
                 run.normalized_location = str(loc_obj["normalized_display"])
-            if loc_obj.get("country_code") in {"in", "us"}:
+            if loc_obj.get("country_code") in {"in", "us", "gb", "ca", "au"}:
                 run.country_code = str(loc_obj["country_code"])
 
             # Case 1: Paused at LangGraph interrupt() (Clarification or Plan Review)
@@ -614,7 +617,8 @@ class ScoutWorker:
                 run.error_code = "request_needs_revision"
                 run.error_message = detail
                 run.recovery_action = (
-                    "Edit the hiring request with a concrete India or US role and location."
+                    "Edit the hiring request with a concrete India, US, UK, Canada, or Australia "
+                    "role and location."
                 )
             elif outcome == "retryable_error":
                 run.status = "retryable_error"
@@ -701,6 +705,8 @@ class ScoutWorker:
             self.settings.gemini_api_key.get_secret_value(),
             self.settings.google_api_key.get_secret_value(),
             self.settings.anthropic_api_key.get_secret_value(),
+            self.settings.openai_api_key.get_secret_value(),
+            self.settings.groq_api_key.get_secret_value(),
             self.settings.adzuna_app_id.get_secret_value(),
             self.settings.adzuna_app_key.get_secret_value(),
             self.settings.scout_secret_key.get_secret_value(),

@@ -214,29 +214,110 @@ STATE_MAJOR_CITIES: dict[str, list[str]] = {
     ],
 }
 
+UK_PROFILE = MarketProfile(
+    country_code="gb",
+    country_name="United Kingdom",
+    default_currency="GBP",
+    currency_symbol="£",
+    timezone_name="Europe/London",
+    supported_pay_periods=["annual", "monthly", "hourly"],
+    structured_salary_is_annual_verified=True,
+    structured_salary_note=(
+        "Adzuna UK structured salaries represent annual GBP values when non-predicted; "
+        "contract day rates in snippets are excluded from comparable annual pay."
+    ),
+    city_aliases={
+        "london": "London",
+        "manchester": "Manchester",
+        "edinburgh": "Edinburgh",
+        "bristol": "Bristol",
+        "cambridge": "Cambridge",
+        "oxford": "Oxford",
+        "birmingham": "Birmingham",
+        "leeds": "Leeds",
+        "glasgow": "Glasgow",
+        "belfast": "Belfast",
+        "reading": "Reading",
+    },
+    states_and_regions=["england", "scotland", "wales", "northern ireland"],
+)
+
+CANADA_PROFILE = MarketProfile(
+    country_code="ca",
+    country_name="Canada",
+    default_currency="CAD",
+    currency_symbol="C$",
+    timezone_name="America/Toronto",
+    supported_pay_periods=["annual", "hourly"],
+    structured_salary_is_annual_verified=True,
+    structured_salary_note=(
+        "Adzuna Canada structured salaries represent annual CAD values when non-predicted."
+    ),
+    city_aliases={
+        "toronto": "Toronto, Ontario",
+        "vancouver": "Vancouver, British Columbia",
+        "montreal": "Montreal, Quebec",
+        "ottawa": "Ottawa, Ontario",
+        "calgary": "Calgary, Alberta",
+        "waterloo": "Waterloo, Ontario",
+        "edmonton": "Edmonton, Alberta",
+        "halifax": "Halifax, Nova Scotia",
+    },
+    states_and_regions=[
+        "ontario",
+        "british columbia",
+        "quebec",
+        "alberta",
+        "nova scotia",
+        "manitoba",
+    ],
+)
+
+AUSTRALIA_PROFILE = MarketProfile(
+    country_code="au",
+    country_name="Australia",
+    default_currency="AUD",
+    currency_symbol="A$",
+    timezone_name="Australia/Sydney",
+    supported_pay_periods=["annual", "hourly"],
+    structured_salary_is_annual_verified=True,
+    structured_salary_note=(
+        "Adzuna Australia structured salaries represent annual AUD values when non-predicted."
+    ),
+    city_aliases={
+        "sydney": "Sydney, New South Wales",
+        "melbourne": "Melbourne, Victoria",
+        "brisbane": "Brisbane, Queensland",
+        "perth": "Perth, Western Australia",
+        "adelaide": "Adelaide, South Australia",
+        "canberra": "Canberra, ACT",
+    },
+    states_and_regions=[
+        "new south wales",
+        "victoria",
+        "queensland",
+        "western australia",
+        "south australia",
+    ],
+)
+
 UNSUPPORTED_MARKETS: dict[str, str] = {
-    "london": "United Kingdom",
-    "uk": "United Kingdom",
-    "united kingdom": "United Kingdom",
-    "manchester": "United Kingdom",
-    "toronto": "Canada",
-    "canada": "Canada",
-    "vancouver": "Canada",
     "berlin": "Germany",
     "germany": "Germany",
     "munich": "Germany",
     "paris": "France",
     "france": "France",
     "singapore": "Singapore",
-    "sydney": "Australia",
-    "melbourne": "Australia",
-    "australia": "Australia",
     "dubai": "United Arab Emirates",
     "uae": "United Arab Emirates",
     "amsterdam": "Netherlands",
     "netherlands": "Netherlands",
     "tokyo": "Japan",
     "japan": "Japan",
+    "seoul": "South Korea",
+    "south korea": "South Korea",
+    "riyadh": "Saudi Arabia",
+    "zurich": "Switzerland",
     "ireland": "Ireland",
     "dublin": "Ireland",
 }
@@ -244,13 +325,18 @@ UNSUPPORTED_MARKETS: dict[str, str] = {
 MARKET_PROFILES: dict[str, MarketProfile] = {
     "in": INDIA_PROFILE,
     "us": US_PROFILE,
+    "gb": UK_PROFILE,
+    "ca": CANADA_PROFILE,
+    "au": AUSTRALIA_PROFILE,
 }
 
 
 def get_market_profile(country_code: str) -> MarketProfile:
     code = country_code.lower()
     if code not in MARKET_PROFILES:
-        raise ValueError(f"Unsupported market country_code '{country_code}'. Supported: in, us.")
+        raise ValueError(
+            f"Unsupported market country_code '{country_code}'. Supported: in, us, gb, ca, au."
+        )
     return MARKET_PROFILES[code]
 
 
@@ -280,9 +366,9 @@ def resolve_location(
         allow_state_wide = True
         lower = statewide_match.group(1).strip()
 
-    # Explicit remote + country
+    # Explicit remote + country (word-boundary matched so 'us' never matches 'australia'!)
     if "remote" in lower:
-        if any(tok in lower for tok in ("india", " in", "inr")):
+        if re.search(r"\b(?:india|inr)\b", lower):
             return (
                 LocationHierarchy(
                     original_text=cleaned,
@@ -293,13 +379,46 @@ def resolve_location(
                 ),
                 [],
             )
-        if any(tok in lower for tok in ("us", "usa", "united states", "america")):
+        if re.search(r"\b(?:us|usa|united\s+states|america)\b", lower):
             return (
                 LocationHierarchy(
                     original_text=cleaned,
                     normalized_display="Remote, United States",
                     country_code="us",
                     country_name="United States",
+                    scope_level="remote_country",
+                ),
+                [],
+            )
+        if re.search(r"\b(?:uk|united\s+kingdom|britain|england|gb)\b", lower):
+            return (
+                LocationHierarchy(
+                    original_text=cleaned,
+                    normalized_display="Remote, United Kingdom",
+                    country_code="gb",
+                    country_name="United Kingdom",
+                    scope_level="remote_country",
+                ),
+                [],
+            )
+        if re.search(r"\b(?:canada|ca)\b", lower):
+            return (
+                LocationHierarchy(
+                    original_text=cleaned,
+                    normalized_display="Remote, Canada",
+                    country_code="ca",
+                    country_name="Canada",
+                    scope_level="remote_country",
+                ),
+                [],
+            )
+        if re.search(r"\b(?:australia|au)\b", lower):
+            return (
+                LocationHierarchy(
+                    original_text=cleaned,
+                    normalized_display="Remote, Australia",
+                    country_code="au",
+                    country_name="Australia",
                     scope_level="remote_country",
                 ),
                 [],
@@ -451,6 +570,106 @@ def resolve_location(
                     country_name="India",
                     scope_level="city",
                     alias_applied=alias_note,
+                ),
+                [],
+            )
+
+        if (
+            second in {"uk", "united kingdom", "gb", "britain"}
+            or second in UK_PROFILE.states_and_regions
+        ):
+            city_norm = UK_PROFILE.city_aliases.get(first, first.title())
+            region_part = second.title() if second in UK_PROFILE.states_and_regions else None
+            display = f"{city_norm}, {region_part}, UK" if region_part else f"{city_norm}, UK"
+            return (
+                LocationHierarchy(
+                    original_text=cleaned,
+                    normalized_display=display,
+                    city=city_norm,
+                    state_or_region=region_part,
+                    country_code="gb",
+                    country_name="United Kingdom",
+                    scope_level="city",
+                ),
+                [],
+            )
+
+        ca_prov_map = {
+            "on": "Ontario",
+            "bc": "British Columbia",
+            "qc": "Quebec",
+            "ab": "Alberta",
+            "ns": "Nova Scotia",
+            "mb": "Manitoba",
+        }
+        if (
+            second in {"canada", "ca"}
+            or second in CANADA_PROFILE.states_and_regions
+            or second in ca_prov_map
+        ):
+            canonical_ca = CANADA_PROFILE.city_aliases.get(first)
+            if canonical_ca:
+                city_norm, *rest = [x.strip() for x in canonical_ca.split(",")]
+                prov_part = rest[0] if rest else None
+            else:
+                city_norm = first.title()
+                prov_part = (
+                    ca_prov_map[second]
+                    if second in ca_prov_map
+                    else (second.title() if second in CANADA_PROFILE.states_and_regions else None)
+                )
+            display = f"{city_norm}, {prov_part}, Canada" if prov_part else f"{city_norm}, Canada"
+            return (
+                LocationHierarchy(
+                    original_text=cleaned,
+                    normalized_display=display,
+                    city=city_norm,
+                    state_or_region=prov_part,
+                    country_code="ca",
+                    country_name="Canada",
+                    scope_level="city",
+                ),
+                [],
+            )
+
+        au_state_map = {
+            "nsw": "New South Wales",
+            "vic": "Victoria",
+            "qld": "Queensland",
+            "wa": "Western Australia",
+            "sa": "South Australia",
+            "act": "ACT",
+        }
+        if (
+            second in {"australia", "au"}
+            or second in AUSTRALIA_PROFILE.states_and_regions
+            or second in au_state_map
+        ):
+            canonical_au = AUSTRALIA_PROFILE.city_aliases.get(first)
+            if canonical_au:
+                city_norm, *rest = [x.strip() for x in canonical_au.split(",")]
+                state_part = rest[0] if rest else None
+            else:
+                city_norm = first.title()
+                state_part = (
+                    au_state_map[second]
+                    if second in au_state_map
+                    else (
+                        second.title() if second in AUSTRALIA_PROFILE.states_and_regions else None
+                    )
+                )
+            display = (
+                f"{city_norm}, {state_part}, Australia" if state_part else f"{city_norm}, Australia"
+            )
+            return (
+                LocationHierarchy(
+                    original_text=cleaned,
+                    normalized_display=display,
+                    city=city_norm,
+                    state_or_region=state_part,
+                    country_code="au",
+                    country_name="Australia",
+                    scope_level="city",
                 ),
                 [],
             )
@@ -637,6 +856,122 @@ def resolve_location(
                 "San Francisco, California",
                 "New York, New York",
             ],
+        )
+
+    # Check UK, Canada & Australia cities and countries
+    if single in UK_PROFILE.city_aliases:
+        city_name = UK_PROFILE.city_aliases[single]
+        return (
+            LocationHierarchy(
+                original_text=cleaned,
+                normalized_display=f"{city_name}, UK",
+                city=city_name,
+                country_code="gb",
+                country_name="United Kingdom",
+                scope_level="city",
+            ),
+            [],
+        )
+    if single in CANADA_PROFILE.city_aliases:
+        canonical = CANADA_PROFILE.city_aliases[single]
+        city_part, *rest = [x.strip() for x in canonical.split(",")]
+        prov = rest[0] if rest else None
+        display = f"{city_part}, {prov}, Canada" if prov else f"{city_part}, Canada"
+        return (
+            LocationHierarchy(
+                original_text=cleaned,
+                normalized_display=display,
+                city=city_part,
+                state_or_region=prov,
+                country_code="ca",
+                country_name="Canada",
+                scope_level="city",
+            ),
+            [],
+        )
+    if single in AUSTRALIA_PROFILE.city_aliases:
+        canonical = AUSTRALIA_PROFILE.city_aliases[single]
+        city_part, *rest = [x.strip() for x in canonical.split(",")]
+        state_p = rest[0] if rest else None
+        display = f"{city_part}, {state_p}, Australia" if state_p else f"{city_part}, Australia"
+        return (
+            LocationHierarchy(
+                original_text=cleaned,
+                normalized_display=display,
+                city=city_part,
+                state_or_region=state_p,
+                country_code="au",
+                country_name="Australia",
+                scope_level="city",
+            ),
+            [],
+        )
+
+    if single in {"uk", "united kingdom", "gb", "britain", "england"}:
+        if allow_state_wide:
+            return (
+                LocationHierarchy(
+                    original_text=cleaned,
+                    normalized_display="United Kingdom",
+                    country_code="gb",
+                    country_name="United Kingdom",
+                    scope_level="country",
+                ),
+                [],
+            )
+        return (
+            LocationHierarchy(
+                original_text=cleaned,
+                normalized_display="United Kingdom",
+                country_code="gb",
+                country_name="United Kingdom",
+                scope_level="ambiguous",
+            ),
+            ["All of United Kingdom", "London", "Manchester", "Edinburgh", "Bristol"],
+        )
+    if single in {"canada", "ca"}:
+        if allow_state_wide:
+            return (
+                LocationHierarchy(
+                    original_text=cleaned,
+                    normalized_display="Canada",
+                    country_code="ca",
+                    country_name="Canada",
+                    scope_level="country",
+                ),
+                [],
+            )
+        return (
+            LocationHierarchy(
+                original_text=cleaned,
+                normalized_display="Canada",
+                country_code="ca",
+                country_name="Canada",
+                scope_level="ambiguous",
+            ),
+            ["All of Canada", "Toronto", "Vancouver", "Montreal", "Ottawa"],
+        )
+    if single in {"australia", "au"}:
+        if allow_state_wide:
+            return (
+                LocationHierarchy(
+                    original_text=cleaned,
+                    normalized_display="Australia",
+                    country_code="au",
+                    country_name="Australia",
+                    scope_level="country",
+                ),
+                [],
+            )
+        return (
+            LocationHierarchy(
+                original_text=cleaned,
+                normalized_display="Australia",
+                country_code="au",
+                country_name="Australia",
+                scope_level="ambiguous",
+            ),
+            ["All of Australia", "Sydney", "Melbourne", "Brisbane", "Perth"],
         )
 
     return None, []
