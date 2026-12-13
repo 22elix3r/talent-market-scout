@@ -24,6 +24,9 @@ export interface AuthStatusResponse {
   profile_id?: string | null;
   username?: string | null;
   csrf_token?: string | null;
+  role?: "owner" | "reviewer" | null;
+  is_owner?: boolean;
+  reviewer_invite?: ReviewerInviteBudgetSummary | null;
 }
 
 export interface BriefComparisonResponse {
@@ -165,6 +168,19 @@ export interface CreateCorrectionRevisionRequest {
   base_revision_number: number;
   corrections: CorrectionItem[];
   analyst_note?: string | null;
+}
+
+export interface CreateReviewerInviteRequest {
+  label?: string;
+  max_live_runs?: number;
+  ttl_hours?: number;
+  max_sessions?: number;
+}
+
+export interface CreateReviewerInviteResponse {
+  invite: ReviewerInviteItem;
+  invite_url: string;
+  reviewer_invites_enabled: boolean;
 }
 
 export interface CreateRunRequest {
@@ -370,6 +386,33 @@ export interface IntegrityCheckResult {
   verified_counts?: Record<string, number>;
 }
 
+export interface LiveSampleDetailResponse {
+  sample_id: string;
+  label: string;
+  request: Record<string, unknown>;
+  qa: Record<string, unknown>[];
+  brief: MarketBrief;
+  integrity: IntegrityCheckResult;
+}
+
+export interface LiveSampleSummary {
+  sample_id: string;
+  label: string;
+  title: string;
+  request_text: string;
+  effective_role: string;
+  normalized_location: string;
+  country_code: string;
+  live_provider?: "adzuna" | "headcount_labs" | null;
+  source_name: string;
+  collected_at_utc: string;
+  relevant_count: number;
+  comparable_pay_count: number;
+  hiring_outlook: string;
+  qa_count: number;
+  summary: string;
+}
+
 export interface MarketBrief {
   status: "completed" | "partial" | "insufficient_evidence";
   metadata: BriefMetadata;
@@ -442,6 +485,29 @@ export interface RetryRunRequest {
   expected_version: number;
   acknowledge_additional_cost?: boolean;
   idempotency_key?: string | null;
+}
+
+export interface ReviewerInviteBudgetSummary {
+  invite_id: string;
+  label: string;
+  max_live_runs: number;
+  live_runs_used: number;
+  remaining_live_runs: number;
+  expires_at_utc: string;
+}
+
+export interface ReviewerInviteItem {
+  invite_id: string;
+  label: string;
+  status: "active" | "expired" | "revoked";
+  max_live_runs: number;
+  live_runs_used: number;
+  remaining_live_runs: number;
+  max_sessions: number;
+  sessions_created: number;
+  created_at_utc: string;
+  expires_at_utc: string;
+  revoked_at_utc?: string | null;
 }
 
 export interface RevisionSummary {

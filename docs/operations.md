@@ -54,13 +54,74 @@ By default Scout starts in **Offline Demo** mode (`SCOUT_ALLOW_LIVE_RESEARCH=fal
 2. Restart the stack: `make down && make up`.
 3. Note that credentials are mounted into the **worker** service only (`compose.yaml`). The UI requires explicit per-run acknowledgement of the outbound disclosure before dispatching a live run.
 
-## 3. Data Retention, Privacy & Deletion
+## 3. Hosting with a One-Click Reviewer Link (Optional)
+
+By default, Scout runs strictly on `127.0.0.1:8000` with `SCOUT_REVIEWER_INVITES_ENABLED=false` and `SCOUT_COOKIE_SECURE=false` so the local workstation workflow is completely preserved. To expose a hosted submission for a recruiting team behind HTTPS:
+
+### 3.1 Configure HTTPS Hostname & Cookies
+
+1. Keep `api` bound to `127.0.0.1:8000` in `compose.yaml` and terminate TLS at a reverse proxy (Caddy, Nginx, Cloudflare Tunnel, Fly, Render, etc.) that forwards the public `Host` header to `127.0.0.1:8000`.
+   Example minimal Caddyfile:
+   ```caddy
+   scout.example.com {
+       reverse_proxy 127.0.0.1:8000
+   }
+   ```
+2. Update `.env` on the host (never commit `.env`):
+   ```dotenv
+   SCOUT_PUBLIC_BASE_URL=https://scout.example.com
+   SCOUT_ALLOWED_HOSTS=scout.example.com,127.0.0.1,localhost
+   SCOUT_COOKIE_SECURE=true
+   SCOUT_REVIEWER_INVITES_ENABLED=true
+   SCOUT_REVIEWER_DEFAULT_MAX_LIVE_RUNS=8
+   SCOUT_REVIEWER_DEFAULT_TTL_HOURS=168
+   SCOUT_REVIEWER_DEFAULT_MAX_SESSIONS=25
+   SCOUT_REVIEWER_SESSION_TTL_HOURS=12
+   ```
+   - `SCOUT_ALLOWED_HOSTS` accepts either a comma-separated list or JSON array, and the hostname of `SCOUT_PUBLIC_BASE_URL` is automatically permitted by the Host/Origin middleware.
+   - When `SCOUT_COOKIE_SECURE=true`, session cookies include the `Secure` attribute and FastAPI sends `Strict-Transport-Security: max-age=31536000; includeSubDomains`.
+   - Live LLM and jobs API credentials remain strictly mounted in the `worker` container (`compose.yaml`); the `api` container never receives provider secrets.
+3. Run migrations and restart the stack:
+   ```bash
+   docker compose build
+   docker compose run --rm migrate
+   docker compose up -d api worker
+   ```
+
+### 3.2 Generate, Monitor, and Revoke Reviewer Invitations
+
+**Via CLI (works even before opening the browser UI):**
+```bash
+# Create an expiring, budget-capped link (plaintext URL is printed ONCE; only SHA-256 hash is stored)
+docker compose exec -T api uv run --no-sync scout reviewer create \
+  --label "Recruiting team review" \
+  --max-live-runs 8 \
+  --ttl-hours 168 \
+  --max-sessions 25
+
+# Inspect shared live-run budget usage and session count
+docker compose exec -T api uv run --no-sync scout reviewer list
+
+# Revoke immediately (invalidates all active reviewer sessions + writes a restore tombstone)
+docker compose exec -T api uv run --no-sync scout reviewer revoke inv_<id>
+```
+
+**Via Owner Web UI:** Sign in as the workspace owner, open the **Diagnostics** tab, and use the **Hosted reviewer invitations** panel to create, copy, monitor, or revoke links.
+
+### 3.3 Security & Budget Guarantees
+
+- **Clean redirect without token leakage:** `GET /r/{token}` verifies the invite server-side, sets an HTTP-only `SameSite=Lax` (`Secure` under HTTPS) reviewer cookie with `Cache-Control: no-store` and `Referrer-Policy: no-referrer`, and redirects `303 See Other` to `/`.
+- **Multi-recruiter isolation:** Each distinct browser opening the link gets a separate reviewer profile (`profiles.invite_id = <invite_id>`, `is_owner = false`). Recruiter A cannot read Recruiter B's runs (`404`) and no reviewer can read owner runs (`404`), owner diagnostics (`403`), or invite administration routes (`403`).
+- **Shared atomic budget:** Live run creation, live run duplication, and live run retries atomically consume 1 credit from `reviewer_invites.live_runs_used` inside the PostgreSQL transaction (`429 reviewer_budget_exceeded` once exhausted). Retries and separate sessions cannot reset or exceed the invitation cap; resuming an already-admitted paused run does not double-charge.
+- **Immediate revocation & expiry:** Revoking an invite or passing `expires_at` immediately invalidates every active reviewer session on its next API call (`401`). Setting `SCOUT_REVIEWER_INVITES_ENABLED=false` disables all reviewer access globally without deleting owner data.
+
+## 4. Data Retention, Privacy & Deletion
 
 - **Default Retention:** Source snippets expire after **7 days** (`SCOUT_SNIPPET_RETENTION_DAYS=7`); runs and revisions expire after **30 days** (`SCOUT_RUN_RETENTION_DAYS=30`); unanswered pauses expire after **72 hours** (`SCOUT_PAUSE_EXPIRY_HOURS=72`).
 - **Automated Purge:** The worker periodically executes `purge_expired_data()`, nulling expired snippet text, marking affected revisions `evidence_expired=true` & `replayable=false`, and removing expired runs + LangGraph checkpoints. Run manually anytime via `uv run scout purge-expired`.
 - **Host Security:** Bind strictly to `127.0.0.1`. Keep `.env`, `.scout_setup_code`, `backups/`, and `SCOUT_BACKUP_PASSPHRASE` on an encrypted workstation disk (LUKS / FileVault).
 
-## 4. Recovery Runbooks
+## 5. Recovery Runbooks
 
 ### Forgotten Local Owner Password
 ```bash

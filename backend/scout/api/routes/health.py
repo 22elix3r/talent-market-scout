@@ -22,7 +22,7 @@ from scout.api.deps import (
     check_free_disk_mb,
     get_app_db,
     get_app_settings,
-    require_auth,
+    require_owner,
 )
 from scout.contracts.api import DiagnosticsResponse
 from scout.providers.markets import supported_markets_public_metadata
@@ -120,6 +120,7 @@ async def public_config(
 
     return {
         "default_mode": settings.scout_default_mode,
+        "reviewer_invites_enabled": settings.scout_reviewer_invites_enabled,
         "supported_markets": supported_markets_public_metadata(),
         "versions": {
             "schema": SCHEMA_VERSION,
@@ -146,7 +147,7 @@ async def public_config(
 
 @router.get("/api/v1/diagnostics", response_model=DiagnosticsResponse, tags=["ops"])
 async def get_diagnostics(
-    auth: AuthContext = Depends(require_auth),
+    auth: AuthContext = Depends(require_owner),
     db: DatabaseManager = Depends(get_app_db),
     settings: Settings = Depends(get_app_settings),
 ) -> DiagnosticsResponse:
@@ -348,7 +349,7 @@ async def get_diagnostics(
 
 @router.get("/api/v1/diagnostics/bundle", tags=["ops"])
 async def download_redacted_diagnostic_bundle(
-    auth: AuthContext = Depends(require_auth),
+    auth: AuthContext = Depends(require_owner),
     db: DatabaseManager = Depends(get_app_db),
     settings: Settings = Depends(get_app_settings),
 ) -> Response:

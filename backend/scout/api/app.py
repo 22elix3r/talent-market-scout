@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from scout import __version__
-from scout.api.routes import auth, health, preferences, revisions, runs
+from scout.api.routes import auth, health, preferences, reviewer, revisions, runs
 from scout.contracts.api import ApiErrorResponse
 from scout.security import build_csp_header, redact_secrets
 from scout.settings import Settings, get_settings
@@ -56,12 +56,12 @@ def create_app(
     @app.middleware("http")
     async def security_headers_and_origin_guard(request: Request, call_next: Any) -> Response:
         host_header = (request.headers.get("host") or "").split(":")[0].strip().lower()
-        allowed_hosts = {h.lower() for h in cfg.scout_allowed_hosts}
+        allowed_hosts = cfg.effective_allowed_hosts
         if host_header and host_header not in allowed_hosts:
             err = ApiErrorResponse(
                 error_code="invalid_host",
-                message="Requests must target the local loopback host.",
-                recovery_action="Access Talent Market Scout via http://127.0.0.1:8000.",
+                message="Request targeted an unapproved hostname.",
+                recovery_action=f"Access Talent Market Scout via {cfg.public_base_url_clean}.",
                 correlation_id=uuid.uuid4().hex[:12],
             )
             return JSONResponse(status_code=400, content=err.model_dump(mode="json"))
@@ -75,8 +75,8 @@ def create_app(
                 if origin_host not in allowed_hosts:
                     err = ApiErrorResponse(
                         error_code="cross_origin_forbidden",
-                        message="Cross-origin write requests are disabled for local security.",
-                        recovery_action="Use the local workspace at http://127.0.0.1:8000.",
+                        message="Cross-origin write requests are disabled.",
+                        recovery_action=f"Use the workspace at {cfg.public_base_url_clean}.",
                         correlation_id=uuid.uuid4().hex[:12],
                     )
                     return JSONResponse(status_code=403, content=err.model_dump(mode="json"))
@@ -89,6 +89,10 @@ def create_app(
         response.headers.setdefault(
             "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
         )
+        if cfg.scout_cookie_secure:
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
         return response
 
     # Structured exception handlers (never leak credentials or raw tracebacks)
@@ -123,8 +127,11 @@ def create_app(
             cfg.gemini_api_key.get_secret_value(),
             cfg.google_api_key.get_secret_value(),
             cfg.anthropic_api_key.get_secret_value(),
+            cfg.openai_api_key.get_secret_value(),
+            cfg.groq_api_key.get_secret_value(),
             cfg.adzuna_app_id.get_secret_value(),
             cfg.adzuna_app_key.get_secret_value(),
+            cfg.headcount_labs_api_key.get_secret_value(),
             cfg.scout_secret_key.get_secret_value(),
         ]
         safe_msg = redact_secrets(f"Internal error ({type(exc).__name__})", extra_secrets=secrets)
@@ -139,6 +146,7 @@ def create_app(
     # Register API and ops routes FIRST before mounting static Next.js assets
     app.include_router(health.router)
     app.include_router(auth.router)
+    app.include_router(reviewer.router)
     app.include_router(runs.router)
     app.include_router(revisions.router)
     app.include_router(preferences.router)
@@ -157,7 +165,7 @@ def create_app(
 
         @app.get("/{full_path:path}", include_in_schema=False)
         def serve_spa_fallback(full_path: str) -> Response:
-            if full_path.startswith(("api/", "healthz", "readyz")):
+            if full_path.startswith(("api/", "healthz", "readyz", "r/")):
                 return JSONResponse(status_code=404, content={"error_code": "not_found"})
             candidate = (resolved_static / full_path).resolve()
             try:

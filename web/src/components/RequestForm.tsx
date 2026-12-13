@@ -1,14 +1,18 @@
 "use client";
 
-import { AlertTriangle, ArrowRight, ArrowUpRight, Globe, Shield } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, ArrowUpRight, Globe, Shield } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { LiveJobsProviderId, PublicConfigResponse } from "@/lib/api-client";
-import type { CreateRunRequest, PreferenceSet } from "@/lib/api-types";
+import type { CreateRunRequest, PreferenceSet, ReviewerInviteBudgetSummary } from "@/lib/api-types";
 
 interface RequestFormProps {
   config: PublicConfigResponse | null;
   preferences: PreferenceSet | null;
   initialRequestText?: string;
+  defaultMode?: "offline_demo" | "live_research";
+  isReviewer?: boolean;
+  reviewerInvite?: ReviewerInviteBudgetSummary | null;
+  onBackToSample?: () => void;
   submitting: boolean;
   error: string | null;
   onSubmit: (payload: CreateRunRequest) => void;
@@ -37,6 +41,10 @@ export function RequestForm({
   config,
   preferences,
   initialRequestText = "",
+  defaultMode = "offline_demo",
+  isReviewer = false,
+  reviewerInvite = null,
+  onBackToSample,
   submitting,
   error,
   onSubmit,
@@ -50,7 +58,7 @@ export function RequestForm({
     Boolean(preferences?.remember_review_plan && preferences.review_plan_before_search)
   );
   const [reviewPlanTouched, setReviewPlanTouched] = useState(false);
-  const [mode, setMode] = useState<"offline_demo" | "live_research">("offline_demo");
+  const [mode, setMode] = useState<"offline_demo" | "live_research">(defaultMode);
   const [liveProvider, setLiveProvider] = useState<LiveJobsProviderId>("adzuna");
   const [liveProviderTouched, setLiveProviderTouched] = useState(false);
   const [liveAck, setLiveAck] = useState(false);
@@ -60,8 +68,22 @@ export function RequestForm({
   }, [initialRequestText]);
 
   useEffect(() => {
-    if (!liveProviderTouched && config?.modes.live_research.default_live_provider) {
-      setLiveProvider(config.modes.live_research.default_live_provider);
+    setMode(defaultMode);
+  }, [defaultMode]);
+
+  useEffect(() => {
+    if (!liveProviderTouched && config?.modes.live_research) {
+      const live = config.modes.live_research;
+      const defaultProv = live.default_live_provider ?? "adzuna";
+      if (live.providers?.[defaultProv]?.ready) {
+        setLiveProvider(defaultProv);
+      } else if (live.providers?.adzuna?.ready) {
+        setLiveProvider("adzuna");
+      } else if (live.providers?.headcount_labs?.ready) {
+        setLiveProvider("headcount_labs");
+      } else {
+        setLiveProvider(defaultProv);
+      }
     }
   }, [config, liveProviderTouched]);
 
@@ -120,24 +142,59 @@ export function RequestForm({
     onSubmit(payload);
   }
 
+  const reviewerBudgetExhausted =
+    isReviewer && reviewerInvite !== null && reviewerInvite.remaining_live_runs <= 0;
+  const displayedExamples = isReviewer ? [EXAMPLES[1], EXAMPLES[0]] : EXAMPLES;
+
   return (
     <section
       aria-labelledby="request-heading"
       className="max-w-4xl mx-auto bg-[var(--surface)] border border-[var(--hairline)] rounded-2xl shadow-[var(--shadow-sheet)] p-6 sm:p-8 space-y-6"
     >
-      <div className="max-w-2xl">
-        <h1
-          id="request-heading"
-          className="text-2xl sm:text-[28px] font-medium text-[var(--ink)] tracking-[-0.02em] leading-tight"
-        >
-          Build a client-ready talent market brief
-        </h1>
-        <p className="mt-2 text-sm text-[var(--ink-secondary)] leading-6">
-          Enter a role and location across India, the United States, UK, Canada, or Australia. Every
-          demand count, pay band, and skill ranking links back to the underlying job postings and
-          exclusions.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="max-w-2xl">
+          <h1
+            id="request-heading"
+            className="text-2xl sm:text-[28px] font-medium text-[var(--ink)] tracking-[-0.02em] leading-tight"
+          >
+            {isReviewer
+              ? "Run a live talent market brief"
+              : "Build a client-ready talent market brief"}
+          </h1>
+          <p className="mt-2 text-sm text-[var(--ink-secondary)] leading-6">
+            {isReviewer
+              ? "Live Research is preselected with one configured live jobs provider per run. Try “Engineer, Texas” to experience the LangGraph clarification pause and same-thread resume, or enter any custom role and location across IN, US, GB, CA, or AU."
+              : "Enter a role and location across India, the United States, UK, Canada, or Australia. Every demand count, pay band, and skill ranking links back to the underlying job postings and exclusions."}
+          </p>
+        </div>
+        {onBackToSample && (
+          <button
+            type="button"
+            onClick={onBackToSample}
+            className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors duration-150 shrink-0 cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
+            <span>Back to completed live brief</span>
+          </button>
+        )}
       </div>
+
+      {isReviewer && reviewerInvite && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--hairline)] bg-[var(--canvas)] px-4 py-3 text-xs">
+          <div className="text-[var(--ink-secondary)]">
+            <span className="font-medium text-[var(--ink)]">Invitation budget ({reviewerInvite.label}):</span>{" "}
+            <span className="tabular-nums font-medium text-[var(--ink)]">
+              {reviewerInvite.remaining_live_runs} of {reviewerInvite.max_live_runs}
+            </span>{" "}
+            shared live runs remaining · Runs created here are private to your browser session.
+          </div>
+          {reviewerBudgetExhausted && (
+            <span className="font-medium text-[var(--warn-ink)]">
+              Live budget reached — supplied live briefs &amp; Offline Demo remain available
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Explicit Mode Switcher */}
       <div
@@ -366,26 +423,46 @@ export function RequestForm({
 
       {/* Runnable Examples */}
       <div className="space-y-3">
-        <p className="text-xs font-medium text-[var(--ink-muted)]">Try a guided example</p>
+        <p className="text-xs font-medium text-[var(--ink-muted)]">
+          {isReviewer ? "Featured live workflow & guided examples" : "Try a guided example"}
+        </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {EXAMPLES.map((ex) => (
-            <button
-              key={ex.label}
-              type="button"
-              onClick={() => setRequestText(ex.text)}
-              className="group text-left rounded-xl border border-[var(--hairline)] bg-[var(--canvas)] hover:bg-[var(--surface-subtle)] hover:border-[var(--border)] p-4 transition-colors duration-150 cursor-pointer"
-            >
-              <div className="flex items-center justify-between gap-2 text-sm font-medium text-[var(--ink)]">
-                <span>{ex.label}</span>
-                <ArrowUpRight
-                  className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0 transition-colors duration-150"
-                  strokeWidth={1.5}
-                  aria-hidden="true"
-                />
-              </div>
-              <p className="mt-1 text-xs text-[var(--ink-secondary)] leading-5">{ex.subtitle}</p>
-            </button>
-          ))}
+          {displayedExamples.map((ex) => {
+            const isFeatured = isReviewer && ex.text === "Engineer, Texas";
+            return (
+              <button
+                key={ex.label}
+                type="button"
+                onClick={() => setRequestText(ex.text)}
+                className={`group text-left rounded-xl border p-4 transition-colors duration-150 cursor-pointer ${
+                  isFeatured
+                    ? "border-[var(--accent-border)] bg-[var(--accent-soft)]/50 hover:bg-[var(--accent-soft)]"
+                    : "border-[var(--hairline)] bg-[var(--canvas)] hover:bg-[var(--surface-subtle)] hover:border-[var(--border)]"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 text-sm font-medium text-[var(--ink)]">
+                  <span className="inline-flex items-center gap-2">
+                    <span>{ex.label}</span>
+                    {isFeatured && (
+                      <span className="rounded-md bg-[var(--surface)] border border-[var(--accent-border)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--accent)]">
+                        Recommended
+                      </span>
+                    )}
+                  </span>
+                  <ArrowUpRight
+                    className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0 transition-colors duration-150"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
+                </div>
+                <p className="mt-1 text-xs text-[var(--ink-secondary)] leading-5">
+                  {isFeatured
+                    ? "Demonstrates LangGraph clarification pause, refresh-safe same-thread resume, and a real jobs API call"
+                    : ex.subtitle}
+                </p>
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]">
@@ -555,7 +632,8 @@ export function RequestForm({
             disabled={
               submitting ||
               !requestText.trim() ||
-              (mode === "live_research" && (!liveAck || !selectedProviderReady))
+              (mode === "live_research" &&
+                (!liveAck || !selectedProviderReady || reviewerBudgetExhausted))
             }
             className="inline-flex items-center gap-2 h-10 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-45 text-white font-medium text-sm px-5 active:scale-[0.985] transition-[background-color,transform] duration-150 cursor-pointer"
           >

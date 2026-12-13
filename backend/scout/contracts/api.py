@@ -38,8 +38,21 @@ class ApiErrorResponse(BaseModel):
     details: dict[str, object] | None = None
 
 
+class ReviewerInviteBudgetSummary(BaseModel):
+    """Scoped reviewer invitation budget and expiry returned to an active reviewer session."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    invite_id: str
+    label: str
+    max_live_runs: int
+    live_runs_used: int
+    remaining_live_runs: int
+    expires_at_utc: datetime
+
+
 class AuthStatusResponse(BaseModel):
-    """Current local authentication & owner setup state."""
+    """Current authentication, owner setup state, and optional reviewer invitation summary."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -48,6 +61,83 @@ class AuthStatusResponse(BaseModel):
     profile_id: str | None = None
     username: str | None = None
     csrf_token: str | None = None
+    role: Literal["owner", "reviewer"] | None = None
+    is_owner: bool = False
+    reviewer_invite: ReviewerInviteBudgetSummary | None = None
+
+
+class CreateReviewerInviteRequest(BaseModel):
+    """Owner request to generate an expiring, budgeted reviewer invitation link."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    label: str = Field(default="Recruiter review", min_length=2, max_length=120)
+    max_live_runs: int = Field(default=8, ge=1, le=100)
+    ttl_hours: int = Field(default=168, ge=1, le=720)
+    max_sessions: int = Field(default=25, ge=1, le=200)
+
+
+class ReviewerInviteItem(BaseModel):
+    """Sanitized invitation record visible to the workspace owner (never exposes raw token)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    invite_id: str
+    label: str
+    status: Literal["active", "expired", "revoked"]
+    max_live_runs: int
+    live_runs_used: int
+    remaining_live_runs: int
+    max_sessions: int
+    sessions_created: int
+    created_at_utc: datetime
+    expires_at_utc: datetime
+    revoked_at_utc: datetime | None = None
+
+
+class CreateReviewerInviteResponse(BaseModel):
+    """One-time response carrying the shareable reviewer link immediately after creation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    invite: ReviewerInviteItem
+    invite_url: str
+    reviewer_invites_enabled: bool
+
+
+class LiveSampleSummary(BaseModel):
+    """Metadata summary for a bundled genuine live sample brief."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    sample_id: str
+    label: str
+    title: str
+    request_text: str
+    effective_role: str
+    normalized_location: str
+    country_code: str
+    live_provider: LiveJobsProviderId | None = None
+    source_name: str
+    collected_at_utc: datetime
+    relevant_count: int
+    comparable_pay_count: int
+    hiring_outlook: str
+    qa_count: int
+    summary: str
+
+
+class LiveSampleDetailResponse(BaseModel):
+    """Read-only genuine live sample brief with verified integrity report."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    sample_id: str
+    label: str
+    request: dict[str, object]
+    qa: list[dict[str, object]]
+    brief: MarketBrief
+    integrity: IntegrityCheckResult
 
 
 class AuthSetupRequest(BaseModel):

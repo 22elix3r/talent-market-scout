@@ -683,18 +683,28 @@ async def duplicate_run(
         merged_constraints["live_provider"] = new_live_provider
 
     async with db.session() as session:
-        run, _replayed = await create_run_and_enqueue(
-            session,
-            profile_id=auth.profile.id,
-            request_text=body.request_text or parent.request_text,
-            constraints=merged_constraints,
-            mode=new_mode,
-            applied_preferences=dict(parent.applied_preferences_json or {}),
-            settings=settings,
-            title=f"{(body.request_text or parent.title)[:120]} (copy)",
-            parent_run_id=parent.id,
-        )
-        await session.commit()
+        try:
+            run, _replayed = await create_run_and_enqueue(
+                session,
+                profile_id=auth.profile.id,
+                request_text=body.request_text or parent.request_text,
+                constraints=merged_constraints,
+                mode=new_mode,
+                applied_preferences=dict(parent.applied_preferences_json or {}),
+                settings=settings,
+                title=f"{(body.request_text or parent.title)[:120]} (copy)",
+                parent_run_id=parent.id,
+            )
+            await session.commit()
+        except RepositoryError as exc:
+            await session.rollback()
+            raise_api_error(
+                status_code=exc.status_code,
+                error_code=exc.error_code,
+                message=exc.message,
+                recovery_action=exc.recovery_action,
+            )
+            raise
     return await _build_run_detail(db, run)
 
 

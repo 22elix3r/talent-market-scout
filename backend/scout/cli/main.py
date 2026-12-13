@@ -30,12 +30,16 @@ from scout.providers.llm import build_model_client
 from scout.settings import get_settings
 from scout.storage.database import DatabaseManager
 from scout.storage.repositories import (
+    RepositoryError,
     create_one_time_setup_code,
     create_profile_direct,
+    create_reviewer_invite,
     has_owner,
+    list_reviewer_invites,
     purge_expired_data,
     reapply_post_restore_hygiene,
     recover_owner_password,
+    revoke_reviewer_invite,
 )
 from scout.worker.main import run_worker_main
 from scout.worker.runner import build_jobs_provider
@@ -47,6 +51,8 @@ app = typer.Typer(
 )
 owner_app = typer.Typer(help="Local owner initialization and recovery commands.")
 app.add_typer(owner_app, name="owner")
+reviewer_app = typer.Typer(help="Owner-managed hosted reviewer invitation links.")
+app.add_typer(reviewer_app, name="reviewer")
 
 console = Console()
 
@@ -110,6 +116,135 @@ def owner_recover(
                 await session.commit()
                 console.print(
                     f"[green]Password updated for '{prof.username}' and all active sessions revoked.[/green]"
+                )
+        finally:
+            await db.close()
+
+    asyncio.run(_run())
+
+
+@reviewer_app.command("create")
+def reviewer_create(
+    label: str = typer.Option("Recruiter review", help="Human label for this reviewer link."),
+    max_live_runs: int = typer.Option(
+        0,
+        "--max-live-runs",
+        help="Shared live-run budget across all openers of this link (0 = settings default).",
+    ),
+    ttl_hours: int = typer.Option(
+        0,
+        "--ttl-hours",
+        help="Hours until the invitation and its reviewer sessions expire (0 = settings default).",
+    ),
+    max_sessions: int = typer.Option(
+        0,
+        "--max-sessions",
+        help="Maximum distinct reviewer sessions allowed from this link (0 = settings default).",
+    ),
+) -> None:
+    """Create an expiring, revocable one-click reviewer invitation link."""
+
+    async def _run() -> None:
+        settings = get_settings()
+        eff_runs = max_live_runs or settings.scout_reviewer_default_max_live_runs
+        eff_ttl = ttl_hours or settings.scout_reviewer_default_ttl_hours
+        eff_sessions = max_sessions or settings.scout_reviewer_default_max_sessions
+        db = DatabaseManager(settings=settings)
+        try:
+            async with db.session() as session:
+                row, raw_token = await create_reviewer_invite(
+                    session,
+                    created_by_profile_id=None,
+                    label=label,
+                    max_live_runs=eff_runs,
+                    ttl_hours=eff_ttl,
+                    max_sessions=eff_sessions,
+                )
+                await session.commit()
+        finally:
+            await db.close()
+
+        url = f"{settings.public_base_url_clean}/r/{raw_token}"
+        note = (
+            ""
+            if settings.scout_reviewer_invites_enabled
+            else "\n[yellow]Note: SCOUT_REVIEWER_INVITES_ENABLED is currently false; set it to true before sharing.[/yellow]"
+        )
+        console.print(
+            Panel.fit(
+                f"Invite ID: [bold]{row.id}[/bold]\n"
+                f"Label: {row.label}\n"
+                f"Shared live-run budget: {row.max_live_runs} · Max sessions: {row.max_sessions}\n"
+                f"Expires (UTC): {row.expires_at.strftime('%Y-%m-%d %H:%M UTC')}\n\n"
+                f"One-click reviewer link (shown once):\n[bold cyan]{url}[/bold cyan]{note}",
+                title="Talent Market Scout · Reviewer Invitation",
+            )
+        )
+
+    asyncio.run(_run())
+
+
+@reviewer_app.command("list")
+def reviewer_list() -> None:
+    """List owner-managed reviewer invitations and shared live-run budget usage."""
+
+    async def _run() -> None:
+        settings = get_settings()
+        db = DatabaseManager(settings=settings)
+        try:
+            async with db.session() as session:
+                rows = await list_reviewer_invites(session)
+        finally:
+            await db.close()
+
+        now = datetime.now(UTC)
+        table = Table(title="Talent Market Scout · Reviewer Invitations")
+        table.add_column("Invite ID")
+        table.add_column("Label")
+        table.add_column("Status")
+        table.add_column("Live runs")
+        table.add_column("Sessions")
+        table.add_column("Expires (UTC)")
+        for r in rows:
+            if r.revoked_at is not None:
+                st = "[red]revoked[/red]"
+            elif r.expires_at <= now:
+                st = "[yellow]expired[/yellow]"
+            else:
+                st = "[green]active[/green]"
+            table.add_row(
+                r.id,
+                r.label,
+                st,
+                f"{r.live_runs_used}/{r.max_live_runs}",
+                f"{r.sessions_created}/{r.max_sessions}",
+                r.expires_at.strftime("%Y-%m-%d %H:%M"),
+            )
+        console.print(table)
+
+    asyncio.run(_run())
+
+
+@reviewer_app.command("revoke")
+def reviewer_revoke(
+    invite_id: str = typer.Argument(..., help="Invite ID to revoke (e.g. inv_...)."),
+) -> None:
+    """Revoke a reviewer invitation and immediately invalidate all of its active sessions."""
+
+    async def _run() -> None:
+        settings = get_settings()
+        db = DatabaseManager(settings=settings)
+        try:
+            async with db.session() as session:
+                try:
+                    row = await revoke_reviewer_invite(session, invite_id)
+                    await session.commit()
+                except RepositoryError as exc:
+                    console.print(f"[red]{exc.message}[/red]")
+                    raise typer.Exit(code=1) from exc
+                console.print(
+                    f"[green]Revoked reviewer invitation '{row.id}' ({row.label}) "
+                    "and invalidated all active reviewer sessions.[/green]"
                 )
         finally:
             await db.close()
@@ -363,6 +498,15 @@ def doctor() -> None:
             f"default_live_provider={settings.scout_default_live_provider}, "
             f"llm_ready={settings.llm_credentials_configured}, "
             f"providers={settings.live_provider_readiness()})",
+        )
+        table.add_row(
+            "Hosted reviewer flow",
+            "[green]ENABLED[/green]"
+            if settings.scout_reviewer_invites_enabled
+            else "[dim]DISABLED[/dim]",
+            f"public_base_url={settings.public_base_url_clean}, "
+            f"cookie_secure={settings.scout_cookie_secure}, "
+            f"allowed_hosts={sorted(settings.effective_allowed_hosts)}",
         )
         table.add_row(
             "Static UI build",

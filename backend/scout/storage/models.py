@@ -31,7 +31,7 @@ class Base(DeclarativeBase):
 
 
 class ProfileRow(Base):
-    """Local owner profile (single local owner by default, profile-isolated)."""
+    """Local owner or scoped reviewer profile (strictly profile-isolated)."""
 
     __tablename__ = "profiles"
 
@@ -39,11 +39,41 @@ class ProfileRow(Base):
     username: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
     is_owner: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    invite_id: Mapped[str | None] = mapped_column(
+        String(64),
+        ForeignKey("reviewer_invites.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
+class ReviewerInviteRow(Base):
+    """Owner-managed, expiring, revocable invitation granting scoped reviewer access."""
+
+    __tablename__ = "reviewer_invites"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    created_by_profile_id: Mapped[str | None] = mapped_column(
+        String(64),
+        ForeignKey("profiles.id", ondelete="SET NULL", use_alter=True, name="fk_reviewer_invites_creator"),
+        nullable=True,
+    )
+    label: Mapped[str] = mapped_column(String(120), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(128), unique=True, nullable=False)
+    max_live_runs: Mapped[int] = mapped_column(Integer, default=8, nullable=False)
+    live_runs_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    max_sessions: Mapped[int] = mapped_column(Integer, default=25, nullable=False)
+    sessions_created: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
     )
 
 

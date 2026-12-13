@@ -22,6 +22,7 @@ interface EvidenceDrawerProps {
   currency: "INR" | "USD" | "GBP" | "CAD" | "AUD";
   factId: string | null;
   open: boolean;
+  sampleId?: string | null;
   onClose: () => void;
   onRevisionCreated: (newBrief: MarketBrief) => void;
 }
@@ -48,6 +49,7 @@ export function EvidenceDrawer({
   currency,
   factId,
   open,
+  sampleId = null,
   onClose,
   onRevisionCreated,
 }: EvidenceDrawerProps) {
@@ -115,13 +117,20 @@ export function EvidenceDrawer({
     let cancelled = false;
     setLoading(true);
     setError(null);
-    scoutApi
-      .getEvidence(runId, revisionNumber, {
-        factId: factId || undefined,
-        status: statusFilter,
-        offset: 0,
-        limit: 100,
-      })
+    const req = sampleId
+      ? scoutApi.getLiveSampleEvidence(sampleId, {
+          factId: factId || undefined,
+          status: statusFilter,
+          offset: 0,
+          limit: 100,
+        })
+      : scoutApi.getEvidence(runId, revisionNumber, {
+          factId: factId || undefined,
+          status: statusFilter,
+          offset: 0,
+          limit: 100,
+        });
+    req
       .then((res) => {
         if (!cancelled) {
           setEvidenceState({
@@ -144,7 +153,7 @@ export function EvidenceDrawer({
     return () => {
       cancelled = true;
     };
-  }, [open, runId, revisionNumber, factId, statusFilter]);
+  }, [open, runId, revisionNumber, factId, statusFilter, sampleId]);
 
   if (!open) return null;
 
@@ -448,7 +457,7 @@ export function EvidenceDrawer({
                       <span className="text-[var(--ink-muted)]">No external URL</span>
                     )}
 
-                    {p.inclusion_status !== "duplicate" && (
+                    {!sampleId && p.inclusion_status !== "duplicate" && (
                       <button
                         type="button"
                         onClick={() => {

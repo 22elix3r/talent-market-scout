@@ -31,6 +31,7 @@ from scout.storage.models import (
     JobQueueRow,
     PostingExtractionRow,
     ProfileRow,
+    ReviewerInviteRow,
     RunCommandRow,
     RunEventRow,
     RunRow,
@@ -79,7 +80,9 @@ def _new_id(prefix: str) -> str:
 
 
 async def has_owner(session: AsyncSession) -> bool:
-    result = await session.execute(select(func.count(ProfileRow.id)))
+    result = await session.execute(
+        select(func.count(ProfileRow.id)).where(ProfileRow.is_owner.is_(True))
+    )
     return (result.scalar_one() or 0) > 0
 
 
@@ -176,10 +179,15 @@ async def recover_owner_password(
     new_password: str,
 ) -> ProfileRow:
     """Local terminal recovery: reset password and revoke all active sessions for the owner."""
-    res = await session.execute(select(ProfileRow).where(ProfileRow.username == username.strip()))
+    res = await session.execute(
+        select(ProfileRow).where(
+            ProfileRow.username == username.strip(),
+            ProfileRow.is_owner.is_(True),
+        )
+    )
     profile = res.scalar_one_or_none()
     if profile is None:
-        raise RepositoryError("profile_not_found", f"Profile '{username}' not found.", 404)
+        raise RepositoryError("profile_not_found", f"Owner profile '{username}' not found.", 404)
     profile.password_hash = hash_password(new_password)
     profile.updated_at = _utcnow()
     await session.execute(
@@ -205,7 +213,11 @@ async def authenticate_user(
 ) -> ProfileRow:
     res = await session.execute(select(ProfileRow).where(ProfileRow.username == username.strip()))
     profile = res.scalar_one_or_none()
-    if profile is None or not verify_password(password, profile.password_hash):
+    if (
+        profile is None
+        or profile.invite_id is not None
+        or not verify_password(password, profile.password_hash)
+    ):
         raise RepositoryError(
             "invalid_credentials",
             "Invalid username or password.",
@@ -246,6 +258,8 @@ async def create_session(
 async def get_valid_session(
     session: AsyncSession,
     raw_token: str,
+    *,
+    allow_reviewer: bool = True,
 ) -> tuple[SessionRow, ProfileRow] | None:
     if not raw_token:
         return None
@@ -264,6 +278,12 @@ async def get_valid_session(
     if pair is None:
         return None
     sess_row, prof_row = pair[0], pair[1]
+    if prof_row.invite_id is not None:
+        if not allow_reviewer:
+            return None
+        invite = await session.get(ReviewerInviteRow, prof_row.invite_id)
+        if invite is None or invite.revoked_at is not None or invite.expires_at <= now:
+            return None
     sess_row.last_seen_at = now
     return sess_row, prof_row
 
@@ -282,8 +302,305 @@ async def revoke_session(session: AsyncSession, session_id: str, profile_id: str
             detail_json={"session_id": session_id},
         )
     )
-    session.add(DeletionTombstoneRow(entity_type="session", entity_id=session_id, deleted_at=now))
+    stmt = (
+        pg_insert(DeletionTombstoneRow)
+        .values(entity_type="session", entity_id=session_id, deleted_at=now)
+        .on_conflict_do_nothing(constraint="uq_tombstone_entity")
+    )
+    await session.execute(stmt)
     await session.flush()
+
+
+# ---------------------------------------------------------------------------
+# Owner-Managed Reviewer Invitations & Shared Budget Enforcement
+# ---------------------------------------------------------------------------
+
+
+async def create_reviewer_invite(
+    session: AsyncSession,
+    *,
+    created_by_profile_id: str | None,
+    label: str,
+    max_live_runs: int,
+    ttl_hours: int,
+    max_sessions: int = 25,
+) -> tuple[ReviewerInviteRow, str]:
+    """Create an expiring, revocable reviewer invitation; returns (row, plaintext_token_once)."""
+    raw_token = generate_opaque_token(32)
+    now = _utcnow()
+    row = ReviewerInviteRow(
+        id=_new_id("inv"),
+        created_by_profile_id=created_by_profile_id,
+        label=label.strip()[:120] or "Recruiter review",
+        token_hash=hash_token(raw_token),
+        max_live_runs=max(1, int(max_live_runs)),
+        live_runs_used=0,
+        max_sessions=max(1, int(max_sessions)),
+        sessions_created=0,
+        expires_at=now + timedelta(hours=max(1, int(ttl_hours))),
+        created_at=now,
+    )
+    session.add(row)
+    session.add(
+        AuditEventRow(
+            profile_id=created_by_profile_id,
+            action="reviewer_invite_created",
+            detail_json={
+                "invite_id": row.id,
+                "label": row.label,
+                "max_live_runs": row.max_live_runs,
+                "max_sessions": row.max_sessions,
+                "expires_at": row.expires_at.isoformat(),
+            },
+        )
+    )
+    await session.flush()
+    return row, raw_token
+
+
+async def list_reviewer_invites(session: AsyncSession) -> list[ReviewerInviteRow]:
+    res = await session.execute(
+        select(ReviewerInviteRow).order_by(ReviewerInviteRow.created_at.desc())
+    )
+    return list(res.scalars().all())
+
+
+async def get_reviewer_invite_by_id(
+    session: AsyncSession,
+    invite_id: str,
+) -> ReviewerInviteRow | None:
+    return await session.get(ReviewerInviteRow, invite_id)
+
+
+async def revoke_reviewer_invite(
+    session: AsyncSession,
+    invite_id: str,
+    *,
+    revoked_by_profile_id: str | None = None,
+) -> ReviewerInviteRow:
+    """Revoke a reviewer invitation and immediately invalidate all of its active sessions."""
+    res = await session.execute(
+        select(ReviewerInviteRow).where(ReviewerInviteRow.id == invite_id).with_for_update()
+    )
+    invite = res.scalar_one_or_none()
+    if invite is None:
+        raise RepositoryError(
+            "invite_not_found",
+            f"Reviewer invitation '{invite_id}' was not found.",
+            status_code=404,
+        )
+    now = _utcnow()
+    if invite.revoked_at is None:
+        invite.revoked_at = now
+
+    # Immediately revoke every active session owned by reviewer profiles minted from this invite.
+    profile_ids_res = await session.execute(
+        select(ProfileRow.id).where(ProfileRow.invite_id == invite.id)
+    )
+    reviewer_profile_ids = [str(r[0]) for r in profile_ids_res.all()]
+    revoked_sessions = 0
+    if reviewer_profile_ids:
+        upd = await session.execute(
+            update(SessionRow)
+            .where(
+                SessionRow.profile_id.in_(reviewer_profile_ids),
+                SessionRow.revoked_at.is_(None),
+            )
+            .values(revoked_at=now)
+        )
+        revoked_sessions = int(cast(CursorResult[Any], upd).rowcount or 0)
+
+    session.add(
+        AuditEventRow(
+            profile_id=revoked_by_profile_id,
+            action="reviewer_invite_revoked",
+            detail_json={"invite_id": invite.id, "sessions_revoked": revoked_sessions},
+        )
+    )
+    stmt = (
+        pg_insert(DeletionTombstoneRow)
+        .values(entity_type="reviewer_invite", entity_id=invite.id, deleted_at=now)
+        .on_conflict_do_nothing(constraint="uq_tombstone_entity")
+    )
+    await session.execute(stmt)
+    await session.flush()
+    return invite
+
+
+async def redeem_reviewer_invite(
+    session: AsyncSession,
+    *,
+    raw_token: str,
+    existing_session_token: str | None,
+    session_ttl_hours: int = 12,
+) -> tuple[ReviewerInviteRow, ProfileRow, SessionRow, str, bool]:
+    """Exchange a valid invite token for an isolated reviewer profile + session cookie.
+
+    Reuses the caller's existing active session if it already belongs to this same invite
+    so re-opening the invite link does not orphan in-progress clarification threads.
+    Returns (invite, profile, session_row, raw_session_token, reused_existing).
+    """
+    cleaned = raw_token.strip()
+    if not cleaned:
+        raise RepositoryError(
+            "invite_not_found",
+            "This reviewer invitation link is invalid.",
+            status_code=404,
+            recovery_action="Request a fresh reviewer link from the workspace owner.",
+        )
+
+    digest = hash_token(cleaned)
+    res = await session.execute(
+        select(ReviewerInviteRow).where(ReviewerInviteRow.token_hash == digest).with_for_update()
+    )
+    invite = res.scalar_one_or_none()
+    if invite is None:
+        raise RepositoryError(
+            "invite_not_found",
+            "This reviewer invitation link is invalid.",
+            status_code=404,
+            recovery_action="Verify the full URL or request a fresh reviewer link from the owner.",
+        )
+
+    now = _utcnow()
+    if invite.revoked_at is not None:
+        raise RepositoryError(
+            "invite_revoked",
+            "This reviewer invitation link has been revoked.",
+            status_code=410,
+            recovery_action="Ask the workspace owner for a new invitation link if review is still needed.",
+        )
+    if invite.expires_at <= now:
+        raise RepositoryError(
+            "invite_expired",
+            "This reviewer invitation link has expired.",
+            status_code=410,
+            recovery_action="Ask the workspace owner to generate a new expiring reviewer link.",
+        )
+
+    # Reuse existing reviewer session if already bound to this exact invite
+    if existing_session_token:
+        existing_pair = await get_valid_session(
+            session, existing_session_token, allow_reviewer=True
+        )
+        if existing_pair is not None:
+            existing_sess, existing_prof = existing_pair
+            if existing_prof.invite_id == invite.id:
+                return invite, existing_prof, existing_sess, existing_session_token, True
+
+    if invite.sessions_created >= invite.max_sessions:
+        raise RepositoryError(
+            "invite_session_limit_reached",
+            "This reviewer invitation has reached its maximum number of reviewer sessions.",
+            status_code=429,
+            recovery_action="Ask the workspace owner to issue a new reviewer invitation.",
+        )
+
+    invite.sessions_created += 1
+    suffix = uuid.uuid4().hex[:8]
+    profile = ProfileRow(
+        id=_new_id("rev"),
+        username=f"reviewer-{suffix}",
+        password_hash=hash_password(generate_opaque_token(24)),
+        is_owner=False,
+        invite_id=invite.id,
+    )
+    session.add(profile)
+    await session.flush()
+
+    raw_session_token = generate_opaque_token(32)
+    csrf_token = generate_opaque_token(24)
+    session_expires = min(invite.expires_at, now + timedelta(hours=max(1, int(session_ttl_hours))))
+    sess_row = SessionRow(
+        id=_new_id("sess"),
+        profile_id=profile.id,
+        token_hash=hash_token(raw_session_token),
+        csrf_token=csrf_token,
+        expires_at=session_expires,
+        last_seen_at=now,
+    )
+    session.add(sess_row)
+    session.add(
+        AuditEventRow(
+            profile_id=profile.id,
+            action="reviewer_invite_redeemed",
+            detail_json={
+                "invite_id": invite.id,
+                "session_id": sess_row.id,
+                "session_index": invite.sessions_created,
+            },
+        )
+    )
+    await session.flush()
+    return invite, profile, sess_row, raw_session_token, False
+
+
+async def consume_reviewer_live_run_budget(
+    session: AsyncSession,
+    *,
+    invite_id: str,
+    profile_id: str,
+    reason: str,
+    now: datetime | None = None,
+) -> tuple[int, int]:
+    """Atomically reserve 1 live-run credit from the shared invitation budget."""
+    ts = now or _utcnow()
+    res = await session.execute(
+        update(ReviewerInviteRow)
+        .where(
+            ReviewerInviteRow.id == invite_id,
+            ReviewerInviteRow.revoked_at.is_(None),
+            ReviewerInviteRow.expires_at > ts,
+            ReviewerInviteRow.live_runs_used < ReviewerInviteRow.max_live_runs,
+        )
+        .values(live_runs_used=ReviewerInviteRow.live_runs_used + 1)
+        .returning(ReviewerInviteRow.live_runs_used, ReviewerInviteRow.max_live_runs)
+    )
+    row = res.first()
+    if row is not None:
+        used, max_runs = int(row[0]), int(row[1])
+        session.add(
+            AuditEventRow(
+                profile_id=profile_id,
+                action="reviewer_budget_consumed",
+                detail_json={
+                    "invite_id": invite_id,
+                    "reason": reason,
+                    "live_runs_used": used,
+                    "max_live_runs": max_runs,
+                },
+            )
+        )
+        await session.flush()
+        return used, max_runs
+
+    invite = await session.get(ReviewerInviteRow, invite_id)
+    if invite is None or invite.revoked_at is not None:
+        raise RepositoryError(
+            "invite_revoked",
+            "This reviewer invitation has been revoked.",
+            status_code=401,
+            recovery_action="Ask the workspace owner for a new invitation link.",
+        )
+    if invite.expires_at <= ts:
+        raise RepositoryError(
+            "invite_expired",
+            "This reviewer invitation has expired.",
+            status_code=401,
+            recovery_action="Ask the workspace owner for a new invitation link.",
+        )
+    raise RepositoryError(
+        "reviewer_budget_exceeded",
+        (
+            f"Shared reviewer invitation live-run budget reached "
+            f"({invite.live_runs_used}/{invite.max_live_runs} live runs used)."
+        ),
+        status_code=429,
+        recovery_action=(
+            "Inspect completed runs and supplied live sample briefs, use Offline Demo, "
+            "or ask the workspace owner to issue an invitation with additional budget."
+        ),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -398,6 +715,17 @@ async def create_run_and_enqueue(
             return existing_run, True
 
     now = _utcnow()
+    if mode == "live_research":
+        prof = await session.get(ProfileRow, profile_id)
+        if prof is not None and prof.invite_id is not None:
+            await consume_reviewer_live_run_budget(
+                session,
+                invite_id=prof.invite_id,
+                profile_id=profile_id,
+                reason="duplicate_run" if parent_run_id else "create_run",
+                now=now,
+            )
+
     run_id = _new_id("run")
     thread_id = _new_id("thr")
     cmd_id = _new_id("cmd")
@@ -666,6 +994,17 @@ async def enqueue_retry(
         )
 
     now = _utcnow()
+    if run.mode == "live_research":
+        prof = await session.get(ProfileRow, profile_id)
+        if prof is not None and prof.invite_id is not None:
+            await consume_reviewer_live_run_budget(
+                session,
+                invite_id=prof.invite_id,
+                profile_id=profile_id,
+                reason="retry_run",
+                now=now,
+            )
+
     cmd_id = _new_id("cmd")
     job_id = _new_id("job")
     run.status = "queued"
@@ -1419,6 +1758,11 @@ async def reapply_post_restore_hygiene(
                 run = await session.get(RunRow, t["entity_id"])
                 if run is not None:
                     await delete_run_completely(session, run.profile_id, run.id)
+                    tombstones_applied += 1
+            elif t.get("entity_type") == "reviewer_invite" and t.get("entity_id"):
+                inv = await session.get(ReviewerInviteRow, t["entity_id"])
+                if inv is not None and inv.revoked_at is None:
+                    await revoke_reviewer_invite(session, inv.id)
                     tombstones_applied += 1
     purge_stats = await purge_expired_data(session, now=now)
     await session.flush()

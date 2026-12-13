@@ -5,6 +5,8 @@ import type {
   AuthStatusResponse,
   BriefComparisonResponse,
   CreateCorrectionRevisionRequest,
+  CreateReviewerInviteRequest,
+  CreateReviewerInviteResponse,
   CreateRunRequest,
   DiagnosticsResponse,
   DraftJDCompareRequest,
@@ -13,12 +15,15 @@ import type {
   EvidencePageResponse,
   ExportPreviewResponse,
   IntegrityCheckResult,
+  LiveSampleDetailResponse,
+  LiveSampleSummary,
   MarketBrief,
   PreferenceSet,
   PreferenceUpdateRequest,
   RenameRunRequest,
   ResumeRunRequest,
   RetryRunRequest,
+  ReviewerInviteItem,
   RevisionSummary,
   RunDetailResponse,
   RunEventPayload,
@@ -73,6 +78,7 @@ export interface LiveProviderConfigInfo {
 
 export interface PublicConfigResponse {
   default_mode: "offline_demo" | "live_research";
+  reviewer_invites_enabled?: boolean;
   supported_markets: { code: string; name: string; default_currency: string }[];
   versions: Record<string, string>;
   retention: { snippet_days: number; run_days: number; pause_hours: number };
@@ -311,4 +317,49 @@ export const scoutApi = {
   resetPreferences: () => apiFetch<PreferenceSet>("/api/v1/preferences", { method: "DELETE" }),
 
   getDiagnostics: () => apiFetch<DiagnosticsResponse>("/api/v1/diagnostics"),
+
+  // Owner-managed hosted reviewer invitations
+  listReviewerInvites: () => apiFetch<ReviewerInviteItem[]>("/api/v1/owner/invites"),
+  createReviewerInvite: (body: CreateReviewerInviteRequest) =>
+    apiFetch<CreateReviewerInviteResponse>("/api/v1/owner/invites", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  revokeReviewerInvite: (inviteId: string) =>
+    apiFetch<ReviewerInviteItem>(
+      `/api/v1/owner/invites/${encodeURIComponent(inviteId)}/revoke`,
+      { method: "POST" }
+    ),
+
+  // Supplied genuine live sample briefs (read-only)
+  listLiveSamples: () => apiFetch<LiveSampleSummary[]>("/api/v1/samples/live"),
+  getLiveSample: (sampleId: string) =>
+    apiFetch<LiveSampleDetailResponse>(`/api/v1/samples/live/${encodeURIComponent(sampleId)}`),
+  getLiveSampleEvidence: (
+    sampleId: string,
+    params: { factId?: string; status?: string; offset?: number; limit?: number }
+  ) => {
+    const qs = new URLSearchParams();
+    if (params.factId) qs.set("fact_id", params.factId);
+    if (params.status) qs.set("status", params.status);
+    if (params.offset !== undefined) qs.set("offset", String(params.offset));
+    if (params.limit !== undefined) qs.set("limit", String(params.limit));
+    return apiFetch<EvidencePageResponse>(
+      `/api/v1/samples/live/${encodeURIComponent(sampleId)}/evidence?${qs.toString()}`
+    );
+  },
+  verifyLiveSampleIntegrity: (sampleId: string) =>
+    apiFetch<IntegrityCheckResult>(
+      `/api/v1/samples/live/${encodeURIComponent(sampleId)}/integrity`
+    ),
+  compareLiveSampleDraftJd: (sampleId: string, body: DraftJDCompareRequest) =>
+    apiFetch<DraftJDComparisonResponse>(
+      `/api/v1/samples/live/${encodeURIComponent(sampleId)}/compare-draft-jd`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      }
+    ),
+  liveSampleExportUrl: (sampleId: string, format: "json" | "markdown" | "pdf") =>
+    `/api/v1/samples/live/${encodeURIComponent(sampleId)}/export?format=${format}`,
 };

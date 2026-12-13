@@ -12,13 +12,20 @@ from scout.api.deps import (
     raise_api_error,
     require_auth,
 )
-from scout.contracts.api import AuthLoginRequest, AuthSetupRequest, AuthStatusResponse
+from scout.contracts.api import (
+    AuthLoginRequest,
+    AuthSetupRequest,
+    AuthStatusResponse,
+    ReviewerInviteBudgetSummary,
+)
 from scout.settings import Settings
 from scout.storage.database import DatabaseManager
+from scout.storage.models import ProfileRow, ReviewerInviteRow
 from scout.storage.repositories import (
     RepositoryError,
     authenticate_user,
     create_session,
+    get_reviewer_invite_by_id,
     get_valid_session,
     has_owner,
     initialize_owner,
@@ -26,6 +33,36 @@ from scout.storage.repositories import (
 )
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
+
+
+def _build_auth_status(
+    *,
+    owner_initialized: bool,
+    profile: ProfileRow,
+    csrf_token: str,
+    invite: ReviewerInviteRow | None = None,
+) -> AuthStatusResponse:
+    is_reviewer = profile.invite_id is not None and not profile.is_owner
+    invite_summary: ReviewerInviteBudgetSummary | None = None
+    if is_reviewer and invite is not None:
+        invite_summary = ReviewerInviteBudgetSummary(
+            invite_id=invite.id,
+            label=invite.label,
+            max_live_runs=invite.max_live_runs,
+            live_runs_used=invite.live_runs_used,
+            remaining_live_runs=max(0, invite.max_live_runs - invite.live_runs_used),
+            expires_at_utc=invite.expires_at,
+        )
+    return AuthStatusResponse(
+        owner_initialized=owner_initialized,
+        authenticated=True,
+        profile_id=profile.id,
+        username=profile.username,
+        csrf_token=csrf_token,
+        role="reviewer" if is_reviewer else "owner",
+        is_owner=bool(profile.is_owner and profile.invite_id is None),
+        reviewer_invite=invite_summary,
+    )
 
 
 def _set_session_cookie(response: Response, raw_token: str, settings: Settings) -> None:
@@ -44,21 +81,32 @@ def _set_session_cookie(response: Response, raw_token: str, settings: Settings) 
 async def auth_status(
     request: Request,
     db: DatabaseManager = Depends(get_app_db),
+    settings: Settings = Depends(get_app_settings),
 ) -> AuthStatusResponse:
     raw_token = request.cookies.get(SESSION_COOKIE_NAME, "")
     async with db.session() as session:
         initialized = await has_owner(session)
-        pair = await get_valid_session(session, raw_token) if raw_token else None
+        pair = (
+            await get_valid_session(
+                session,
+                raw_token,
+                allow_reviewer=settings.scout_reviewer_invites_enabled,
+            )
+            if raw_token
+            else None
+        )
+        invite_row: ReviewerInviteRow | None = None
+        if pair is not None and pair[1].invite_id is not None:
+            invite_row = await get_reviewer_invite_by_id(session, pair[1].invite_id)
         await session.commit()
     if pair is None:
         return AuthStatusResponse(owner_initialized=initialized, authenticated=False)
     sess_row, prof_row = pair
-    return AuthStatusResponse(
+    return _build_auth_status(
         owner_initialized=initialized,
-        authenticated=True,
-        profile_id=prof_row.id,
-        username=prof_row.username,
+        profile=prof_row,
         csrf_token=sess_row.csrf_token,
+        invite=invite_row,
     )
 
 
@@ -96,11 +144,9 @@ async def auth_setup(
             raise
 
     _set_session_cookie(response, raw_token, settings)
-    return AuthStatusResponse(
+    return _build_auth_status(
         owner_initialized=True,
-        authenticated=True,
-        profile_id=profile.id,
-        username=profile.username,
+        profile=profile,
         csrf_token=sess_row.csrf_token,
     )
 
@@ -130,11 +176,9 @@ async def auth_login(
             raise
 
     _set_session_cookie(response, raw_token, settings)
-    return AuthStatusResponse(
+    return _build_auth_status(
         owner_initialized=True,
-        authenticated=True,
-        profile_id=profile.id,
-        username=profile.username,
+        profile=profile,
         csrf_token=sess_row.csrf_token,
     )
 

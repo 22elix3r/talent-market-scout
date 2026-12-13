@@ -16,6 +16,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     UV_LINK_MODE=copy \
     SCOUT_STATIC_DIR=/app/web/out \
+    SCOUT_SAMPLES_DIR=/app/samples \
     LANGCHAIN_TRACING_V2=false
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -27,6 +28,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.6.6 /uv /usr/local/bin/uv
 
 COPY pyproject.toml uv.lock alembic.ini README.md ./
 COPY backend/ ./backend/
+COPY samples/ ./samples/
 RUN uv sync --frozen --no-dev --python 3.12
 
 COPY --from=web-builder /build/web/out ./web/out

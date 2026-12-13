@@ -13,6 +13,7 @@ import { PreferencesPanel } from "@/components/PreferencesPanel";
 import { RequestForm } from "@/components/RequestForm";
 import { ResearchLibrary } from "@/components/ResearchLibrary";
 import { ResearchProgress } from "@/components/ResearchProgress";
+import { ReviewerShowcaseBar } from "@/components/ReviewerShowcaseBar";
 import { type NavTab, TopBar } from "@/components/TopBar";
 import { WorkspaceContextBar } from "@/components/WorkspaceContextBar";
 import {
@@ -24,11 +25,14 @@ import {
 import type {
   AuthStatusResponse,
   CreateRunRequest,
+  LiveSampleDetailResponse,
+  LiveSampleSummary,
   MarketBrief,
   PlanEdit,
   PreferenceSet,
   RunDetailResponse,
   RunEventPayload,
+  RunSummaryResponse,
 } from "@/lib/api-types";
 
 function getRunIdFromUrl(): string | null {
@@ -61,6 +65,13 @@ export default function ScoutWorkspacePage() {
   const [events, setEvents] = useState<RunEventPayload[]>([]);
   const [streamMode, setStreamMode] = useState<"sse" | "polling" | "disconnected">("sse");
   const [draftRequestText, setDraftRequestText] = useState<string>("");
+
+  // Supplied genuine live samples (preloaded immediately for reviewers)
+  const [liveSamples, setLiveSamples] = useState<LiveSampleSummary[]>([]);
+  const [activeSample, setActiveSample] = useState<LiveSampleDetailResponse | null>(null);
+  const [loadingSample, setLoadingSample] = useState(false);
+  const [reviewerComposeMode, setReviewerComposeMode] = useState(false);
+  const [pausedReviewerRun, setPausedReviewerRun] = useState<RunSummaryResponse | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [approving, setApproving] = useState(false);
@@ -141,7 +152,32 @@ export default function ScoutWorkspacePage() {
     []
   );
 
-  // Bootstrap auth, public config, preferences & deep-linked ?run=<id>
+  const refreshAuthBudget = useCallback(async () => {
+    try {
+      const fresh = await scoutApi.getAuthStatus();
+      setAuth(fresh);
+      setCsrfToken(fresh.csrf_token || null);
+    } catch {
+      // ignore transient refresh failure
+    }
+  }, []);
+
+  const loadLiveSample = useCallback(async (sampleId: string) => {
+    setLoadingSample(true);
+    try {
+      const detail = await scoutApi.getLiveSample(sampleId);
+      setActiveSample(detail);
+      setDrawerOpen(false);
+      setSelectedFactId(null);
+    } catch {
+      // fall back cleanly to compose form if sample unavailable
+      setReviewerComposeMode(true);
+    } finally {
+      setLoadingSample(false);
+    }
+  }, []);
+
+  // Bootstrap auth, public config, preferences, live samples & deep-linked ?run=<id>
   useEffect(() => {
     let cancelled = false;
     Promise.all([scoutApi.getAuthStatus(), scoutApi.getConfig()])
@@ -151,17 +187,49 @@ export default function ScoutWorkspacePage() {
         setConfig(cfgRes);
         setCsrfToken(authRes.csrf_token || null);
         if (authRes.authenticated) {
+          const isRev = authRes.role === "reviewer";
           const prefs = await scoutApi.getPreferences().catch(() => null);
           if (!cancelled && prefs) setPreferences(prefs);
+
           const urlRunId = getRunIdFromUrl();
           if (!cancelled && urlRunId) {
             await loadRun(urlRunId);
+          }
+
+          if (isRev) {
+            const [samplesRes, runsRes] = await Promise.all([
+              scoutApi.listLiveSamples().catch(() => [] as LiveSampleSummary[]),
+              scoutApi.listRuns({ limit: 5 }).catch(() => null),
+            ]);
+            if (cancelled) return;
+            setLiveSamples(samplesRes);
+            if (runsRes) {
+              const resumable =
+                runsRes.items.find(
+                  (r) =>
+                    r.status === "awaiting_answers" ||
+                    r.status === "awaiting_approval" ||
+                    r.status === "running" ||
+                    r.status === "queued"
+                ) ?? null;
+              setPausedReviewerRun(resumable);
+            }
+            if (samplesRes.length > 0) {
+              const firstDetail = await scoutApi
+                .getLiveSample(samplesRes[0].sample_id)
+                .catch(() => null);
+              if (!cancelled && firstDetail) {
+                setActiveSample(firstDetail);
+              }
+            } else {
+              setReviewerComposeMode(true);
+            }
           }
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setAuth({ owner_initialized: true, authenticated: false });
+          setAuth({ owner_initialized: auth?.owner_initialized ?? true, authenticated: false });
         }
       });
     return () => {
@@ -261,9 +329,13 @@ export default function ScoutWorkspacePage() {
     briefRequestSeqRef.current += 1;
     await scoutApi.logout().catch(() => {});
     setCsrfToken(null);
-    setAuth({ owner_initialized: true, authenticated: false });
+    setAuth({ owner_initialized: auth?.owner_initialized ?? true, authenticated: false });
     setActiveRun(null);
     setActiveBrief(null);
+    setActiveSample(null);
+    setLiveSamples([]);
+    setPausedReviewerRun(null);
+    setReviewerComposeMode(false);
     setSelectedRevision(1);
     setDrawerOpen(false);
     setExportModalOpen(false);
@@ -287,6 +359,10 @@ export default function ScoutWorkspacePage() {
       setEvents(detail.progress_events || []);
       setRunIdInUrl(detail.run_id);
       setActiveTab("workspace");
+      setPausedReviewerRun(null);
+      if (auth?.role === "reviewer") {
+        void refreshAuthBudget();
+      }
     } catch (err) {
       if (reqSeq !== briefRequestSeqRef.current) return;
       setWorkspaceError(
@@ -377,6 +453,9 @@ export default function ScoutWorkspacePage() {
       if (reqSeq !== briefRequestSeqRef.current) return;
       setActiveRun(updated);
       setEvents(updated.progress_events || []);
+      if (auth?.role === "reviewer") {
+        void refreshAuthBudget();
+      }
     } catch (err) {
       if (reqSeq !== briefRequestSeqRef.current) return;
       setWorkspaceError(err instanceof ScoutApiError ? err.message : "Retry failed.");
@@ -502,9 +581,11 @@ export default function ScoutWorkspacePage() {
     }, 0);
   }
 
-  function handleNewSearch(preserveText = false) {
+  function handleNewSearch(preserveText = false, prefillText?: string) {
     briefRequestSeqRef.current += 1;
-    if (preserveText && activeRun) {
+    if (prefillText !== undefined) {
+      setDraftRequestText(prefillText);
+    } else if (preserveText && activeRun) {
       setDraftRequestText(activeRun.request_text);
     } else {
       setDraftRequestText("");
@@ -519,6 +600,7 @@ export default function ScoutWorkspacePage() {
     setSelectedFactId(null);
     setWorkspaceError(null);
     setRunIdInUrl(null);
+    setReviewerComposeMode(true);
     setActiveTab("workspace");
   }
 
@@ -545,7 +627,9 @@ export default function ScoutWorkspacePage() {
     );
   }
 
-  const activeMode = activeRun?.mode || config?.default_mode || "offline_demo";
+  const isReviewer = auth.role === "reviewer";
+  const activeMode =
+    activeRun?.mode || (isReviewer ? "live_research" : config?.default_mode || "offline_demo");
   // Only treat activeBrief as synchronized when it belongs to activeRun
   const syncedBrief =
     activeRun && activeBrief && activeBrief.metadata.run_id === activeRun.run_id
@@ -555,6 +639,8 @@ export default function ScoutWorkspacePage() {
   const synchronizedRevision = syncedBrief
     ? syncedBrief.metadata.revision_number
     : selectedRevision;
+  const showingReviewerSample =
+    isReviewer && !activeRun && !reviewerComposeMode && activeSample !== null;
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -564,6 +650,8 @@ export default function ScoutWorkspacePage() {
           onSelectTab={(tab) => setActiveTab(tab)}
           activeMode={activeMode}
           username={auth.username || "owner"}
+          isReviewer={isReviewer}
+          reviewerInvite={auth.reviewer_invite ?? null}
           onLogout={() => void handleLogout()}
         />
 
@@ -590,12 +678,53 @@ export default function ScoutWorkspacePage() {
         {activeTab === "workspace" && (
           <div className="flex flex-col lg:flex-row items-start gap-6">
             <div className="flex-1 min-w-0 w-full">
+              {/* Reviewer Landing: Immediate completed live brief + clear action to start fresh live run */}
+              {showingReviewerSample && activeSample && (
+                <>
+                  <ReviewerShowcaseBar
+                    samples={liveSamples}
+                    selectedSampleId={activeSample.sample_id}
+                    loadingSample={loadingSample}
+                    reviewerInvite={auth.reviewer_invite ?? null}
+                    pausedRun={pausedReviewerRun}
+                    onSelectSample={(sid) => void loadLiveSample(sid)}
+                    onStartFeaturedRun={() => handleNewSearch(false, "Engineer, Texas")}
+                    onStartCustomRun={() => handleNewSearch(false, "")}
+                    onResumePausedRun={(rid) => {
+                      setReviewerComposeMode(false);
+                      void loadRun(rid);
+                    }}
+                  />
+                  <BriefView
+                    run={null}
+                    brief={activeSample.brief}
+                    selectedRevision={activeSample.brief.metadata.revision_number}
+                    selectedFactId={drawerOpen ? selectedFactId : null}
+                    drawerOpen={drawerOpen}
+                    sampleId={activeSample.sample_id}
+                    onInspectFact={handleInspectFact}
+                    onOpenAllEvidence={handleOpenAllEvidence}
+                  />
+                </>
+              )}
+
               {/* State 1: Request Form */}
-              {!activeRun && (
+              {!activeRun && !showingReviewerSample && (
                 <RequestForm
                   config={config}
                   preferences={preferences}
                   initialRequestText={draftRequestText}
+                  defaultMode={isReviewer ? "live_research" : "offline_demo"}
+                  isReviewer={isReviewer}
+                  reviewerInvite={auth.reviewer_invite ?? null}
+                  onBackToSample={
+                    isReviewer && activeSample
+                      ? () => {
+                          setReviewerComposeMode(false);
+                          setWorkspaceError(null);
+                        }
+                      : undefined
+                  }
                   submitting={submitting}
                   error={workspaceError}
                   onSubmit={(p) => void handleCreateRun(p)}
@@ -655,7 +784,7 @@ export default function ScoutWorkspacePage() {
               )}
             </div>
 
-            {/* Signature Interaction: Evidence Drawer */}
+            {/* Signature Interaction: Evidence Drawer (for active run OR supplied live sample) */}
             {activeRun && syncedBrief && (
               <EvidenceDrawer
                 runId={activeRun.run_id}
@@ -665,6 +794,18 @@ export default function ScoutWorkspacePage() {
                 open={drawerOpen}
                 onClose={handleCloseDrawer}
                 onRevisionCreated={(newBrief) => void handleRevisionCreated(newBrief)}
+              />
+            )}
+            {showingReviewerSample && activeSample && (
+              <EvidenceDrawer
+                runId={activeSample.brief.metadata.run_id}
+                revisionNumber={activeSample.brief.metadata.revision_number}
+                currency={activeSample.brief.compensation.currency}
+                factId={selectedFactId}
+                open={drawerOpen}
+                sampleId={activeSample.sample_id}
+                onClose={handleCloseDrawer}
+                onRevisionCreated={() => {}}
               />
             )}
           </div>
@@ -691,14 +832,14 @@ export default function ScoutWorkspacePage() {
 
         {activeTab === "compare" && <CompareBriefs />}
 
-        {activeTab === "preferences" && (
+        {activeTab === "preferences" && !isReviewer && (
           <PreferencesPanel
             preferences={preferences}
             onUpdated={(updated) => setPreferences(updated)}
           />
         )}
 
-        {activeTab === "diagnostics" && <DiagnosticsPanel />}
+        {activeTab === "diagnostics" && !isReviewer && <DiagnosticsPanel />}
       </main>
 
       {activeRun && syncedBrief && (

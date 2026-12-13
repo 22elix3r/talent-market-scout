@@ -4,7 +4,7 @@
 
 **A production-quality local human-in-the-loop LangGraph agent that turns a hiring request into an evidence-backed talent market brief for customer success managers.**
 
-> **Quick links:** [One-Page Write-Up](docs/write-up.md) · [System Architecture](docs/architecture.md) · [Analytical Methodology](docs/methodology.md) · [Local Operator Guide](docs/operations.md) · [Offline Evaluation Report](evals/results/offline_eval_latest.md) · [Clear Sample](samples/clear/brief.md) · [Ambiguous Sample](samples/ambiguous/brief.md)
+> **Quick links:** [One-Page Write-Up](docs/write-up.md) · [System Architecture](docs/architecture.md) · [Analytical Methodology](docs/methodology.md) · [Operator & Hosted Reviewer Guide](docs/operations.md) · [Offline Evaluation Report](evals/results/offline_eval_latest.md) · **[Live Sample — Clear (Adzuna)](samples/live/clear/brief.md)** · **[Live Sample — Ambiguous Pause/Resume (Headcount Labs)](samples/live/ambiguous/brief.md)** · [Offline Demo Samples](samples/clear/brief.md)
 
 ---
 
@@ -39,6 +39,51 @@ Every recruiting campaign begins with the same client questions: *What title sho
 - **Pre-export independent evidence integrity gate (`verify_brief_integrity`):** Before any JSON, Markdown, or PDF export is generated (and live in the **Execution Trace & Integrity Inspector**), pure Python independently re-derives `N`, `D`, `P`, `P25`/`Median`/`P75`, canonical skill counts, sample reconciliation, and fact-ID links directly from `brief.evidence.postings`, blocking export with HTTP `409` if any discrepancy is found.
 - **Client Draft Job Ad Comparator:** Benchmark any client's draft JD against the completed brief (`POST /api/v1/runs/{id}/revisions/{rev}/compare-draft-jd`) for title alignment, pay competitiveness, canonical skill gaps, and an evidence-cited rewrite checklist.
 - **One validated brief → UI, JSON, Markdown, and print-ready PDF:** All outputs render deterministically from one strictly validated Pydantic v2 `MarketBrief` (`extra="forbid"`), with audience-specific projections (`Full Assessment Brief` vs. approval-gated, redacted `Client Handoff`).
+
+---
+
+## Genuine Live Sample Runs (Real LLM + Real Jobs APIs)
+
+Two sanitized, independently integrity-verified live sample runs are committed under `samples/live/` alongside the deterministic Offline Demo fixtures (`samples/clear/`, `samples/ambiguous/`). Credentials, raw HTTP payloads, and employer-owned raw job description excerpts are excluded while preserving every computed metric, pay/skill breakdown, Q&A transcript, attribution, and listing URL.
+
+| Sample | Request & Workflow | Live Provider & Date | Observed Outcome | Artifacts |
+|---|---|---|---|---|
+| **Clear Live Run** | `Data Analyst, Bangalore` → `Bengaluru, India` (`INR`, zero clarification pause) | **Adzuna Jobs API** + `gemini-3.5-flash-lite` (`2026-12-13 UTC`) | 41 relevant ads across 35 employers; 5 explicit pay disclosures (4 comparable annual INR — band withheld honestly below the `<5` threshold); 12 skills; 5/5 integrity checks passed | [`brief.md`](samples/live/clear/brief.md) · [`brief.json`](samples/live/clear/brief.json) · [`request.json`](samples/live/clear/request.json) · [`qa.json`](samples/live/clear/qa.json) |
+| **Ambiguous Live Run (HITL Pause/Resume)** | `Engineer, Texas` → LangGraph `interrupt()` clarification (`Software engineering`, `Austin`) → same-thread resume → `Software Engineer — Austin, Texas, US` (`USD`) | **Headcount Labs Jobs API** (ODbL 1.0) + `gemini-3.5-flash-lite` (`2026-12-13 UTC`) | 45 relevant ads across 19 employers (Apple concentration flagged); 18 explicit pay disclosures, 17 comparable annual USD (`P25 $150,800 · Median $202,482 · P75 $241,750`); 12 skills; 5/5 integrity checks passed | [`brief.md`](samples/live/ambiguous/brief.md) · [`brief.json`](samples/live/ambiguous/brief.json) · [`request.json`](samples/live/ambiguous/request.json) · [`qa.json`](samples/live/ambiguous/qa.json) |
+
+Verify either live sample independently at any time:
+
+```bash
+uv run scout verify samples/live/clear/brief.json
+uv run scout verify samples/live/ambiguous/brief.json
+```
+
+---
+
+## Hosted One-Click Reviewer Link (Optional)
+
+When hosting Talent Market Scout behind a TLS-terminating reverse proxy for recruiting-team review, the workspace owner can issue an **expiring, revocable, budget-capped reviewer invitation** while keeping the local owner password flow and worker-side API key boundary completely intact:
+
+1. **Enable hosted HTTPS settings in `.env` (API container receives zero provider API keys):**
+   ```dotenv
+   SCOUT_PUBLIC_BASE_URL=https://scout.example.com
+   SCOUT_ALLOWED_HOSTS=scout.example.com,127.0.0.1,localhost
+   SCOUT_COOKIE_SECURE=true
+   SCOUT_REVIEWER_INVITES_ENABLED=true
+   SCOUT_REVIEWER_DEFAULT_MAX_LIVE_RUNS=8
+   SCOUT_REVIEWER_DEFAULT_TTL_HOURS=168
+   ```
+   Terminate TLS in front of `127.0.0.1:8000` (e.g., Caddy, Nginx, Fly, Render) and restart with `docker compose up -d --build api worker`.
+2. **Generate or revoke an invitation link** via the owner **Diagnostics** tab or CLI:
+   ```bash
+   docker compose exec -T api uv run --no-sync scout reviewer create \
+     --label "Recruiting team review" --max-live-runs 8 --ttl-hours 168
+   docker compose exec -T api uv run --no-sync scout reviewer list
+   docker compose exec -T api uv run --no-sync scout reviewer revoke inv_<id>
+   ```
+3. **What recruiters experience:** Opening `https://scout.example.com/r/<token>` exchanges the token server-side for an isolated, HTTP-only `Secure` reviewer session cookie and redirects (`303 See Other`) to `/` so the invite token never stays in browser URLs or history. Reviewers land directly in a scoped Live Research workspace with immediate access to the completed live briefs, a featured **"Engineer, Texas"** live clarification demo, and custom role/location searches—with server-enforced profile isolation, shared live-run budget caps across retries and separate sessions, and zero access to owner runs, diagnostics, or invite administration.
+
+See [Operator & Hosted Reviewer Guide](docs/operations.md) for reverse-proxy details and revocation runbooks.
 
 ---
 
@@ -232,7 +277,8 @@ backend/scout/
   storage/, worker/                     # SQLAlchemy + Alembic, AsyncPostgresSaver/Store, SKIP LOCKED worker
 web/                                    # Next.js 15 + React 19 + TypeScript static export workspace
 evals/                                  # 120 intent, 320 posting & 18 compensation frozen eval datasets + runner
-samples/{clear,ambiguous}/              # Reproducible sample briefs (request, qa, brief.json, brief.md)
+samples/{clear,ambiguous}/              # Deterministic Offline Demo sample briefs
+samples/live/{clear,ambiguous}/         # Genuine live API sample briefs (Adzuna & Headcount Labs)
 tests/{unit,integration,browser,perf}/  # Complete automated verification suites
 scripts/                                # setup, doctor, verify, eval_live, encrypted backup & restore-check
 docs/                                   # write-up.md, architecture.md, methodology.md, operations.md, openapi.json, assets/
@@ -242,7 +288,7 @@ docs/                                   # write-up.md, architecture.md, methodol
 
 ## Known Limitations & Design Trade-offs
 
-- **Sample runs in `samples/`:** Generated in `offline_demo` mode using deterministic synthetic fixtures because live API keys are intentionally kept out of the repository and CI environment; regenerate against live APIs anytime with `uv run scout samples --mode live_research` after configuring `.env`.
+- **Public sample redaction:** Both live samples in `samples/live/` are generated from real Gemini + real Adzuna / Headcount Labs API calls, with employer-owned raw description excerpts (`snippet_excerpt`) and credential-bearing query params omitted for public-repository hygiene; deterministic fixture samples remain under `samples/clear/` and `samples/ambiguous/`.
 - **Snippet-only skills:** Adzuna search returns truncated snippets rather than full job descriptions, so skill counts are a conservative lower bound and capped at `Medium` confidence.
-- **Demand vs. candidate supply:** Job postings measure observable employer hiring activity, not candidate availability or time-to-fill; hiring outlook labels are explicitly anchored to trailing 30-day employer competition.
-- **Single-workstation trust model:** Designed for local loopback operation (`127.0.0.1:8000`) with single-owner authentication; enterprise SSO, multi-node scheduling, and public internet ingress are intentionally out of scope.
+- **Demand vs. candidate supply:** Job postings measure observable employer hiring activity, not candidate availability or time-to-fill; hiring outlook labels are explicitly anchored to trailing 30-day employer hiring demand and competition.
+- **Workstation + optional hosted reviewer trust model:** Defaults to local loopback operation (`127.0.0.1:8000`) with single-owner Argon2id authentication; optional hosted reviewer links (`SCOUT_REVIEWER_INVITES_ENABLED=true`) add expiring, revocable, budget-capped recruiter sessions behind a TLS reverse proxy without introducing multi-tenant enterprise SSO or multi-node scheduling.

@@ -16,12 +16,14 @@ interface ExecutionTracePanelProps {
   runId: string;
   revisionNumber: number;
   brief: MarketBrief;
+  sampleId?: string | null;
 }
 
 export function ExecutionTracePanel({
   runId,
   revisionNumber,
   brief,
+  sampleId = null,
 }: ExecutionTracePanelProps) {
   const [expanded, setExpanded] = useState(false);
   const [integrity, setIntegrity] = useState<IntegrityCheckResult | null>(null);
@@ -29,8 +31,10 @@ export function ExecutionTracePanel({
   useEffect(() => {
     let cancelled = false;
     setIntegrity(null);
-    scoutApi
-      .verifyIntegrity(runId, revisionNumber)
+    const req = sampleId
+      ? scoutApi.verifyLiveSampleIntegrity(sampleId)
+      : scoutApi.verifyIntegrity(runId, revisionNumber);
+    req
       .then((res) => {
         if (!cancelled) setIntegrity(res);
       })
@@ -40,7 +44,7 @@ export function ExecutionTracePanel({
     return () => {
       cancelled = true;
     };
-  }, [runId, revisionNumber]);
+  }, [runId, revisionNumber, sampleId]);
 
   const rn = brief.run_notes;
   const trace = rn.execution_trace || [];

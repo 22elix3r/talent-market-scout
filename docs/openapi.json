@@ -250,6 +250,428 @@
         }
       }
     },
+    "/api/v1/owner/invites": {
+      "get": {
+        "tags": [
+          "owner"
+        ],
+        "summary": "Owner List Invites",
+        "operationId": "owner_list_invites_api_v1_owner_invites_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReviewerInviteItem"
+                  },
+                  "type": "array",
+                  "title": "Response Owner List Invites Api V1 Owner Invites Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "owner"
+        ],
+        "summary": "Owner Create Invite",
+        "operationId": "owner_create_invite_api_v1_owner_invites_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReviewerInviteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateReviewerInviteResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/owner/invites/{invite_id}/revoke": {
+      "post": {
+        "tags": [
+          "owner"
+        ],
+        "summary": "Owner Revoke Invite",
+        "operationId": "owner_revoke_invite_api_v1_owner_invites__invite_id__revoke_post",
+        "parameters": [
+          {
+            "name": "invite_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Invite Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewerInviteItem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/samples/live": {
+      "get": {
+        "tags": [
+          "samples"
+        ],
+        "summary": "Api List Live Samples",
+        "description": "Return metadata summaries for supplied genuine live sample briefs.",
+        "operationId": "api_list_live_samples_api_v1_samples_live_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LiveSampleSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Api List Live Samples Api V1 Samples Live Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/samples/live/{sample_id}": {
+      "get": {
+        "tags": [
+          "samples"
+        ],
+        "summary": "Api Get Live Sample",
+        "operationId": "api_get_live_sample_api_v1_samples_live__sample_id__get",
+        "parameters": [
+          {
+            "name": "sample_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sample Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveSampleDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/samples/live/{sample_id}/evidence": {
+      "get": {
+        "tags": [
+          "samples"
+        ],
+        "summary": "Api Get Live Sample Evidence",
+        "operationId": "api_get_live_sample_evidence_api_v1_samples_live__sample_id__evidence_get",
+        "parameters": [
+          {
+            "name": "sample_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sample Id"
+            }
+          },
+          {
+            "name": "fact_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fact Id"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "included",
+                "excluded",
+                "uncertain",
+                "duplicate",
+                "unprocessed"
+              ],
+              "type": "string",
+              "default": "all",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidencePageResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/samples/live/{sample_id}/integrity": {
+      "get": {
+        "tags": [
+          "samples"
+        ],
+        "summary": "Api Get Live Sample Integrity",
+        "operationId": "api_get_live_sample_integrity_api_v1_samples_live__sample_id__integrity_get",
+        "parameters": [
+          {
+            "name": "sample_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sample Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrityCheckResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/samples/live/{sample_id}/compare-draft-jd": {
+      "post": {
+        "tags": [
+          "samples"
+        ],
+        "summary": "Api Compare Live Sample Draft Jd",
+        "operationId": "api_compare_live_sample_draft_jd_api_v1_samples_live__sample_id__compare_draft_jd_post",
+        "parameters": [
+          {
+            "name": "sample_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sample Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftJDCompareRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftJDComparisonResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/samples/live/{sample_id}/export": {
+      "get": {
+        "tags": [
+          "samples"
+        ],
+        "summary": "Api Export Live Sample",
+        "operationId": "api_export_live_sample_api_v1_samples_live__sample_id__export_get",
+        "parameters": [
+          {
+            "name": "sample_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sample Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "json",
+                "markdown",
+                "pdf"
+              ],
+              "type": "string",
+              "default": "markdown",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/runs": {
       "post": {
         "tags": [
@@ -1742,6 +2164,36 @@
               }
             ],
             "title": "Csrf Token"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "owner",
+                  "reviewer"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "is_owner": {
+            "type": "boolean",
+            "title": "Is Owner",
+            "default": false
+          },
+          "reviewer_invite": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewerInviteBudgetSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -1751,7 +2203,7 @@
           "authenticated"
         ],
         "title": "AuthStatusResponse",
-        "description": "Current local authentication & owner setup state."
+        "description": "Current authentication, owner setup state, and optional reviewer invitation summary."
       },
       "BriefComparisonResponse": {
         "properties": {
@@ -2676,6 +3128,66 @@
         ],
         "title": "CreateCorrectionRevisionRequest",
         "description": "Recompute a new immutable brief revision from anchored human corrections."
+      },
+      "CreateReviewerInviteRequest": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Label",
+            "default": "Recruiter review"
+          },
+          "max_live_runs": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Max Live Runs",
+            "default": 8
+          },
+          "ttl_hours": {
+            "type": "integer",
+            "maximum": 720.0,
+            "minimum": 1.0,
+            "title": "Ttl Hours",
+            "default": 168
+          },
+          "max_sessions": {
+            "type": "integer",
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Max Sessions",
+            "default": 25
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CreateReviewerInviteRequest",
+        "description": "Owner request to generate an expiring, budgeted reviewer invitation link."
+      },
+      "CreateReviewerInviteResponse": {
+        "properties": {
+          "invite": {
+            "$ref": "#/components/schemas/ReviewerInviteItem"
+          },
+          "invite_url": {
+            "type": "string",
+            "title": "Invite Url"
+          },
+          "reviewer_invites_enabled": {
+            "type": "boolean",
+            "title": "Reviewer Invites Enabled"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "invite",
+          "invite_url",
+          "reviewer_invites_enabled"
+        ],
+        "title": "CreateReviewerInviteResponse",
+        "description": "One-time response carrying the shareable reviewer link immediately after creation."
       },
       "CreateRunRequest": {
         "properties": {
@@ -4103,6 +4615,145 @@
         "title": "IntegrityCheckResult",
         "description": "Pre-export independent verification proving every headline metric matches stored evidence."
       },
+      "LiveSampleDetailResponse": {
+        "properties": {
+          "sample_id": {
+            "type": "string",
+            "title": "Sample Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "request": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Request"
+          },
+          "qa": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Qa"
+          },
+          "brief": {
+            "$ref": "#/components/schemas/MarketBrief"
+          },
+          "integrity": {
+            "$ref": "#/components/schemas/IntegrityCheckResult"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sample_id",
+          "label",
+          "request",
+          "qa",
+          "brief",
+          "integrity"
+        ],
+        "title": "LiveSampleDetailResponse",
+        "description": "Read-only genuine live sample brief with verified integrity report."
+      },
+      "LiveSampleSummary": {
+        "properties": {
+          "sample_id": {
+            "type": "string",
+            "title": "Sample Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "request_text": {
+            "type": "string",
+            "title": "Request Text"
+          },
+          "effective_role": {
+            "type": "string",
+            "title": "Effective Role"
+          },
+          "normalized_location": {
+            "type": "string",
+            "title": "Normalized Location"
+          },
+          "country_code": {
+            "type": "string",
+            "title": "Country Code"
+          },
+          "live_provider": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "adzuna",
+                  "headcount_labs"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Provider"
+          },
+          "source_name": {
+            "type": "string",
+            "title": "Source Name"
+          },
+          "collected_at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Collected At Utc"
+          },
+          "relevant_count": {
+            "type": "integer",
+            "title": "Relevant Count"
+          },
+          "comparable_pay_count": {
+            "type": "integer",
+            "title": "Comparable Pay Count"
+          },
+          "hiring_outlook": {
+            "type": "string",
+            "title": "Hiring Outlook"
+          },
+          "qa_count": {
+            "type": "integer",
+            "title": "Qa Count"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sample_id",
+          "label",
+          "title",
+          "request_text",
+          "effective_role",
+          "normalized_location",
+          "country_code",
+          "source_name",
+          "collected_at_utc",
+          "relevant_count",
+          "comparable_pay_count",
+          "hiring_outlook",
+          "qa_count",
+          "summary"
+        ],
+        "title": "LiveSampleSummary",
+        "description": "Metadata summary for a bundled genuine live sample brief."
+      },
       "MarketBrief": {
         "properties": {
           "status": {
@@ -4615,6 +5266,126 @@
         ],
         "title": "RetryRunRequest",
         "description": "Retry a failed/retryable run after confirming potential additional cost."
+      },
+      "ReviewerInviteBudgetSummary": {
+        "properties": {
+          "invite_id": {
+            "type": "string",
+            "title": "Invite Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "max_live_runs": {
+            "type": "integer",
+            "title": "Max Live Runs"
+          },
+          "live_runs_used": {
+            "type": "integer",
+            "title": "Live Runs Used"
+          },
+          "remaining_live_runs": {
+            "type": "integer",
+            "title": "Remaining Live Runs"
+          },
+          "expires_at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At Utc"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "invite_id",
+          "label",
+          "max_live_runs",
+          "live_runs_used",
+          "remaining_live_runs",
+          "expires_at_utc"
+        ],
+        "title": "ReviewerInviteBudgetSummary",
+        "description": "Scoped reviewer invitation budget and expiry returned to an active reviewer session."
+      },
+      "ReviewerInviteItem": {
+        "properties": {
+          "invite_id": {
+            "type": "string",
+            "title": "Invite Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "expired",
+              "revoked"
+            ],
+            "title": "Status"
+          },
+          "max_live_runs": {
+            "type": "integer",
+            "title": "Max Live Runs"
+          },
+          "live_runs_used": {
+            "type": "integer",
+            "title": "Live Runs Used"
+          },
+          "remaining_live_runs": {
+            "type": "integer",
+            "title": "Remaining Live Runs"
+          },
+          "max_sessions": {
+            "type": "integer",
+            "title": "Max Sessions"
+          },
+          "sessions_created": {
+            "type": "integer",
+            "title": "Sessions Created"
+          },
+          "created_at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At Utc"
+          },
+          "expires_at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At Utc"
+          },
+          "revoked_at_utc": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At Utc"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "invite_id",
+          "label",
+          "status",
+          "max_live_runs",
+          "live_runs_used",
+          "remaining_live_runs",
+          "max_sessions",
+          "sessions_created",
+          "created_at_utc",
+          "expires_at_utc"
+        ],
+        "title": "ReviewerInviteItem",
+        "description": "Sanitized invitation record visible to the workspace owner (never exposes raw token)."
       },
       "RevisionSummary": {
         "properties": {

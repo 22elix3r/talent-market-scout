@@ -9,6 +9,8 @@ import {
   Sliders,
 } from "lucide-react";
 
+import type { ReviewerInviteBudgetSummary } from "@/lib/api-types";
+
 export type NavTab = "workspace" | "library" | "compare" | "preferences" | "diagnostics";
 
 interface TopBarProps {
@@ -16,6 +18,8 @@ interface TopBarProps {
   onSelectTab: (tab: NavTab) => void;
   activeMode: "offline_demo" | "live_research";
   username: string;
+  isReviewer?: boolean;
+  reviewerInvite?: ReviewerInviteBudgetSummary | null;
   onLogout: () => void;
 }
 
@@ -42,8 +46,14 @@ export function TopBar({
   onSelectTab,
   activeMode,
   username,
+  isReviewer = false,
+  reviewerInvite = null,
   onLogout,
 }: TopBarProps) {
+  const visibleNavItems = isReviewer
+    ? NAV_ITEMS.filter((item) => item.id !== "diagnostics" && item.id !== "preferences")
+    : NAV_ITEMS;
+
   return (
     <header className="no-print bg-[var(--surface)] border-b border-[var(--hairline)]">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-0">
@@ -82,7 +92,7 @@ export function TopBar({
           aria-label="Primary workspace navigation"
           className="order-3 lg:order-2 w-full lg:w-auto flex items-center gap-1 overflow-x-auto border-t border-[var(--hairline)] lg:border-t-0 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0"
         >
-          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+          {visibleNavItems.map(({ id, label, icon: Icon }) => {
             const selected = activeTab === id;
             return (
               <button
@@ -117,14 +127,29 @@ export function TopBar({
 
         {/* User profile & sign out (matching Joveo MOJO header utility cluster) */}
         <div className="order-2 lg:order-3 h-14 flex items-center gap-3 text-xs">
+          {isReviewer && reviewerInvite && (
+            <span
+              data-testid="reviewer-budget-pill"
+              className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-medium text-[var(--accent)] tabular-nums"
+              title={`Shared live-run budget for "${reviewerInvite.label}"`}
+            >
+              <span>Reviewer</span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {reviewerInvite.remaining_live_runs}/{reviewerInvite.max_live_runs} live runs left
+              </span>
+            </span>
+          )}
           <div className="hidden sm:flex items-center gap-2">
             <span
               className="w-7 h-7 rounded-full bg-[var(--ink)] text-white flex items-center justify-center font-medium text-xs tracking-normal"
               aria-hidden="true"
             >
-              {userInitials(username)}
+              {isReviewer ? "RV" : userInitials(username)}
             </span>
-            <span className="text-[var(--ink-secondary)]">{username}</span>
+            <span className="text-[var(--ink-secondary)]">
+              {isReviewer ? "Reviewer" : username}
+            </span>
           </div>
           <button
             type="button"
@@ -132,7 +157,7 @@ export function TopBar({
             className="inline-flex items-center gap-1.5 h-8 rounded-lg px-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] active:scale-[0.98] transition-[background-color,color,transform] duration-150 cursor-pointer"
           >
             <LogOut className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
-            <span>Sign out</span>
+            <span>{isReviewer ? "End session" : "Sign out"}</span>
           </button>
         </div>
       </div>

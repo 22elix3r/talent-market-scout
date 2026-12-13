@@ -15,11 +15,12 @@ import {
 } from "@/lib/format";
 
 interface BriefViewProps {
-  run: RunDetailResponse;
+  run: RunDetailResponse | null;
   brief: MarketBrief;
   selectedRevision: number;
   selectedFactId: string | null;
   drawerOpen: boolean;
+  sampleId?: string | null;
   onInspectFact: (factId: string, triggerEl?: HTMLElement | null) => void;
   onOpenAllEvidence: (triggerEl?: HTMLElement | null) => void;
 }
@@ -39,6 +40,7 @@ export function BriefView({
   selectedRevision,
   selectedFactId,
   drawerOpen,
+  sampleId = null,
   onInspectFact,
   onOpenAllEvidence,
 }: BriefViewProps) {
@@ -47,8 +49,9 @@ export function BriefView({
   const skills = brief.skills;
   const rec = brief.recommendations;
   const rn = brief.run_notes;
-  const revisions: RevisionSummary[] = run.revisions || [];
+  const revisions: RevisionSummary[] = run?.revisions || [];
   const activeRevMeta = revisions.find((r) => r.revision_number === selectedRevision);
+  const resolvedRunId = run?.run_id || brief.metadata.run_id;
 
   // Compute pay bar positions safely
   const hasPayChart =
@@ -711,17 +714,19 @@ export function BriefView({
         {/* Client Draft Job Ad Comparator */}
         <DraftJDComparator
           sectionId="brief-draft-jd"
-          runId={run.run_id}
+          runId={resolvedRunId}
           revisionNumber={selectedRevision}
           brief={brief}
+          sampleId={sampleId}
           onInspectFact={onInspectFact}
         />
 
         {/* LangGraph Execution Trace & Independent Pre-Export Integrity Audit */}
         <ExecutionTracePanel
-          runId={run.run_id}
+          runId={resolvedRunId}
           revisionNumber={selectedRevision}
           brief={brief}
+          sampleId={sampleId}
         />
 
         {/* Run Notes, Q&A, Reconciliation, Assumptions & Attribution */}

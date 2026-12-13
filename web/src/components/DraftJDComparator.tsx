@@ -19,6 +19,7 @@ interface DraftJDComparatorProps {
   runId: string;
   revisionNumber: number;
   brief: MarketBrief;
+  sampleId?: string | null;
   onInspectFact: (factId: string, triggerEl?: HTMLElement | null) => void;
 }
 
@@ -106,6 +107,7 @@ export function DraftJDComparator({
   runId,
   revisionNumber,
   brief,
+  sampleId = null,
   onInspectFact,
 }: DraftJDComparatorProps) {
   const [expanded, setExpanded] = useState(false);
@@ -192,14 +194,17 @@ export function DraftJDComparator({
     setError(null);
     setStaleNotice(null);
     try {
-      const res = await scoutApi.compareDraftJd(reqRunId, reqRev, {
+      const payload = {
         draft_title: draftTitle.trim(),
         draft_text: draftText.trim(),
         offered_pay_min: payMin ? Number(payMin) : null,
         offered_pay_max: payMax ? Number(payMax) : null,
         offered_currency: payMin || payMax ? currency : null,
         offered_period: period,
-      });
+      };
+      const res = sampleId
+        ? await scoutApi.compareLiveSampleDraftJd(sampleId, payload)
+        : await scoutApi.compareDraftJd(reqRunId, reqRev, payload);
       if (
         reqSeq !== requestSeqRef.current ||
         scopeRef.current.runId !== reqRunId ||

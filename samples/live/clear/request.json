@@ -1,0 +1,11 @@
+{
+  "request_text": "Data Analyst, Bangalore",
+  "seniority": "any",
+  "work_mode": "any",
+  "currency": null,
+  "mode": "live_research",
+  "live_provider": "adzuna",
+  "source_name": "Adzuna Jobs API",
+  "collected_at_utc": "2026-12-13T19:58:48.156301+00:00",
+  "llm_model_id": "gemini-3.5-flash-lite"
+}

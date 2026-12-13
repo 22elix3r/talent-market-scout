@@ -5,10 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
+from urllib.parse import urlparse
 
-from pydantic import Field, SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 @dataclass(frozen=True)
@@ -107,7 +108,9 @@ class Settings(BaseSettings):
     scout_host: str = "127.0.0.1"
     scout_port: int = 8000
     scout_static_dir: Path = Path("web/out")
-    scout_allowed_hosts: list[str] = Field(
+    scout_samples_dir: Path = Path("samples")
+    scout_public_base_url: str = "http://127.0.0.1:8000"
+    scout_allowed_hosts: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["127.0.0.1", "localhost", "testserver"]
     )
 
@@ -121,6 +124,30 @@ class Settings(BaseSettings):
     scout_cookie_secure: bool = False
     scout_setup_code_file: Path = Path(".scout_setup_code")
     scout_backup_dir: Path = Path("backups")
+
+    # Hosted reviewer invitations (strictly opt-in; off by default for local-only flow)
+    scout_reviewer_invites_enabled: bool = False
+    scout_reviewer_default_max_live_runs: int = 8
+    scout_reviewer_default_ttl_hours: int = 168
+    scout_reviewer_default_max_sessions: int = 25
+    scout_reviewer_session_ttl_hours: int = 12
+
+    @field_validator("scout_allowed_hosts", mode="before")
+    @classmethod
+    def _parse_allowed_hosts(cls, value: object) -> object:
+        """Accept either a JSON list or a comma-separated host string in .env."""
+        if isinstance(value, str):
+            trimmed = value.strip()
+            if not trimmed:
+                return ["127.0.0.1", "localhost", "testserver"]
+            if trimmed.startswith("["):
+                import json
+
+                parsed = json.loads(trimmed)
+                if isinstance(parsed, list):
+                    return [str(h).strip() for h in parsed if str(h).strip()]
+            return [h.strip() for h in trimmed.split(",") if h.strip()]
+        return value
 
     # Execution mode
     scout_default_mode: Literal["offline_demo", "live_research"] = "offline_demo"
@@ -182,6 +209,25 @@ class Settings(BaseSettings):
 
     # Telemetry strictly off by default
     langchain_tracing_v2: bool = False
+
+    @property
+    def public_base_url_clean(self) -> str:
+        """Return configured public base URL without a trailing slash."""
+        cleaned = self.scout_public_base_url.strip().rstrip("/")
+        return cleaned or f"http://{self.scout_host}:{self.scout_port}"
+
+    @property
+    def effective_allowed_hosts(self) -> set[str]:
+        """Allowed Host/Origin hostnames combining SCOUT_ALLOWED_HOSTS and SCOUT_PUBLIC_BASE_URL."""
+        hosts = {
+            h.strip().lower().split(":")[0]
+            for h in self.scout_allowed_hosts
+            if isinstance(h, str) and h.strip()
+        }
+        parsed = urlparse(self.public_base_url_clean)
+        if parsed.hostname:
+            hosts.add(parsed.hostname.lower())
+        return hosts
 
     @property
     def psycopg_dsn(self) -> str:
