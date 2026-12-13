@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+:root {
+  --surface: #ffffff;
+  --canvas: #f8fafc;
+  --ink: #0f1d3a;
+  --ink-muted: #475569;
+  --accent: #3730a3;
+  --accent-hover: #312e81;
+  --accent-soft: #eef2ff;
+  --border: #cbd5e1;
+  --border-subtle: #e2e8f0;
+  --success-bg: #ecfdf5;
+  --success-ink: #065f46;
+  --warn-bg: #fffbeb;
+  --warn-ink: #92400e;
+  --danger-bg: #fef2f2;
+  --danger-ink: #991b1b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--canvas);
+  color: var(--ink);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mono-code {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Strong WCAG 2.2 AA visible focus indicator */
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  background: var(--ink);
+  color: #ffffff;
+  padding: 0.75rem 1.25rem;
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  left: 0.75rem;
+  top: 0.75rem;
+  border-radius: 0.5rem;
+}
+
+/* Clean executive print view: omit chrome & evidence drawer, keep citations & caveats */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #0f1d3a !important;
+    font-size: 10.5pt;
+  }
+
+  .no-print,
+  header,
+  nav,
+  aside[data-evidence-drawer="true"],
+  [role="dialog"] {
+    display: none !important;
+  }
+
+  main {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  section,
+  article {
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+}
