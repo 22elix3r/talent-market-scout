@@ -1,0 +1,26 @@
+# Keep private docs, secrets, git history, caches, and runtime artifacts out of Docker builds
+IMPLEMENTATION_PLAN.md
+Joveo_Talent_Agent_Assessment.pdf
+*.pdf
+.git
+.gitignore
+.env
+.env.*
+secrets/
+data/
+backups/
+exports/
+logs/
+raw_payloads/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+web/node_modules/
+web/.next/
+web/out/
+playwright-report/
+test-results/
+evals/results/local_*

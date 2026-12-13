@@ -1,0 +1,57 @@
+# Private working documents & assessment materials (NEVER track)
+IMPLEMENTATION_PLAN.md
+Joveo_Talent_Agent_Assessment.pdf
+/*.pdf
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+.scout_setup_code
+
+# Local runtime data, backups, exports, logs, raw payloads
+data/
+backups/
+exports/
+logs/
+raw_payloads/
+*.sql.gz
+*.sql.enc
+*.dump
+*.enc
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+coverage.xml
+*.egg-info/
+dist/
+build/
+
+# Node / Next.js
+web/node_modules/
+web/.next/
+web/out/
+web/tsconfig.tsbuildinfo
+web/.env*
+playwright-report/
+test-results/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
