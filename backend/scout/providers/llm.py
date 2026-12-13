@@ -36,7 +36,12 @@ from scout.graph.prompts import (
     TOOL_SELECT_SYSTEM_PROMPT,
     format_untrusted_batch_prompt,
 )
-from scout.providers.markets import get_market_profile, resolve_location
+from scout.providers.markets import (
+    MARKET_PROFILES,
+    format_supported_markets_summary,
+    get_market_profile,
+    resolve_location,
+)
 from scout.providers.tools import search_jobs
 from scout.security import minimize_outbound_text
 from scout.settings import Settings, estimate_token_cost_usd
@@ -255,25 +260,78 @@ class _BaseLangChainScoutModel:
         qa_history: list[QARecord],
         clarification_round: int,
     ) -> tuple[IntentDecision, StageUsage]:
+        supported_markets = format_supported_markets_summary()
         payload = {
             "request_text": minimize_outbound_text(request_text),
             "explicit_constraints": constraints,
             "qa_history": [q.model_dump(mode="json") for q in qa_history],
             "clarification_round": clarification_round,
-            "supported_markets": [
-                "India (in, INR)",
-                "United States (us, USD)",
-                "United Kingdom (gb, GBP)",
-                "Canada (ca, CAD)",
-                "Australia (au, AUD)",
-            ],
+            "supported_markets": supported_markets,
         }
-        return await self._invoke_structured_with_repair(
+        decision, usage = await self._invoke_structured_with_repair(
             stage="interpret",
             schema=IntentDecision,
             system_prompt=INTERPRET_SYSTEM_PROMPT,
             user_prompt=json.dumps(payload, ensure_ascii=False),
         )
+
+        # Authoritative market registry guardrail: if a live model falsely blocks a location
+        # that MARKET_PROFILES explicitly supports, run one corrective turn citing the registry.
+        if decision.status == "blocked_unsupported":
+            loc_candidates: list[str] = []
+            if decision.location is not None and decision.location.original_text:
+                loc_candidates.append(decision.location.original_text)
+            _role_raw, extracted_loc, _sen, _wm = _extract_role_and_location(request_text)
+            if extracted_loc:
+                loc_candidates.append(extracted_loc)
+
+            resolved_supported = None
+            for cand in loc_candidates:
+                loc_obj, _choices = resolve_location(cand)
+                if loc_obj is not None and loc_obj.country_code in MARKET_PROFILES:
+                    resolved_supported = loc_obj
+                    break
+
+            if resolved_supported is not None:
+                profile = MARKET_PROFILES[resolved_supported.country_code]
+                correction_payload = {
+                    **payload,
+                    "authoritative_market_correction": (
+                        f"'{resolved_supported.original_text}' resolves to supported market "
+                        f"{profile.country_name} (country_code='{profile.country_code}', "
+                        f"default_currency='{profile.default_currency}'). "
+                        "Do NOT return status='blocked_unsupported'. Re-evaluate using the "
+                        "authoritative supported_markets list and return 'clear' if role and "
+                        "city/region scope are clear, or 'needs_clarification' if role or "
+                        "location scope is ambiguous."
+                    ),
+                }
+                corrected, retry_usage = await self._invoke_structured_with_repair(
+                    stage="interpret",
+                    schema=IntentDecision,
+                    system_prompt=INTERPRET_SYSTEM_PROMPT,
+                    user_prompt=json.dumps(correction_payload, ensure_ascii=False),
+                )
+                combined_cost: float | None
+                if usage.estimated_cost_usd is None or retry_usage.estimated_cost_usd is None:
+                    combined_cost = None
+                else:
+                    combined_cost = round(
+                        usage.estimated_cost_usd + retry_usage.estimated_cost_usd, 6
+                    )
+                combined_usage = StageUsage(
+                    stage="interpret",
+                    model_id=retry_usage.model_id,
+                    input_tokens=usage.input_tokens + retry_usage.input_tokens,
+                    output_tokens=usage.output_tokens + retry_usage.output_tokens,
+                    latency_ms=usage.latency_ms + retry_usage.latency_ms,
+                    estimated_cost_usd=combined_cost,
+                    retries_used=usage.retries_used + retry_usage.retries_used + 1,
+                    schema_failed=usage.schema_failed or retry_usage.schema_failed,
+                )
+                return corrected, combined_usage
+
+        return decision, usage
 
     async def draft_search_plan(
         self,

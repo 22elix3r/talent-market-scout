@@ -65,6 +65,27 @@ _EXPECTED_ITEM_KEYS = {
 }
 
 
+_ADZUNA_COUNTRY_TOKENS: dict[str, set[str]] = {
+    "in": {"india", "in"},
+    "us": {"united states", "usa", "us", "u.s.", "u.s.a."},
+    "gb": {"united kingdom", "uk", "gb", "great britain"},
+    "ca": {"canada", "ca"},
+    "au": {"australia", "au"},
+}
+
+
+def _normalize_adzuna_where(country_code: str, location: str) -> str:
+    """Strip redundant trailing country names since Adzuna scopes country in the URL path."""
+    raw = location.strip()
+    if not raw:
+        return ""
+    country_tokens = _ADZUNA_COUNTRY_TOKENS.get(country_code.lower(), set())
+    parts = [p.strip() for p in raw.split(",") if p.strip()]
+    while parts and parts[-1].lower() in country_tokens:
+        parts.pop()
+    return ", ".join(parts)
+
+
 def _parse_created_at(raw_value: Any) -> datetime | None:
     if not raw_value or not isinstance(raw_value, str):
         return None
@@ -134,16 +155,18 @@ class AdzunaJobsProvider:
 
         clamped_size = min(max(page_size, 1), self.contract.max_results_per_page)
         url = f"{self._base_url}/v1/api/jobs/{country_code}/search/{page}"
+        where_query = _normalize_adzuna_where(country_code, location)
         params: dict[str, str | int] = {
             "app_id": app_id,
             "app_key": app_key,
             "what": query,
-            "where": location,
             "max_days_old": max_days_old,
             "results_per_page": clamped_size,
             "sort_by": self.contract.default_sort_order,
             "content-type": "application/json",
         }
+        if where_query:
+            params["where"] = where_query
         currency = {
             "in": "INR",
             "us": "USD",

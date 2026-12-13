@@ -25,6 +25,7 @@ from scout.api.deps import (
     require_auth,
 )
 from scout.contracts.api import DiagnosticsResponse
+from scout.providers.markets import supported_markets_public_metadata
 from scout.settings import MODEL_PRICING_TABLE, Settings
 from scout.storage.database import DatabaseManager
 from scout.storage.models import JobQueueRow, RunRow, UsageLedgerRow, WorkerHeartbeatRow
@@ -119,13 +120,7 @@ async def public_config(
 
     return {
         "default_mode": settings.scout_default_mode,
-        "supported_markets": [
-            {"code": "in", "name": "India", "default_currency": "INR"},
-            {"code": "us", "name": "United States", "default_currency": "USD"},
-            {"code": "gb", "name": "United Kingdom", "default_currency": "GBP"},
-            {"code": "ca", "name": "Canada", "default_currency": "CAD"},
-            {"code": "au", "name": "Australia", "default_currency": "AUD"},
-        ],
+        "supported_markets": supported_markets_public_metadata(),
         "versions": {
             "schema": SCHEMA_VERSION,
             "method": METHOD_VERSION,

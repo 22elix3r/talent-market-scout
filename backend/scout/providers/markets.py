@@ -1,4 +1,4 @@
-"""India and US market profiles, city alias normalization and location ambiguity checks."""
+"""Global market profiles (IN, US, GB, CA, AU), alias normalization and location ambiguity checks."""
 
 from __future__ import annotations
 
@@ -330,6 +330,47 @@ MARKET_PROFILES: dict[str, MarketProfile] = {
     "au": AUSTRALIA_PROFILE,
 }
 
+# Authoritative unsupported examples (strictly outside MARKET_PROFILES) for prompts/docs
+UNSUPPORTED_MARKET_EXAMPLES: tuple[str, ...] = (
+    "Germany",
+    "France",
+    "Singapore",
+    "UAE",
+    "Japan",
+    "Switzerland",
+)
+
+
+def format_supported_markets_summary() -> list[str]:
+    """Return authoritative supported market labels derived from MARKET_PROFILES."""
+    return [
+        f"{p.country_name} ({p.country_code}, {p.default_currency})"
+        for p in MARKET_PROFILES.values()
+    ]
+
+
+def format_supported_markets_prompt_list() -> str:
+    """Format MARKET_PROFILES cleanly for system prompts without hardcoded drift."""
+    items = [
+        f"{p.country_name} ['{p.country_code}', {p.default_currency}]"
+        for p in MARKET_PROFILES.values()
+    ]
+    if len(items) <= 1:
+        return "".join(items)
+    return ", ".join(items[:-1]) + f", and {items[-1]}"
+
+
+def supported_markets_public_metadata() -> list[dict[str, str]]:
+    """Return authoritative public /api/v1/config market metadata from MARKET_PROFILES."""
+    return [
+        {
+            "code": p.country_code,
+            "name": p.country_name,
+            "default_currency": p.default_currency,
+        }
+        for p in MARKET_PROFILES.values()
+    ]
+
 
 def get_market_profile(country_code: str) -> MarketProfile:
     code = country_code.lower()
@@ -353,7 +394,7 @@ def resolve_location(
     Returns (LocationHierarchy | None, disambiguation_options).
     - If state-only without `allow_state_wide`, returns scope_level='ambiguous' and city choices.
     - If city is ambiguous (e.g. Portland without state), returns scope_level='ambiguous' + choices.
-    - If unsupported country/city (e.g. London, UK), returns country_code='unsupported'.
+    - If unsupported country/city (e.g. Berlin, Germany), returns country_code='unsupported'.
     """
     cleaned = _clean_token(raw_location)
     if not cleaned:

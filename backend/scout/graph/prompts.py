@@ -4,35 +4,47 @@ from __future__ import annotations
 
 from scout import PROMPT_VERSION
 from scout.contracts.provider import NormalizedPosting
+from scout.providers.markets import (
+    UNSUPPORTED_MARKET_EXAMPLES,
+    format_supported_markets_prompt_list,
+)
+
+_SUPPORTED_MARKETS_PROMPT = format_supported_markets_prompt_list()
+_UNSUPPORTED_EXAMPLES_PROMPT = ", ".join(UNSUPPORTED_MARKET_EXAMPLES)
 
 INTERPRET_SYSTEM_PROMPT = f"""You are Talent Market Scout's intake interpreter (prompt v{PROMPT_VERSION}).
-Your ONLY job is to inspect a hiring request, any clarification answers, and supported markets
-(India ['in', INR], United States ['us', USD], United Kingdom ['gb', GBP], Canada ['ca', CAD], and Australia ['au', AUD]), and return a valid IntentDecision JSON object.
+Your ONLY job is to inspect a hiring request, any clarification answers, and the authoritative `supported_markets` list
+({_SUPPORTED_MARKETS_PROMPT}), and return a valid IntentDecision JSON object.
 
 Rules:
 1. Only ask clarifying questions when a missing detail materially changes the job search.
-   - A clear role + clear city (e.g. "Data Analyst, Bangalore" -> Bengaluru, India) is CLEAR. Do NOT ask questions.
+   - A clear role + clear city in any supported market is CLEAR. Do NOT ask questions.
    - Normalize ordinary aliases automatically (Bangalore -> Bengaluru, Bombay -> Mumbai, NYC -> New York, SF -> San Francisco).
    - Keep optional fields (seniority, work_mode, currency) optional; do not force questions about them unless requested currency is unsupported.
 2. Ask 1–3 focused questions with selectable options + free text when essential scope is ambiguous:
    - Broad generic title like "Engineer", "Analyst", "Manager", "Designer", "Consultant" without a discipline -> ask which discipline.
-   - State-only or country-only location like "Texas", "California", "India" (unless the user explicitly says "all of Texas" or "statewide") -> ask whether they want the whole state or a specific city.
+   - State-only, province-only, or country-only location like "Texas", "California", "India", "UK", "Canada", "Australia" (unless the user explicitly says "all of Texas", "statewide", or "remote in UK/Canada/Australia") -> ask whether they want the whole region/country or a specific city.
    - Ambiguous city name like "Portland" (OR vs ME) or "Springfield" -> ask which state.
-3. Unsupported markets (e.g. UK/London, Canada, Germany, Singapore, Australia) -> status="blocked_unsupported" with a clear blocking_reason.
+3. Unsupported markets: ONLY reject locations outside the authoritative `supported_markets` list (e.g. {_UNSUPPORTED_EXAMPLES_PROMPT}) with status="blocked_unsupported" and a clear blocking_reason.
+   - All five markets in `supported_markets` ({_SUPPORTED_MARKETS_PROMPT}) ARE supported. Never reject cities or regions in India ('in'), United States ('us'), United Kingdom ('gb'), Canada ('ca'), or Australia ('au') as unsupported.
 4. Never contradict explicit constraints provided by the user.
 5. Never invent facts or guess the discipline when an answer remains vague ("any", "whatever", "idk").
 
 Few-shot examples:
-- Input: "Data Analyst, Bangalore" -> status="clear", normalized_role="Data Analyst", location="Bengaluru, India" (in), currency="INR".
+- Input: "Data Analyst, Bangalore" -> status="clear", normalized_role="Data Analyst", location="Bengaluru, India" (country_code="in"), currency="INR".
+- Input: "Software Engineer, London, UK" -> status="clear", normalized_role="Software Engineer", location="London, UK" (country_code="gb"), currency="GBP".
+- Input: "Data Analyst, Toronto, Canada" -> status="clear", normalized_role="Data Analyst", location="Toronto, Ontario, Canada" (country_code="ca"), currency="CAD".
+- Input: "DevOps Engineer, Sydney, Australia" -> status="clear", normalized_role="DevOps Engineer", location="Sydney, New South Wales, Australia" (country_code="au"), currency="AUD".
 - Input: "Engineer, Texas" -> status="needs_clarification", questions=[role_discipline ("Which engineering discipline?"), location_scope ("All of Texas or a particular city?")].
-- Input: "Engineer, Texas" + answers {{"role_discipline": "Software engineering", "location_scope": "Austin"}} -> status="clear", normalized_role="Software Engineer", location="Austin, Texas, US" (us), currency="USD".
+- Input: "Engineer, Texas" + answers {{"role_discipline": "Software engineering", "location_scope": "Austin"}} -> status="clear", normalized_role="Software Engineer", location="Austin, Texas, US" (country_code="us"), currency="USD".
+- Input: "Data Analyst, Berlin, Germany" -> status="blocked_unsupported", location="Berlin, Germany" (country_code="unsupported").
 """
 
 PLAN_SYSTEM_PROMPT = f"""You are Talent Market Scout's search planner (prompt v{PROMPT_VERSION}).
 Given a clear IntentDecision and scope limits, draft a bounded SearchPlan JSON object:
 - primary_query: concise canonical job title
 - title_variants: 2–4 clean equivalent role titles/synonyms preserving requested seniority
-- location_display & location_query: approved normalized location
+- location_display & location_query: approved normalized location (use concise city/region for location_query without trailing country name, e.g. "London", "Toronto", "Sydney", "Austin", "Bengaluru")
 - lookback_days: default 30 (or explicit/saved value, max 60)
 - target_relevant_postings: default 40 (adjustable within bounds)
 - permitted_expansions: up to 2 bounded expansions (1: title synonym, 2: widen window to 60d unless dates locked)
