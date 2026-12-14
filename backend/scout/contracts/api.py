@@ -5,11 +5,11 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from scout.contracts.brief import MarketBrief, RunMode
 from scout.contracts.graph_io import ClarifyingQuestion, PlanEdit, SearchPlan
-from scout.contracts.provider import CurrencyCode, LiveJobsProviderId
+from scout.contracts.provider import CountryCode, CurrencyCode, LiveJobsProviderId
 
 RunStatus = Literal[
     "queued",
@@ -159,18 +159,37 @@ class AuthLoginRequest(BaseModel):
     password: str = Field(min_length=8, max_length=128)
 
 
+def _clean_keyword_list(raw: list[str]) -> list[str]:
+    seen: set[str] = set()
+    cleaned: list[str] = []
+    for item in raw:
+        val = item.strip()
+        if not val:
+            continue
+        key = val.lower()
+        if key not in seen:
+            seen.add(key)
+            cleaned.append(val[:60])
+    return cleaned[:10]
+
+
 class CreateRunRequest(BaseModel):
-    """Start a new talent market research run."""
+    """Start a new talent market research run via structured role/location or free-text request."""
 
     model_config = ConfigDict(extra="forbid")
 
-    request_text: str = Field(min_length=3, max_length=500)
+    request_text: str | None = Field(default=None, min_length=2, max_length=500)
+    role: str | None = Field(default=None, min_length=2, max_length=160)
+    location: str | None = Field(default=None, min_length=2, max_length=160)
+    market_country: CountryCode | None = None
     seniority: Literal["intern", "junior", "mid", "senior", "lead", "staff", "manager", "any"] = (
         "any"
     )
     work_mode: Literal["any", "remote", "hybrid", "onsite"] = "any"
     currency: CurrencyCode | None = None
     lookback_days: int | None = Field(default=None, ge=1, le=60)
+    include_keywords: list[str] = Field(default_factory=list, max_length=10)
+    exclude_keywords: list[str] = Field(default_factory=list, max_length=10)
     review_plan_before_search: bool | None = None
     mode: RunMode = "offline_demo"
     live_provider: LiveJobsProviderId | None = None
@@ -178,23 +197,57 @@ class CreateRunRequest(BaseModel):
     idempotency_key: str | None = Field(default=None, max_length=128)
     title: str | None = Field(default=None, max_length=140)
 
+    @field_validator("include_keywords", "exclude_keywords")
+    @classmethod
+    def _normalize_keywords(cls, values: list[str]) -> list[str]:
+        return _clean_keyword_list(values)
+
+    @model_validator(mode="after")
+    def _validate_request_inputs(self) -> CreateRunRequest:
+        role_c = self.role.strip() if self.role else None
+        loc_c = self.location.strip() if self.location else None
+        text_c = self.request_text.strip() if self.request_text else None
+        self.role = role_c or None
+        self.location = loc_c or None
+        if self.role and self.location:
+            self.request_text = text_c or f"{self.role} — {self.location}"
+        elif text_c:
+            self.request_text = text_c
+        else:
+            raise ValueError(
+                "Provide both role and location, or supply a hiring request_text."
+            )
+        return self
+
 
 class DuplicateRunRequest(BaseModel):
     """Clone an existing run into a new thread with optionally edited constraints."""
 
     model_config = ConfigDict(extra="forbid")
 
-    request_text: str | None = Field(default=None, min_length=3, max_length=500)
+    request_text: str | None = Field(default=None, min_length=2, max_length=500)
+    role: str | None = Field(default=None, min_length=2, max_length=160)
+    location: str | None = Field(default=None, min_length=2, max_length=160)
+    market_country: CountryCode | None = None
     seniority: (
         Literal["intern", "junior", "mid", "senior", "lead", "staff", "manager", "any"] | None
     ) = None
     work_mode: Literal["any", "remote", "hybrid", "onsite"] | None = None
     currency: CurrencyCode | None = None
     lookback_days: int | None = Field(default=None, ge=1, le=60)
+    include_keywords: list[str] | None = Field(default=None, max_length=10)
+    exclude_keywords: list[str] | None = Field(default=None, max_length=10)
     review_plan_before_search: bool | None = None
     mode: RunMode | None = None
     live_provider: LiveJobsProviderId | None = None
     live_disclosure_acknowledged: bool = False
+
+    @field_validator("include_keywords", "exclude_keywords")
+    @classmethod
+    def _normalize_optional_keywords(cls, values: list[str] | None) -> list[str] | None:
+        if values is None:
+            return None
+        return _clean_keyword_list(values)
 
 
 class RenameRunRequest(BaseModel):

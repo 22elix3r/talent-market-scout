@@ -52,9 +52,9 @@ export function PreferencesPanel({ preferences, onUpdated }: PreferencesPanelPro
         review_plan_before_search: rememberReview ? reviewEnabled : null,
       });
       onUpdated(updated);
-      setNotice("Preferences saved to your local PostgreSQL LangGraph Store.");
+      setNotice("Default research settings saved.");
     } catch (err) {
-      setError(err instanceof ScoutApiError ? err.message : "Failed to save preferences");
+      setError(err instanceof ScoutApiError ? err.message : "Failed to save defaults");
     } finally {
       setSaving(false);
     }
@@ -67,9 +67,9 @@ export function PreferencesPanel({ preferences, onUpdated }: PreferencesPanelPro
     try {
       const cleared = await scoutApi.resetPreferences();
       onUpdated(cleared);
-      setNotice("All saved profile preferences cleared.");
+      setNotice("All default research settings cleared.");
     } catch (err) {
-      setError(err instanceof ScoutApiError ? err.message : "Failed to reset preferences");
+      setError(err instanceof ScoutApiError ? err.message : "Failed to reset defaults");
     } finally {
       setSaving(false);
     }
@@ -78,28 +78,28 @@ export function PreferencesPanel({ preferences, onUpdated }: PreferencesPanelPro
   return (
     <section
       aria-labelledby="prefs-heading"
-      className="bg-[var(--surface)] border border-[var(--hairline)] rounded-2xl shadow-[var(--shadow-sheet)] p-6 sm:p-8 max-w-2xl space-y-6"
+      className="bg-[var(--surface)] border border-[var(--hairline)] rounded-2xl shadow-[var(--shadow-sheet)] p-6 sm:p-8 max-w-3xl space-y-6"
     >
-      <div>
+      <div className="prose-measure">
         <h1
           id="prefs-heading"
-          className="text-2xl font-medium text-[var(--ink)] tracking-[-0.02em]"
+          className="text-2xl font-semibold text-[var(--ink)] tracking-[-0.02em]"
         >
-          Long-term preference memory
+          Default research settings
         </h1>
-        <p className="text-sm text-[var(--ink-secondary)] mt-1 leading-6">
-          Stored in a profile-namespaced PostgreSQL LangGraph Store. Precedence is always strict:{" "}
-          <strong className="font-medium text-[var(--ink)]">
-            explicit request &gt; saved preference &gt; market default
+        <p className="text-[15px] text-[var(--ink-secondary)] mt-1.5 leading-6">
+          Choose optional defaults applied to new searches. Precedence is always strict:{" "}
+          <strong className="font-semibold text-[var(--ink)]">
+            per-search filter &gt; saved default &gt; market default
           </strong>
-          . Free-form prompts are never stored as preferences.
+          . Role queries and locations are never remembered automatically.
         </p>
       </div>
 
       {notice && (
         <div
           role="status"
-          className="rounded-xl bg-[var(--positive-bg)] p-3 text-sm text-[var(--positive-ink)]"
+          className="rounded-xl bg-[var(--positive-bg)] p-3.5 text-sm text-[var(--positive-ink)]"
         >
           {notice}
         </div>
@@ -107,7 +107,7 @@ export function PreferencesPanel({ preferences, onUpdated }: PreferencesPanelPro
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger-ink)]"
+          className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3.5 text-sm text-[var(--danger-ink)]"
         >
           {error}
         </div>
@@ -116,23 +116,26 @@ export function PreferencesPanel({ preferences, onUpdated }: PreferencesPanelPro
       <form onSubmit={handleSave} className="space-y-6">
         <div className="divide-y divide-[var(--hairline)] border-t border-b border-[var(--hairline)]">
           {/* Currency Preference */}
-          <div className="py-4 space-y-3">
-            <label className="inline-flex items-center gap-2.5 text-sm font-medium text-[var(--ink)] cursor-pointer">
+          <div className="py-5 space-y-3">
+            <label className="inline-flex items-center gap-2.5 text-[15px] font-medium text-[var(--ink)] cursor-pointer">
               <input
                 type="checkbox"
                 checked={rememberCurrency}
                 onChange={(e) => setRememberCurrency(e.target.checked)}
                 className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--primary)]"
               />
-              <span>Remember default compensation currency</span>
+              <span>Set a default pay currency</span>
             </label>
+            <p className="pl-6 text-[13px] text-[var(--ink-muted)]">
+              When disabled, each search automatically uses the target market&apos;s local currency.
+            </p>
             {rememberCurrency && (
-              <div className="pl-6">
+              <div className="pl-6 pt-1">
                 <label
                   htmlFor="pref-currency"
-                  className="block text-xs text-[var(--ink-muted)] mb-2"
+                  className="block text-[13px] font-medium text-[var(--ink-secondary)] mb-1.5"
                 >
-                  Saved currency
+                  Default currency
                 </label>
                 <select
                   id="pref-currency"
@@ -140,7 +143,7 @@ export function PreferencesPanel({ preferences, onUpdated }: PreferencesPanelPro
                   onChange={(e) =>
                     setDefaultCurrency(e.target.value as "INR" | "USD" | "GBP" | "CAD" | "AUD")
                   }
-                  className="h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
+                  className="h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
                 >
                   <option value="INR">INR (₹)</option>
                   <option value="USD">USD ($)</option>
@@ -153,21 +156,24 @@ export function PreferencesPanel({ preferences, onUpdated }: PreferencesPanelPro
           </div>
 
           {/* Lookback Window Preference */}
-          <div className="py-4 space-y-3">
-            <label className="inline-flex items-center gap-2.5 text-sm font-medium text-[var(--ink)] cursor-pointer">
+          <div className="py-5 space-y-3">
+            <label className="inline-flex items-center gap-2.5 text-[15px] font-medium text-[var(--ink)] cursor-pointer">
               <input
                 type="checkbox"
                 checked={rememberWindow}
                 onChange={(e) => setRememberWindow(e.target.checked)}
                 className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--primary)]"
               />
-              <span>Remember default lookback window</span>
+              <span>Set a default lookback window</span>
             </label>
+            <p className="pl-6 text-[13px] text-[var(--ink-muted)]">
+              Controls how many trailing days of postings are requested when no lookback is entered.
+            </p>
             {rememberWindow && (
-              <div className="pl-6">
+              <div className="pl-6 pt-1">
                 <label
                   htmlFor="pref-window"
-                  className="block text-xs text-[var(--ink-muted)] mb-2"
+                  className="block text-[13px] font-medium text-[var(--ink-secondary)] mb-1.5"
                 >
                   Default lookback days (1–60)
                 </label>
@@ -178,33 +184,33 @@ export function PreferencesPanel({ preferences, onUpdated }: PreferencesPanelPro
                   max={60}
                   value={defaultWindow}
                   onChange={(e) => setDefaultWindow(Number(e.target.value))}
-                  className="w-32 h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm tabular-nums text-[var(--ink)]"
+                  className="w-36 h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm tabular-nums text-[var(--ink)]"
                 />
               </div>
             )}
           </div>
 
           {/* Plan Review Preference */}
-          <div className="py-4 space-y-3">
-            <label className="inline-flex items-center gap-2.5 text-sm font-medium text-[var(--ink)] cursor-pointer">
+          <div className="py-5 space-y-3">
+            <label className="inline-flex items-center gap-2.5 text-[15px] font-medium text-[var(--ink)] cursor-pointer">
               <input
                 type="checkbox"
                 checked={rememberReview}
                 onChange={(e) => setRememberReview(e.target.checked)}
                 className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--primary)]"
               />
-              <span>Remember plan-review preference</span>
+              <span>Set a default search-plan review preference</span>
             </label>
             {rememberReview && (
-              <div className="pl-6">
-                <label className="inline-flex items-center gap-2 text-sm text-[var(--ink-secondary)] cursor-pointer">
+              <div className="pl-6 pt-1">
+                <label className="inline-flex items-center gap-2.5 text-sm text-[var(--ink-secondary)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={reviewEnabled}
                     onChange={(e) => setReviewEnabled(e.target.checked)}
                     className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--primary)]"
                   />
-                  <span>Always pause to review &amp; edit the search plan before fetching</span>
+                  <span>Pause to review &amp; edit the search plan before fetching job listings</span>
                 </label>
               </div>
             )}
@@ -212,7 +218,7 @@ export function PreferencesPanel({ preferences, onUpdated }: PreferencesPanelPro
         </div>
 
         {preferences?.updated_at_utc && (
-          <p className="text-xs font-mono-code text-[var(--ink-muted)] tabular-nums">
+          <p className="text-[13px] font-mono-code text-[var(--ink-muted)] tabular-nums">
             Last updated {formatDateTime(preferences.updated_at_utc)}
           </p>
         )}
@@ -222,19 +228,19 @@ export function PreferencesPanel({ preferences, onUpdated }: PreferencesPanelPro
             type="button"
             disabled={saving}
             onClick={() => void handleReset()}
-            className="inline-flex items-center gap-2 h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
+            className="inline-flex items-center gap-2 h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 text-sm font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
           >
             <RotateCcw className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
-            <span>Reset all preferences</span>
+            <span>Reset all defaults</span>
           </button>
 
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 h-9 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-45 text-white font-medium text-sm px-5 active:scale-[0.985] transition-[background-color,transform] duration-150 cursor-pointer"
+            className="inline-flex items-center gap-2 h-10 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-45 text-white font-medium text-sm px-5 active:scale-[0.985] transition-[background-color,transform] duration-150 cursor-pointer"
           >
             <Save className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
-            <span>{saving ? "Saving..." : "Save preferences"}</span>
+            <span>{saving ? "Saving..." : "Save defaults"}</span>
           </button>
         </div>
       </form>

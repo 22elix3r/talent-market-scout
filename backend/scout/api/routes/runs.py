@@ -328,26 +328,37 @@ async def create_run(
         applied_prefs["review_plan_before_search"] = saved_prefs.review_plan_before_search
 
     constraints: dict[str, Any] = {
+        "role": body.role,
+        "location": body.location,
+        "market_country": body.market_country,
         "seniority": body.seniority,
         "work_mode": body.work_mode,
         "currency": body.currency,
         "lookback_days": body.lookback_days,
+        "include_keywords": list(body.include_keywords),
+        "exclude_keywords": list(body.exclude_keywords),
         "review_plan_before_search": body.review_plan_before_search,
     }
     if resolved_live_provider is not None:
         constraints["live_provider"] = resolved_live_provider
+
+    effective_request_text = body.request_text or f"{body.role} — {body.location}"
+    effective_title = (
+        body.title
+        or (f"{body.role} — {body.location}" if body.role and body.location else effective_request_text)
+    )
 
     async with db.session() as session:
         try:
             run, _replayed = await create_run_and_enqueue(
                 session,
                 profile_id=auth.profile.id,
-                request_text=body.request_text,
+                request_text=effective_request_text,
                 constraints=constraints,
                 mode=body.mode,
                 applied_preferences=applied_prefs,
                 settings=settings,
-                title=body.title,
+                title=effective_title,
                 idempotency_key=body.idempotency_key,
             )
             await session.commit()
@@ -662,7 +673,16 @@ async def duplicate_run(
         settings=settings,
     )
 
+    new_role = body.role if body.role is not None else parent_c.get("role")
+    new_location = body.location if body.location is not None else parent_c.get("location")
     merged_constraints: dict[str, Any] = {
+        "role": new_role,
+        "location": new_location,
+        "market_country": (
+            body.market_country
+            if body.market_country is not None
+            else parent_c.get("market_country")
+        ),
         "seniority": body.seniority
         if body.seniority is not None
         else parent_c.get("seniority", "any"),
@@ -673,6 +693,16 @@ async def duplicate_run(
         "lookback_days": (
             body.lookback_days if body.lookback_days is not None else parent_c.get("lookback_days")
         ),
+        "include_keywords": (
+            list(body.include_keywords)
+            if body.include_keywords is not None
+            else list(parent_c.get("include_keywords") or [])
+        ),
+        "exclude_keywords": (
+            list(body.exclude_keywords)
+            if body.exclude_keywords is not None
+            else list(parent_c.get("exclude_keywords") or [])
+        ),
         "review_plan_before_search": (
             body.review_plan_before_search
             if body.review_plan_before_search is not None
@@ -682,17 +712,22 @@ async def duplicate_run(
     if new_live_provider is not None:
         merged_constraints["live_provider"] = new_live_provider
 
+    dup_request_text = (
+        body.request_text
+        or (f"{new_role} — {new_location}" if new_role and new_location else parent.request_text)
+    )
+
     async with db.session() as session:
         try:
             run, _replayed = await create_run_and_enqueue(
                 session,
                 profile_id=auth.profile.id,
-                request_text=body.request_text or parent.request_text,
+                request_text=dup_request_text,
                 constraints=merged_constraints,
                 mode=new_mode,
                 applied_preferences=dict(parent.applied_preferences_json or {}),
                 settings=settings,
-                title=f"{(body.request_text or parent.title)[:120]} (copy)",
+                title=f"{(dup_request_text or parent.title)[:120]} (copy)",
                 parent_run_id=parent.id,
             )
             await session.commit()

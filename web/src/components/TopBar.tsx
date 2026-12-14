@@ -8,8 +8,8 @@ import {
   LogOut,
   Sliders,
 } from "lucide-react";
-
 import type { ReviewerInviteBudgetSummary } from "@/lib/api-types";
+import { formatShortDate } from "@/lib/format";
 
 export type NavTab = "workspace" | "library" | "compare" | "preferences" | "diagnostics";
 
@@ -56,27 +56,30 @@ export function TopBar({
 
   return (
     <header className="no-print bg-[var(--surface)] border-b border-[var(--hairline)]">
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-0">
+      <div className="scout-shell flex flex-wrap items-center justify-between gap-x-6 gap-y-0">
         {/* Brand & mode */}
-        <div className="h-14 flex items-center gap-3">
+        <div className="h-[60px] flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={() => onSelectTab("workspace")}
-            className="flex items-center gap-2.5 text-left cursor-pointer rounded-lg py-1 pr-1 transition-opacity duration-150 hover:opacity-85"
+            className="flex items-center gap-2.5 text-left cursor-pointer rounded-lg py-1 pr-1 transition-opacity duration-150 hover:opacity-85 shrink-0"
           >
-            <span className="w-7 h-7 rounded-md bg-[var(--primary)] text-white flex items-center justify-center font-mono-code font-medium text-xs shrink-0">
+            <span className="w-8 h-8 rounded-lg bg-[var(--primary)] text-white flex items-center justify-center font-mono-code font-medium text-[13px] shrink-0">
               TS
             </span>
-            <span className="text-[15px] font-medium text-[var(--ink)] leading-none">
+            <span className="text-[16px] font-medium text-[var(--ink)] leading-none whitespace-nowrap">
               Talent Market Scout
             </span>
           </button>
 
-          <span className="hidden sm:inline-block h-4 w-px bg-[var(--hairline)]" aria-hidden="true" />
+          <span
+            className="hidden sm:inline-block h-4 w-px bg-[var(--hairline)] shrink-0"
+            aria-hidden="true"
+          />
 
-          <span className="inline-flex items-center gap-2 text-xs text-[var(--ink-secondary)]">
+          <span className="hidden sm:inline-flex items-center gap-2 text-[13px] text-[var(--ink-secondary)] whitespace-nowrap">
             <span
-              className={`w-1.5 h-1.5 rounded-full ${
+              className={`w-2 h-2 rounded-full shrink-0 ${
                 activeMode === "live_research"
                   ? "bg-[var(--positive-ink)]"
                   : "bg-[var(--ink-muted)]"
@@ -87,7 +90,7 @@ export function TopBar({
           </span>
         </div>
 
-        {/* Joveo-style horizontal underline navigation tabs */}
+        {/* Horizontal underline navigation tabs */}
         <nav
           aria-label="Primary workspace navigation"
           className="order-3 lg:order-2 w-full lg:w-auto flex items-center gap-1 overflow-x-auto border-t border-[var(--hairline)] lg:border-t-0 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0"
@@ -100,7 +103,7 @@ export function TopBar({
                 type="button"
                 aria-current={selected ? "page" : undefined}
                 onClick={() => onSelectTab(id)}
-                className={`relative inline-flex items-center gap-2 h-12 lg:h-14 px-3 text-[14px] whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
+                className={`relative inline-flex items-center gap-2 h-12 lg:h-[60px] px-3.5 text-[15px] whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
                   selected
                     ? "text-[var(--ink)] font-medium"
                     : "text-[var(--ink-secondary)] font-normal hover:text-[var(--ink)]"
@@ -125,36 +128,38 @@ export function TopBar({
           })}
         </nav>
 
-        {/* User profile & sign out (matching Joveo MOJO header utility cluster) */}
-        <div className="order-2 lg:order-3 h-14 flex items-center gap-3 text-xs">
+        {/* Account utility cluster */}
+        <div className="order-2 lg:order-3 h-[60px] flex items-center gap-3 text-sm shrink-0">
           {isReviewer && reviewerInvite && (
             <span
               data-testid="reviewer-budget-pill"
-              className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-medium text-[var(--accent)] tabular-nums"
-              title={`Shared live-run budget for "${reviewerInvite.label}"`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 text-[13px] font-medium text-[var(--accent)] tabular-nums whitespace-nowrap"
+              title={`Shared live-run budget for "${reviewerInvite.label}" · expires ${formatShortDate(reviewerInvite.expires_at_utc)}`}
             >
-              <span>Reviewer</span>
-              <span aria-hidden="true">·</span>
+              <span className="hidden sm:inline">Reviewer</span>
+              <span className="hidden sm:inline" aria-hidden="true">
+                ·
+              </span>
               <span>
                 {reviewerInvite.remaining_live_runs}/{reviewerInvite.max_live_runs} live runs left
               </span>
             </span>
           )}
-          <div className="hidden sm:flex items-center gap-2">
+          <div className="hidden md:flex items-center gap-2">
             <span
-              className="w-7 h-7 rounded-full bg-[var(--ink)] text-white flex items-center justify-center font-medium text-xs tracking-normal"
+              className="w-8 h-8 rounded-full bg-[var(--ink)] text-white flex items-center justify-center font-medium text-[13px]"
               aria-hidden="true"
             >
               {isReviewer ? "RV" : userInitials(username)}
             </span>
-            <span className="text-[var(--ink-secondary)]">
+            <span className="text-[14px] text-[var(--ink-secondary)] max-w-[140px] truncate">
               {isReviewer ? "Reviewer" : username}
             </span>
           </div>
           <button
             type="button"
             onClick={onLogout}
-            className="inline-flex items-center gap-1.5 h-8 rounded-lg px-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] active:scale-[0.98] transition-[background-color,color,transform] duration-150 cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-9 rounded-lg px-3 text-[14px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] active:scale-[0.98] transition-[background-color,color,transform] duration-150 cursor-pointer whitespace-nowrap"
           >
             <LogOut className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
             <span>{isReviewer ? "End session" : "Sign out"}</span>

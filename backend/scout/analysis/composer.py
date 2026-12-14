@@ -119,6 +119,7 @@ def compose_market_brief(
     original_request: str,
     requested_role: str,
     requested_location: str,
+    market_country_hint: str | None = None,
     currency_source: str,
     run_id: str,
     revision_number: int,
@@ -146,6 +147,9 @@ def compose_market_brief(
         country_code=plan.country_code,
         seniority=plan.seniority,
         work_mode=plan.work_mode,
+        market_country_hint=market_country_hint,  # type: ignore[arg-type]
+        include_keywords=list(plan.include_keywords),
+        exclude_keywords=list(plan.exclude_keywords),
         currency=plan.currency,
         currency_source=currency_source,  # type: ignore[arg-type]
         source_name=provider_contract.display_name,

@@ -409,3 +409,119 @@ async def test_reviewer_entry_isolation_refresh_budget_revocation_and_hosted_sec
         r_dis = await local_client.get(inv2_path)
         assert r_dis.status_code == 403
         assert r_dis.json()["error_code"] == "reviewer_invites_disabled"
+
+
+@pytest.mark.asyncio
+async def test_structured_role_location_filters_duplicate_and_sample_compare(
+    hosted_db_env: tuple[Settings, DatabaseManager],
+) -> None:
+    """Verify structured Role/Location, local filters, duplicate preservation, and sample comparison."""
+    settings, db = hosted_db_env
+    app = create_app(settings=settings, db=db)
+    transport = httpx.ASGITransport(app=app)
+
+    async with db.session() as sess:
+        owner = await create_profile_direct(
+            sess, username="owner2", password="OwnerSecretPassword!2026", is_owner=True
+        )
+        owner_sess, owner_tok = await create_session(sess, owner.id)
+        await sess.commit()
+
+    owner_headers = {
+        "X-Scout-CSRF": owner_sess.csrf_token,
+        "Origin": "https://scout.example.com",
+    }
+
+    async with httpx.AsyncClient(
+        transport=transport,
+        base_url="https://scout.example.com",
+        cookies={"scout_session": owner_tok},
+    ) as owner_client:
+        # Create structured run with custom lookback + local keyword filters
+        r_create = await owner_client.post(
+            "/api/v1/runs",
+            json={
+                "role": "Data Analyst",
+                "location": "Bangalore, India",
+                "market_country": "in",
+                "lookback_days": 21,
+                "include_keywords": ["SQL"],
+                "exclude_keywords": ["Intern"],
+                "mode": "offline_demo",
+            },
+            headers=owner_headers,
+        )
+        assert r_create.status_code == 202
+        created = r_create.json()
+        run_id = created["run_id"]
+        assert created["constraints"]["role"] == "Data Analyst"
+        assert created["constraints"]["location"] == "Bangalore, India"
+        assert created["constraints"]["market_country"] == "in"
+        assert created["constraints"]["include_keywords"] == ["SQL"]
+        assert created["constraints"]["exclude_keywords"] == ["Intern"]
+
+        worker = ScoutWorker(settings=settings, db=db)
+        assert await _drain_worker(worker) >= 1
+
+        done = (await owner_client.get(f"/api/v1/runs/{run_id}")).json()
+        assert done["status"] in {"completed", "partial"}
+        scope = done["latest_brief"]["scope"]
+        assert scope["market_country_hint"] == "in"
+        assert scope["include_keywords"] == ["SQL"]
+        assert scope["exclude_keywords"] == ["Intern"]
+
+        # Duplicate preserves structured role, location, market_country, and keyword filters
+        r_dup = await owner_client.post(
+            f"/api/v1/runs/{run_id}/duplicate",
+            json={"mode": "offline_demo"},
+            headers=owner_headers,
+        )
+        assert r_dup.status_code == 202
+        dup_data = r_dup.json()
+        assert dup_data["constraints"]["role"] == "Data Analyst"
+        assert dup_data["constraints"]["location"] == "Bangalore, India"
+        assert dup_data["constraints"]["market_country"] == "in"
+        assert dup_data["constraints"]["include_keywords"] == ["SQL"]
+        assert dup_data["constraints"]["exclude_keywords"] == ["Intern"]
+
+        # Create a fresh reviewer invite and verify supplied-sample comparison works with 0 private runs
+        r_inv = await owner_client.post(
+            "/api/v1/owner/invites",
+            json={"label": "Compare reviewer", "max_live_runs": 2, "ttl_hours": 24},
+            headers=owner_headers,
+        )
+        assert r_inv.status_code == 201
+        invite_path = r_inv.json()["invite_url"].removeprefix("https://scout.example.com")
+
+        async with httpx.AsyncClient(
+            transport=transport,
+            base_url="https://scout.example.com",
+            follow_redirects=False,
+        ) as reviewer_client:
+            assert (await reviewer_client.get(invite_path)).status_code == 303
+
+            # Reviewer with 0 private runs can compare the two supplied live samples directly
+            r_cmp_samples = await reviewer_client.get(
+                "/api/v1/compare?left_run_id=sample:clear&left_rev=1&right_run_id=sample:ambiguous&right_rev=1"
+            )
+            assert r_cmp_samples.status_code == 200
+            cmp_data = r_cmp_samples.json()
+            assert cmp_data["left_summary"]["currency"] == "INR"
+            assert cmp_data["right_summary"]["currency"] == "USD"
+            assert any("currenc" in w.lower() for w in cmp_data["compatibility_warnings"])
+
+            # Profile isolation still prevents comparing against owner's private run_id!
+            r_cmp_isolated = await reviewer_client.get(
+                f"/api/v1/compare?left_run_id={run_id}&left_rev=1&right_run_id=sample:clear&right_rev=1"
+            )
+            assert r_cmp_isolated.status_code == 404
+
+        # Owner can compare their own INR run against the INR supplied sample (same currency!)
+        r_cmp_mixed = await owner_client.get(
+            f"/api/v1/compare?left_run_id={run_id}&left_rev=1&right_run_id=sample:clear&right_rev=1"
+        )
+        assert r_cmp_mixed.status_code == 200
+        mixed = r_cmp_mixed.json()
+        assert mixed["left_summary"]["currency"] == "INR"
+        assert mixed["right_summary"]["currency"] == "INR"
+

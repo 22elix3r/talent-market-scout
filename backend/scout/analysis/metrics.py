@@ -229,8 +229,23 @@ def compute_market_analysis(
             inclusion_reason = f"Analyst correction: {ov.get('reason', 'Manual review override')}"
         elif post.hard_filter_status == "excluded":
             inclusion_status = "excluded"
-            cat = post.hard_filter_reason or "hard_filter"
-            inclusion_reason = f"Excluded by deterministic constraint filter ({cat})."
+            raw_reason = post.hard_filter_reason or "hard_filter"
+            if raw_reason.startswith("excluded_keyword:"):
+                matched_kw = raw_reason.split(":", 1)[1]
+                cat = "excluded_keyword"
+                inclusion_reason = (
+                    f"Excluded by local keyword filter: matched excluded term '{matched_kw}'."
+                )
+            elif raw_reason == "missing_include_keyword":
+                cat = "missing_include_keyword"
+                req_kws = ", ".join(plan.include_keywords)
+                inclusion_reason = (
+                    f"Excluded by local keyword filter: none of the required terms ({req_kws}) "
+                    "appeared in title or snippet."
+                )
+            else:
+                cat = raw_reason
+                inclusion_reason = f"Excluded by deterministic local filter ({cat})."
             exclusion_breakdown[cat] += 1
         elif ext is None or ext.extraction_status == "unprocessed":
             inclusion_status = "unprocessed"

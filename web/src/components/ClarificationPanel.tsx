@@ -23,6 +23,10 @@ export function ClarificationPanel({
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [validationError, setValidationError] = useState<string | null>(null);
 
+  const constraints = run.constraints || {};
+  const roleDisplay = typeof constraints.role === "string" ? constraints.role : "";
+  const locationDisplay = typeof constraints.location === "string" ? constraints.location : "";
+
   function setAnswer(questionId: string, value: string) {
     setAnswers((prev) => ({ ...prev, [questionId]: value }));
     setValidationError(null);
@@ -42,23 +46,32 @@ export function ClarificationPanel({
   return (
     <section
       aria-labelledby="clarify-heading"
-      className="max-w-4xl mx-auto bg-[var(--surface)] border border-[var(--hairline)] rounded-2xl shadow-[var(--shadow-sheet)] p-6 sm:p-8 space-y-6"
+      className="max-w-5xl mx-auto bg-[var(--surface)] border border-[var(--hairline)] rounded-2xl shadow-[var(--shadow-sheet)] p-6 sm:p-8 space-y-6"
     >
-      <div className="rounded-xl bg-[var(--surface-subtle)] px-4 py-3 text-sm">
-        <span className="block text-xs text-[var(--ink-muted)]">Original request</span>
-        <p className="mt-1 font-medium text-[var(--ink)]">{run.request_text}</p>
+      <div className="rounded-xl bg-[var(--surface-subtle)] px-4 py-3.5 text-sm">
+        <span className="block text-[13px] font-medium text-[var(--ink-muted)]">
+          Search request
+        </span>
+        {roleDisplay && locationDisplay ? (
+          <p className="mt-1 text-[15px] font-medium text-[var(--ink)]">
+            {roleDisplay} <span className="text-[var(--ink-muted)] font-normal">in</span>{" "}
+            {locationDisplay}
+          </p>
+        ) : (
+          <p className="mt-1 text-[15px] font-medium text-[var(--ink)]">{run.request_text}</p>
+        )}
       </div>
 
-      <div>
+      <div className="prose-measure">
         <h2
           id="clarify-heading"
-          className="text-xl font-medium text-[var(--ink)] tracking-[-0.01em]"
+          className="text-xl sm:text-2xl font-semibold text-[var(--ink)] tracking-[-0.015em]"
         >
           Quick clarification before searching
         </h2>
-        <p className="text-sm text-[var(--ink-secondary)] mt-1">
-          No jobs API calls have been made yet. Answer these targeted questions to resume on the
-          same research thread.
+        <p className="text-[15px] text-[var(--ink-secondary)] mt-1.5 leading-6">
+          No job listings have been fetched yet. Answer these targeted questions so the search
+          targets the right discipline and market on this same thread.
         </p>
       </div>
 
@@ -78,12 +91,14 @@ export function ClarificationPanel({
             return (
               <div key={q.question_id} className="py-5">
                 <fieldset className="space-y-3">
-                  <legend className="text-sm font-medium text-[var(--ink)] float-left w-full mb-1">
+                  <legend className="text-base font-medium text-[var(--ink)] float-left w-full mb-1">
                     {idx + 1}. {q.prompt}
                   </legend>
                   <div className="clear-both" />
                   {q.rationale && (
-                    <p className="text-xs text-[var(--ink-secondary)] leading-5 !mt-0">{q.rationale}</p>
+                    <p className="text-sm text-[var(--ink-secondary)] leading-6 !mt-0 prose-measure">
+                      {q.rationale}
+                    </p>
                   )}
 
                   <div className="flex flex-wrap gap-2">
@@ -95,7 +110,7 @@ export function ClarificationPanel({
                           type="button"
                           aria-pressed={active}
                           onClick={() => setAnswer(q.question_id, opt)}
-                          className={`h-9 rounded-lg border px-3.5 text-sm font-normal transition-colors duration-150 cursor-pointer ${
+                          className={`h-10 rounded-lg border px-4 text-sm transition-colors duration-150 cursor-pointer ${
                             active
                               ? "bg-[var(--primary)] text-white border-[var(--primary)] font-medium"
                               : "bg-[var(--surface)] text-[var(--ink)] border-[var(--border)] hover:bg-[var(--surface-subtle)] hover:border-[var(--border-strong)]"
@@ -108,12 +123,12 @@ export function ClarificationPanel({
                   </div>
 
                   {q.allow_free_text && (
-                    <div className="pt-1">
+                    <div className="pt-1.5 max-w-xl">
                       <label
                         htmlFor={`answer-${q.question_id}`}
-                        className="block text-xs text-[var(--ink-muted)] mb-2"
+                        className="block text-[13px] font-medium text-[var(--ink-muted)] mb-1.5"
                       >
-                        Or type your own answer
+                        Or enter a specific value
                       </label>
                       <input
                         id={`answer-${q.question_id}`}
@@ -121,7 +136,7 @@ export function ClarificationPanel({
                         value={current}
                         onChange={(e) => setAnswer(q.question_id, e.target.value)}
                         placeholder="Custom answer or select an option above"
-                        className="w-full h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] hover:border-[var(--border-strong)] transition-colors duration-150"
+                        className="w-full h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 text-[15px] text-[var(--ink)] placeholder:text-[var(--ink-muted)] hover:border-[var(--border-strong)] transition-colors duration-150"
                       />
                     </div>
                   )}

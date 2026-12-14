@@ -38,20 +38,22 @@ export function ResearchProgress({
   return (
     <section
       aria-labelledby="progress-heading"
-      className="max-w-4xl mx-auto bg-[var(--surface)] border border-[var(--hairline)] rounded-2xl shadow-[var(--shadow-sheet)] p-6 sm:p-8 space-y-6"
+      className="max-w-5xl mx-auto bg-[var(--surface)] border border-[var(--hairline)] rounded-2xl shadow-[var(--shadow-sheet)] p-6 sm:p-8 space-y-6"
     >
-      <div className="rounded-xl bg-[var(--surface-subtle)] px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-xl bg-[var(--surface-subtle)] px-4 py-3.5 text-sm flex flex-wrap items-center justify-between gap-3">
         <div>
-          <span className="block text-xs text-[var(--ink-muted)]">Original request</span>
-          <p className="mt-1 font-medium text-[var(--ink)]">{run.request_text}</p>
+          <span className="block text-[13px] font-medium text-[var(--ink-muted)]">
+            Search request
+          </span>
+          <p className="mt-1 text-[15px] font-medium text-[var(--ink)]">{run.request_text}</p>
         </div>
         <span
-          className={`inline-flex items-center gap-2 text-xs font-medium ${statusTextClasses(
+          className={`inline-flex items-center gap-2 text-sm font-medium ${statusTextClasses(
             run.status
           )}`}
         >
           <span
-            className={`w-1.5 h-1.5 rounded-full ${statusDotClasses(run.status)}`}
+            className={`w-2 h-2 rounded-full ${statusDotClasses(run.status)}`}
             aria-hidden="true"
           />
           <span>{humanizeStatus(run.status)}</span>
@@ -62,25 +64,25 @@ export function ResearchProgress({
         <div className="flex items-start gap-3">
           {isRunning ? (
             <Loader2
-              className="w-5 h-5 mt-0.5 text-[var(--accent)] animate-spin shrink-0"
+              className="w-5 h-5 mt-1 text-[var(--accent)] animate-spin shrink-0"
               strokeWidth={1.5}
               aria-hidden="true"
             />
           ) : isError ? (
             <AlertCircle
-              className="w-5 h-5 mt-0.5 text-[var(--danger-ink)] shrink-0"
+              className="w-5 h-5 mt-1 text-[var(--danger-ink)] shrink-0"
               strokeWidth={1.5}
               aria-hidden="true"
             />
           ) : (
             <CheckCircle2
-              className="w-5 h-5 mt-0.5 text-[var(--ink-muted)] shrink-0"
+              className="w-5 h-5 mt-1 text-[var(--ink-muted)] shrink-0"
               strokeWidth={1.5}
               aria-hidden="true"
             />
           )}
           <div>
-            <h2 id="progress-heading" className="text-lg font-medium text-[var(--ink)]">
+            <h2 id="progress-heading" className="text-lg sm:text-xl font-semibold text-[var(--ink)]">
               {isRunning
                 ? "Collecting and analyzing market evidence"
                 : isError
@@ -89,7 +91,7 @@ export function ResearchProgress({
                     ? `Run ${humanizeStatus(run.status).toLowerCase()}`
                     : "Research status"}
             </h2>
-            <p className="text-xs text-[var(--ink-secondary)] mt-1">
+            <p className="text-sm text-[var(--ink-secondary)] mt-1">
               Last checkpoint{" "}
               <span className="font-mono-code font-medium text-[var(--ink)]">
                 {run.last_checkpoint_node || run.current_stage}
@@ -108,7 +110,7 @@ export function ResearchProgress({
           <button
             type="button"
             onClick={onRefresh}
-            className="inline-flex items-center gap-2 h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors duration-150 cursor-pointer"
+            className="inline-flex items-center gap-2 h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors duration-150 cursor-pointer"
           >
             <RefreshCw className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
             <span>Refresh</span>
@@ -117,7 +119,7 @@ export function ResearchProgress({
             <button
               type="button"
               onClick={onCancel}
-              className="inline-flex items-center gap-2 h-8 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 text-xs font-medium text-[var(--danger-ink)] hover:opacity-90 transition-opacity duration-150 cursor-pointer"
+              className="inline-flex items-center gap-2 h-9 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3.5 text-sm font-medium text-[var(--danger-ink)] hover:opacity-90 transition-opacity duration-150 cursor-pointer"
             >
               <Square className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
               <span>Cancel run</span>
@@ -130,39 +132,41 @@ export function ResearchProgress({
       {isError && (
         <div
           role="alert"
-          className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-4 space-y-3"
+          className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-5 space-y-4"
         >
-          <div>
-            <p className="text-sm font-medium text-[var(--danger-ink)]">
+          <div className="prose-measure">
+            <p className="text-[15px] font-semibold text-[var(--danger-ink)]">
               {run.error_message || "An error interrupted this run."}
             </p>
             {run.recovery_action && (
-              <p className="text-xs text-[var(--ink-secondary)] mt-1">{run.recovery_action}</p>
+              <p className="text-sm text-[var(--ink-secondary)] mt-1 leading-6">
+                {run.recovery_action}
+              </p>
             )}
           </div>
 
           {run.retry_cost_warning && (
-            <div className="rounded-lg bg-[var(--surface)] border border-[var(--danger-border)] p-3 text-xs text-[var(--ink)] space-y-2">
-              <p>{run.retry_cost_warning}</p>
-              <label className="inline-flex items-center gap-2 font-medium cursor-pointer">
+            <div className="rounded-lg bg-[var(--surface)] border border-[var(--danger-border)] p-3.5 text-sm text-[var(--ink)] space-y-2.5">
+              <p className="text-[var(--ink-secondary)]">{run.retry_cost_warning}</p>
+              <label className="inline-flex items-start gap-2.5 font-medium cursor-pointer">
                 <input
                   type="checkbox"
                   checked={ackRetryCost}
                   onChange={(e) => setAckRetryCost(e.target.checked)}
-                  className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--primary)]"
+                  className="mt-0.5 h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--primary)]"
                 />
                 <span>I understand retrying in Live Research mode may incur additional calls</span>
               </label>
             </div>
           )}
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2.5">
             {run.status === "retryable_error" && (
               <button
                 type="button"
                 disabled={Boolean(run.retry_cost_warning) && !ackRetryCost}
                 onClick={() => onRetry(ackRetryCost)}
-                className="inline-flex items-center gap-2 h-9 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-45 text-white text-xs font-medium px-4 cursor-pointer"
+                className="inline-flex items-center gap-2 h-10 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-45 text-white text-sm font-medium px-4 cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                 <span>Retry from checkpoint</span>
@@ -171,9 +175,9 @@ export function ResearchProgress({
             <button
               type="button"
               onClick={onEditNew}
-              className="h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+              className="h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 text-sm font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] cursor-pointer"
             >
-              Revise request without losing text
+              Revise request without losing inputs
             </button>
           </div>
         </div>
@@ -182,28 +186,28 @@ export function ResearchProgress({
       {isCancelledOrExpired && (
         <div className="rounded-xl bg-[var(--surface-subtle)] p-4 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-[var(--ink-secondary)]">
-            This run is {run.status}. Your original request has been preserved.
+            This run is {run.status}. Your original role and location inputs have been preserved.
           </p>
           <button
             type="button"
             onClick={onEditNew}
-            className="h-9 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-medium px-4 cursor-pointer"
+            className="h-10 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-sm font-medium px-4 cursor-pointer"
           >
-            Start a new search with this request
+            Start a new search with these inputs
           </button>
         </div>
       )}
 
       {/* Actual durable LangGraph stage feed */}
       <div className="pt-4 border-t border-[var(--hairline)]" aria-live="polite">
-        <h3 className="text-xs font-medium text-[var(--ink-muted)] mb-4">
+        <h3 className="text-[13px] font-semibold text-[var(--ink-muted)] mb-4">
           Recorded graph progress
         </h3>
         {events.length > 0 ? (
           <ol className="space-y-3">
             {events.map((ev, index) => (
-              <li key={ev.seq} className="flex items-start gap-3 text-sm">
-                <span className="flex flex-col items-center pt-1.5 shrink-0" aria-hidden="true">
+              <li key={ev.seq} className="flex items-start gap-3 text-[15px]">
+                <span className="flex flex-col items-center pt-2 shrink-0" aria-hidden="true">
                   <span
                     className={`w-2 h-2 rounded-full ${
                       index === events.length - 1 ? "bg-[var(--accent)]" : "bg-[var(--border-strong)]"
@@ -212,7 +216,7 @@ export function ResearchProgress({
                 </span>
                 <div className="flex-1 min-w-0 flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-[var(--hairline)] last:border-b-0">
                   <span className="text-[var(--ink)]">{ev.message}</span>
-                  <span className="text-xs font-mono-code text-[var(--ink-muted)] tabular-nums shrink-0">
+                  <span className="text-[13px] font-mono-code text-[var(--ink-muted)] tabular-nums shrink-0">
                     {formatDateTime(ev.created_at_utc)}
                   </span>
                 </div>

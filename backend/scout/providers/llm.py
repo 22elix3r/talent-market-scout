@@ -261,8 +261,22 @@ class _BaseLangChainScoutModel:
         clarification_round: int,
     ) -> tuple[IntentDecision, StageUsage]:
         supported_markets = format_supported_markets_summary()
-        payload = {
+        structured_role = (
+            minimize_outbound_text(str(constraints["role"]))
+            if constraints.get("role")
+            else None
+        )
+        structured_location = (
+            minimize_outbound_text(str(constraints["location"]))
+            if constraints.get("location")
+            else None
+        )
+        market_hint = constraints.get("market_country")
+        payload: dict[str, Any] = {
             "request_text": minimize_outbound_text(request_text),
+            "structured_role": structured_role,
+            "structured_location": structured_location,
+            "market_country_hint": market_hint,
             "explicit_constraints": constraints,
             "qa_history": [q.model_dump(mode="json") for q in qa_history],
             "clarification_round": clarification_round,
@@ -279,6 +293,12 @@ class _BaseLangChainScoutModel:
         # that MARKET_PROFILES explicitly supports, run one corrective turn citing the registry.
         if decision.status == "blocked_unsupported":
             loc_candidates: list[str] = []
+            if structured_location:
+                if market_hint in MARKET_PROFILES:
+                    loc_candidates.append(
+                        f"{structured_location}, {MARKET_PROFILES[str(market_hint)].country_name}"
+                    )
+                loc_candidates.append(structured_location)
             if decision.location is not None and decision.location.original_text:
                 loc_candidates.append(decision.location.original_text)
             _role_raw, extracted_loc, _sen, _wm = _extract_role_and_location(request_text)
@@ -882,7 +902,48 @@ class ScriptedScoutModel:
         clarification_round: int,
     ) -> tuple[IntentDecision, StageUsage]:
         t0 = time.monotonic()
-        role_raw, loc_raw, det_sen, det_wm = _extract_role_and_location(request_text)
+        structured_role = str(constraints.get("role") or "").strip()
+        structured_loc = str(constraints.get("location") or "").strip()
+        market_hint = str(constraints.get("market_country") or "").strip().lower() or None
+
+        if structured_role or structured_loc:
+            # Preserve commas inside structured role/location verbatim (never split on ',')
+            role_raw = structured_role
+            loc_raw = structured_loc
+            det_sen = None
+            det_wm = None
+            if not role_raw or not loc_raw:
+                fb_role, fb_loc, det_sen, det_wm = _extract_role_and_location(request_text)
+                role_raw = role_raw or fb_role
+                loc_raw = loc_raw or fb_loc
+            else:
+                # Still infer optional seniority/work_mode hints from structured text when unspecified
+                combined_hint = f"{role_raw} {loc_raw}"
+                if re.search(r"\bremote\b", combined_hint, re.IGNORECASE):
+                    det_wm = "remote"
+                elif re.search(r"\bhybrid\b", combined_hint, re.IGNORECASE):
+                    det_wm = "hybrid"
+                elif re.search(r"\b(?:on[\s-]?site|onsite|in[\s-]?office)\b", combined_hint, re.IGNORECASE):
+                    det_wm = "onsite"
+                tokens = role_raw.split()
+                if tokens and tokens[0].lower().rstrip(".") in {
+                    p.rstrip(".") for p in _SENIORITY_PREFIXES
+                }:
+                    first_tok = tokens[0].lower().rstrip(".")
+                    if first_tok in {"sr", "senior"}:
+                        det_sen = "senior"
+                    elif first_tok in {"jr", "junior", "entry-level"}:
+                        det_sen = "junior"
+                    elif first_tok in {"staff", "principal"}:
+                        det_sen = "staff"
+                    elif first_tok == "lead":
+                        det_sen = "lead"
+                    elif first_tok == "intern":
+                        det_sen = "intern"
+                    elif first_tok in {"mid", "mid-level"}:
+                        det_sen = "mid"
+        else:
+            role_raw, loc_raw, det_sen, det_wm = _extract_role_and_location(request_text)
 
         # Merge answers from previous Q&A rounds
         answers_by_field: dict[str, str] = {}
@@ -994,6 +1055,27 @@ class ScriptedScoutModel:
         location_obj, disambig_choices = resolve_location(
             loc_input, allow_state_wide=allow_statewide
         )
+        if (
+            market_hint in MARKET_PROFILES
+            and loc_input
+            and (
+                location_obj is None
+                or (
+                    location_obj.country_code != market_hint
+                    and location_obj.country_code != "unsupported"
+                )
+            )
+        ):
+            hint_profile = MARKET_PROFILES[market_hint]
+            hinted_obj, hinted_choices = resolve_location(
+                f"{loc_input}, {hint_profile.country_name}",
+                allow_state_wide=allow_statewide,
+            )
+            if hinted_obj is not None and hinted_obj.country_code == market_hint:
+                location_obj, disambig_choices = hinted_obj, hinted_choices
+                assumptions.append(
+                    f"Applied market disambiguation filter: {hint_profile.country_name} ({market_hint.upper()})."
+                )
 
         # Fallback if combining "Austin, Texas" or bare answer worked better directly
         if location_obj is None and loc_answer:

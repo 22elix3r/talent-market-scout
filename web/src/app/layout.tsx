@@ -9,9 +9,9 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
-  title: "Talent Market Scout — Local Research Workspace",
+  title: "Talent Market Scout — Research Workspace",
   description:
-    "Human-in-the-loop LangGraph agent producing evidence-backed talent market briefs for customer success managers.",
+    "Human-in-the-loop talent market research workspace producing evidence-backed pay, demand, and skills briefs.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

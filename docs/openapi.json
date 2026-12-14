@@ -1897,7 +1897,7 @@
           "revisions"
         ],
         "summary": "Compare Revisions",
-        "description": "Compare two profile-owned saved revisions side by side with compatibility guardrails.",
+        "description": "Compare two profile-owned saved revisions or supplied live samples with guardrails.",
         "operationId": "compare_revisions_api_v1_compare_get",
         "parameters": [
           {
@@ -2507,6 +2507,38 @@
           "work_mode": {
             "type": "string",
             "title": "Work Mode"
+          },
+          "market_country_hint": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "in",
+                  "us",
+                  "gb",
+                  "ca",
+                  "au"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Country Hint"
+          },
+          "include_keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Include Keywords"
+          },
+          "exclude_keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Exclude Keywords"
           },
           "currency": {
             "type": "string",
@@ -3192,10 +3224,61 @@
       "CreateRunRequest": {
         "properties": {
           "request_text": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 3,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Request Text"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "market_country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "in",
+                  "us",
+                  "gb",
+                  "ca",
+                  "au"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Country"
           },
           "seniority": {
             "type": "string",
@@ -3253,6 +3336,22 @@
               }
             ],
             "title": "Lookback Days"
+          },
+          "include_keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Include Keywords"
+          },
+          "exclude_keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Exclude Keywords"
           },
           "review_plan_before_search": {
             "anyOf": [
@@ -3321,11 +3420,8 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "request_text"
-        ],
         "title": "CreateRunRequest",
-        "description": "Start a new talent market research run."
+        "description": "Start a new talent market research run via structured role/location or free-text request."
       },
       "DemandStats": {
         "properties": {
@@ -3671,13 +3767,57 @@
               {
                 "type": "string",
                 "maxLength": 500,
-                "minLength": 3
+                "minLength": 2
               },
               {
                 "type": "null"
               }
             ],
             "title": "Request Text"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "market_country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "in",
+                  "us",
+                  "gb",
+                  "ca",
+                  "au"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Country"
           },
           "seniority": {
             "anyOf": [
@@ -3747,6 +3887,36 @@
               }
             ],
             "title": "Lookback Days"
+          },
+          "include_keywords": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Include Keywords"
+          },
+          "exclude_keywords": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exclude Keywords"
           },
           "review_plan_before_search": {
             "anyOf": [
@@ -4927,6 +5097,36 @@
               }
             ],
             "title": "Lock Lookback"
+          },
+          "include_keywords": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Include Keywords"
+          },
+          "exclude_keywords": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exclude Keywords"
           }
         },
         "additionalProperties": false,
@@ -6279,6 +6479,22 @@
             ],
             "title": "Currency",
             "default": "USD"
+          },
+          "include_keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Include Keywords"
+          },
+          "exclude_keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Exclude Keywords"
           },
           "permitted_expansions": {
             "items": {

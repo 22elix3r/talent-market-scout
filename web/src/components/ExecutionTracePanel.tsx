@@ -60,7 +60,7 @@ export function ExecutionTracePanel({
         <div className="flex flex-wrap items-center gap-3">
           <h2
             id="trace-integrity-heading"
-            className="text-sm font-medium text-[var(--ink)] inline-flex items-center gap-2"
+            className="text-base font-semibold text-[var(--ink)] inline-flex items-center gap-2"
           >
             <GitBranch
               className="w-4 h-4 text-[var(--ink-muted)]"
@@ -72,7 +72,7 @@ export function ExecutionTracePanel({
 
           {integrity && (
             <span
-              className={`inline-flex items-center gap-1.5 text-xs font-medium ${
+              className={`inline-flex items-center gap-1.5 text-[13px] font-medium ${
                 integrity.passed ? "text-[var(--positive-ink)]" : "text-[var(--danger-ink)]"
               }`}
             >
@@ -94,9 +94,9 @@ export function ExecutionTracePanel({
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded((prev) => !prev)}
-          className="no-print inline-flex items-center gap-1 h-8 rounded-lg px-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
+          className="no-print inline-flex items-center gap-1.5 h-9 rounded-lg px-3 text-sm font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
         >
-          <span>{expanded ? "Hide trace inspector" : "Inspect LangGraph trace & tool calls"}</span>
+          <span>{expanded ? "Hide trace inspector" : "Inspect execution trace & tool calls"}</span>
           {expanded ? (
             <ChevronUp className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
           ) : (
@@ -106,18 +106,18 @@ export function ExecutionTracePanel({
       </div>
 
       {expanded && (
-        <div className="space-y-4 rounded-xl bg-[var(--canvas)] p-5 text-xs">
+        <div className="space-y-4 rounded-xl border border-[var(--hairline)] bg-[var(--canvas)] p-5 text-[13px]">
           {/* Independent Pre-Export Integrity Checks */}
           {integrity && (
             <div className="space-y-2">
-              <p className="font-medium text-[var(--ink)]">
+              <p className="font-semibold text-[var(--ink)]">
                 Pre-export independent verification checks
               </p>
               <div className="flex flex-wrap gap-2">
                 {integrity.checks_run.map((chk) => (
                   <span
                     key={chk}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-[var(--surface)] px-2.5 py-1 font-mono-code text-xs text-[var(--ink-secondary)]"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[var(--hairline)] bg-[var(--surface)] px-2.5 py-1 font-mono-code text-[13px] text-[var(--ink-secondary)]"
                   >
                     <Check
                       className="w-3.5 h-3.5 text-[var(--positive-ink)] shrink-0"
@@ -129,7 +129,7 @@ export function ExecutionTracePanel({
                 ))}
               </div>
               {integrity.discrepancies && integrity.discrepancies.length > 0 && (
-                <ul className="list-disc pl-4 text-[var(--danger-ink)] space-y-1">
+                <ul className="list-disc pl-5 text-[var(--danger-ink)] space-y-1">
                   {integrity.discrepancies.map((d) => (
                     <li key={d}>{d}</li>
                   ))}
@@ -138,16 +138,16 @@ export function ExecutionTracePanel({
             </div>
           )}
 
-          {/* LangGraph Node Traversal Sequence */}
+          {/* Graph Node Traversal Sequence */}
           <div className="pt-4 border-t border-[var(--hairline)] space-y-2">
-            <p className="font-medium text-[var(--ink)]">
-              LangGraph node execution path ({trace.length} steps)
+            <p className="font-semibold text-[var(--ink)]">
+              Workflow execution path ({trace.length} steps)
             </p>
             {trace.length > 0 ? (
               <ol className="flex flex-wrap items-center gap-2">
                 {trace.map((node, idx) => (
                   <li key={`${node}-${idx}`} className="inline-flex items-center gap-2">
-                    <span className="rounded-md bg-[var(--surface)] px-2.5 py-1 font-mono-code text-xs text-[var(--ink)]">
+                    <span className="rounded-md border border-[var(--hairline)] bg-[var(--surface)] px-2.5 py-1 font-mono-code text-[13px] text-[var(--ink)]">
                       {idx + 1}. {node}
                     </span>
                     {idx < trace.length - 1 && (
@@ -167,13 +167,13 @@ export function ExecutionTracePanel({
 
           {/* Validated Tool Call Log */}
           <div className="pt-4 border-t border-[var(--hairline)] space-y-2">
-            <p className="font-medium text-[var(--ink)]">
+            <p className="font-semibold text-[var(--ink)]">
               Server-validated <code className="font-mono-code">search_jobs</code> tool calls (
               {attempts.length})
             </p>
             {attempts.length > 0 ? (
               <div className="overflow-x-auto rounded-lg bg-[var(--surface)] border border-[var(--hairline)]">
-                <table className="w-full text-left border-collapse text-xs tabular-nums">
+                <table className="w-full text-left border-collapse text-[13px] tabular-nums">
                   <thead>
                     <tr className="border-b border-[var(--hairline)] text-[var(--ink-muted)]">
                       <th className="py-2.5 px-3 font-medium">Round</th>
@@ -228,7 +228,7 @@ export function ExecutionTracePanel({
               <p className="text-[var(--ink-muted)]">No search tool calls recorded for this run.</p>
             )}
             {quota && Object.keys(quota).length > 0 && (
-              <div className="rounded-lg bg-[var(--surface)] border border-[var(--hairline)] px-3 py-2 text-xs text-[var(--ink-secondary)] flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
+              <div className="rounded-lg bg-[var(--surface)] border border-[var(--hairline)] px-3.5 py-2.5 text-[13px] text-[var(--ink-secondary)] flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
                 <span className="font-medium text-[var(--ink)]">Provider quota telemetry:</span>
                 {quota.records_remaining !== undefined && (
                   <span className="font-mono-code">

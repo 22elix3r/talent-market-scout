@@ -94,7 +94,7 @@ export function ExportModal({
     setError(null);
     try {
       await scoutApi.approveRevision(targetRunId, targetRev, {
-        reviewer_note: "Approved via local client handoff review",
+        reviewer_note: "Approved via client handoff review",
       });
       await onApproved(targetRev);
       const refreshed = await scoutApi.getExportPreview(targetRunId, targetRev, targetAudience);
@@ -130,16 +130,16 @@ export function ExportModal({
         aria-modal="true"
         aria-labelledby="export-modal-title"
         tabIndex={-1}
-        className="animate-modal-enter w-full max-w-xl max-h-[calc(100dvh-24px)] sm:max-h-[calc(100dvh-32px)] flex flex-col bg-[var(--surface)] rounded-2xl border border-[var(--hairline)] shadow-[var(--shadow-float)] overflow-hidden focus:outline-none"
+        className="animate-modal-enter w-full max-w-2xl max-h-[calc(100dvh-24px)] sm:max-h-[calc(100dvh-32px)] flex flex-col bg-[var(--surface)] rounded-2xl border border-[var(--hairline)] shadow-[var(--shadow-float)] overflow-hidden focus:outline-none"
       >
-        {/* Pinned Header: always reachable at 320x568 */}
+        {/* Pinned Header */}
         <div className="shrink-0 flex items-start justify-between gap-3 px-5 sm:px-6 pt-5 pb-4 border-b border-[var(--hairline)]">
           <div className="min-w-0">
-            <h2 id="export-modal-title" className="text-base sm:text-lg font-medium text-[var(--ink)]">
+            <h2 id="export-modal-title" className="text-lg font-semibold text-[var(--ink)]">
               Export &amp; client handoff (Revision v{revisionNumber})
             </h2>
-            <p className="text-xs text-[var(--ink-secondary)] mt-1">
-              JSON, Markdown, and PDF are rendered from the same validated MarketBrief object.
+            <p className="text-sm text-[var(--ink-secondary)] mt-1">
+              PDF, Markdown, and JSON are generated from the same validated MarketBrief record.
             </p>
           </div>
           <button
@@ -147,7 +147,7 @@ export function ExportModal({
             type="button"
             onClick={onClose}
             aria-label="Close export modal"
-            className="h-8 w-8 rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 shrink-0 cursor-pointer"
+            className="h-9 w-9 rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
           </button>
@@ -169,15 +169,15 @@ export function ExportModal({
               role="radio"
               aria-checked={audience === "client_handoff"}
               onClick={() => setAudience("client_handoff")}
-              className={`rounded-xl border p-4 text-left text-xs transition-colors duration-150 cursor-pointer ${
+              className={`rounded-xl border p-4 text-left text-sm transition-colors duration-150 cursor-pointer ${
                 audience === "client_handoff"
                   ? "border-[var(--accent)] bg-[var(--accent-soft)]/50"
                   : "border-[var(--hairline)] hover:bg-[var(--canvas)]"
               }`}
             >
-              <span className="block font-medium text-[var(--ink)]">Client Handoff</span>
-              <span className="block mt-1 text-[var(--ink-secondary)] leading-5">
-                Redacts private Q&amp;A and internal diagnostics; requires revision approval
+              <span className="block font-semibold text-[var(--ink)]">Client Handoff</span>
+              <span className="block mt-1 text-[13px] text-[var(--ink-secondary)] leading-5">
+                Redacts private Q&amp;A and internal diagnostics; requires revision approval.
               </span>
             </button>
 
@@ -186,15 +186,15 @@ export function ExportModal({
               role="radio"
               aria-checked={audience === "assessment_full"}
               onClick={() => setAudience("assessment_full")}
-              className={`rounded-xl border p-4 text-left text-xs transition-colors duration-150 cursor-pointer ${
+              className={`rounded-xl border p-4 text-left text-sm transition-colors duration-150 cursor-pointer ${
                 audience === "assessment_full"
                   ? "border-[var(--accent)] bg-[var(--accent-soft)]/50"
                   : "border-[var(--hairline)] hover:bg-[var(--canvas)]"
               }`}
             >
-              <span className="block font-medium text-[var(--ink)]">Full Assessment Brief</span>
-              <span className="block mt-1 text-[var(--ink-secondary)] leading-5">
-                Retains full Q&amp;A, exclusions, run notes, and provenance
+              <span className="block font-semibold text-[var(--ink)]">Full Assessment Brief</span>
+              <span className="block mt-1 text-[13px] text-[var(--ink-secondary)] leading-5">
+                Retains full Q&amp;A, exclusions, run notes, and provenance details.
               </span>
             </button>
           </div>
@@ -202,7 +202,7 @@ export function ExportModal({
           {error && (
             <div
               role="alert"
-              className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-xs text-[var(--danger-ink)]"
+              className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3.5 text-sm text-[var(--danger-ink)]"
             >
               {error}
             </div>
@@ -213,16 +213,16 @@ export function ExportModal({
           )}
 
           {!loading && preview && (
-            <div className="space-y-4 text-xs">
+            <div className="space-y-4 text-sm">
               {!preview.allowed && (
                 <div className="rounded-xl border border-[var(--warn-border)] bg-[var(--warn-bg)] p-4 text-[var(--warn-ink)] space-y-3">
                   <div className="flex items-start gap-2.5">
                     <AlertTriangle
-                      className="w-4 h-4 shrink-0 mt-0.5"
+                      className="w-5 h-5 shrink-0 mt-0.5"
                       strokeWidth={1.5}
                       aria-hidden="true"
                     />
-                    <p className="font-medium text-[var(--ink)] leading-5">
+                    <p className="font-medium text-[var(--ink)] leading-6">
                       {preview.blocking_reason}
                     </p>
                   </div>
@@ -231,7 +231,7 @@ export function ExportModal({
                       type="button"
                       disabled={approving}
                       onClick={() => void handleApprove()}
-                      className="inline-flex items-center gap-2 h-9 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-45 text-white font-medium px-4 transition-colors duration-150 cursor-pointer"
+                      className="inline-flex items-center gap-2 h-10 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-45 text-white text-sm font-medium px-4 transition-colors duration-150 cursor-pointer"
                     >
                       <ShieldCheck className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                       <span>
@@ -243,7 +243,7 @@ export function ExportModal({
               )}
 
               {preview.allowed && (
-                <div className="rounded-xl bg-[var(--positive-bg)] p-3 text-[var(--positive-ink)] flex items-center gap-2">
+                <div className="rounded-xl bg-[var(--positive-bg)] p-3.5 text-[var(--positive-ink)] flex items-center gap-2 text-sm">
                   <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                   <span>
                     Ready to export · Revision v{preview.revision_number} ({preview.approval_status}
@@ -253,9 +253,9 @@ export function ExportModal({
               )}
 
               {preview.redactions_applied.length > 0 && (
-                <div className="rounded-xl bg-[var(--canvas)] p-4">
-                  <p className="font-medium text-[var(--ink)] mb-1.5">Redactions applied</p>
-                  <ul className="list-disc pl-4 space-y-1 text-[var(--ink-secondary)]">
+                <div className="rounded-xl bg-[var(--canvas)] border border-[var(--hairline)] p-4">
+                  <p className="font-semibold text-[var(--ink)] mb-1.5">Redactions applied</p>
+                  <ul className="list-disc pl-5 space-y-1 text-[13px] text-[var(--ink-secondary)]">
                     {preview.redactions_applied.map((r) => (
                       <li key={r}>{r}</li>
                     ))}
@@ -263,23 +263,23 @@ export function ExportModal({
                 </div>
               )}
 
-              <p className="text-[var(--ink-secondary)]">
-                <span className="text-[var(--ink-muted)]">Attribution included:</span>{" "}
+              <p className="text-[13px] text-[var(--ink-secondary)]">
+                <span className="font-medium text-[var(--ink-muted)]">Attribution included:</span>{" "}
                 {preview.attribution}
               </p>
             </div>
           )}
         </div>
 
-        {/* Pinned Action Footer: downloads remain directly accessible at 320x568 */}
+        {/* Pinned Action Footer */}
         {!loading && preview && (
-          <div className="shrink-0 px-5 sm:px-6 py-4 border-t border-[var(--hairline)] bg-[var(--surface)] flex flex-wrap items-center gap-2 text-xs">
+          <div className="shrink-0 px-5 sm:px-6 py-4 border-t border-[var(--hairline)] bg-[var(--surface)] flex flex-wrap items-center gap-2.5 text-sm">
             {preview.allowed ? (
               <>
                 <a
                   href={scoutApi.exportUrl(runId, revisionNumber, audience, "pdf")}
                   download
-                  className="inline-flex items-center gap-2 h-9 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-medium px-4 transition-colors duration-150"
+                  className="inline-flex items-center gap-2 h-10 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-medium px-4 transition-colors duration-150"
                 >
                   <FileDown className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                   <span>Download PDF</span>
@@ -287,7 +287,7 @@ export function ExportModal({
                 <a
                   href={scoutApi.exportUrl(runId, revisionNumber, audience, "markdown")}
                   download
-                  className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-[var(--border)] px-3.5 font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors duration-150"
+                  className="inline-flex items-center gap-1.5 h-10 rounded-lg border border-[var(--border)] px-3.5 font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors duration-150"
                 >
                   <FileText
                     className="w-4 h-4 text-[var(--ink-muted)]"
@@ -299,7 +299,7 @@ export function ExportModal({
                 <a
                   href={scoutApi.exportUrl(runId, revisionNumber, audience, "json")}
                   download
-                  className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-[var(--border)] px-3.5 font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors duration-150"
+                  className="inline-flex items-center gap-1.5 h-10 rounded-lg border border-[var(--border)] px-3.5 font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors duration-150"
                 >
                   <Download
                     className="w-4 h-4 text-[var(--ink-muted)]"
@@ -310,7 +310,7 @@ export function ExportModal({
                 </a>
               </>
             ) : (
-              <p className="text-[var(--ink-muted)]">
+              <p className="text-sm text-[var(--ink-muted)]">
                 Resolve the gate above to enable downloads for this audience.
               </p>
             )}

@@ -90,25 +90,38 @@ def _invite_error_response(
     if wants_html:
         safe_title = html.escape(message)
         safe_recovery = html.escape(recovery_action)
+        safe_badge = html.escape(
+            "Invitation revoked"
+            if error_code == "invite_revoked"
+            else "Invitation expired"
+            if error_code == "invite_expired"
+            else "Reviewer access unavailable"
+        )
         body = f"""<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Reviewer invitation unavailable · Talent Market Scout</title>
+  <title>{safe_badge} · Talent Market Scout</title>
   <style>
-    body {{ font-family: system-ui, -apple-system, sans-serif; background: #f8f9fb; color: #111827; margin: 0; display: grid; place-items: center; min-height: 100vh; padding: 24px; }}
-    main {{ max-width: 460px; width: 100%; background: #ffffff; border: 1px solid #e5e7eb; border-radius: 16px; padding: 28px; box-shadow: 0 1px 3px rgba(16,24,40,.06); }}
-    h1 {{ margin: 0 0 10px; font-size: 18px; font-weight: 600; }}
-    p {{ margin: 0 0 14px; font-size: 14px; line-height: 1.55; color: #4b5563; }}
-    a {{ display: inline-block; margin-top: 6px; padding: 8px 14px; border-radius: 8px; background: #0f172a; color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 500; }}
+    body {{ font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif; font-size: 16px; background: #f7f8fa; color: #111827; margin: 0; display: grid; place-items: center; min-height: 100vh; padding: 24px; }}
+    main {{ max-width: 500px; width: 100%; background: #ffffff; border: 1px solid rgba(15,23,42,.08); border-radius: 16px; padding: 32px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }}
+    .brand {{ display: flex; align-items: center; gap: 10px; margin-bottom: 20px; font-size: 15px; font-weight: 500; color: #111827; }}
+    .mark {{ width: 32px; height: 32px; border-radius: 8px; background: #2450a3; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-family: ui-monospace, monospace; font-size: 13px; font-weight: 500; }}
+    .badge {{ display: inline-block; margin-bottom: 10px; padding: 4px 10px; border-radius: 999px; background: #fdf2f2; color: #991b1b; border: 1px solid rgba(153,27,27,.2); font-size: 13px; font-weight: 500; }}
+    h1 {{ margin: 0 0 10px; font-size: 20px; font-weight: 500; line-height: 1.3; }}
+    p {{ margin: 0 0 20px; font-size: 15px; line-height: 1.6; color: #475467; }}
+    a {{ display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 8px; background: #2450a3; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 500; }}
+    a:hover {{ background: #1c3f82; }}
   </style>
 </head>
 <body>
   <main>
+    <div class="brand"><span class="mark">TS</span><span>Talent Market Scout</span></div>
+    <span class="badge">{safe_badge}</span>
     <h1>{safe_title}</h1>
     <p>{safe_recovery}</p>
-    <a href="/">Go to sign-in</a>
+    <a href="/">Owner sign-in</a>
   </main>
 </body>
 </html>"""

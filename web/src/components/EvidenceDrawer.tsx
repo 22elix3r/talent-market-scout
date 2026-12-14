@@ -1,7 +1,7 @@
 "use client";
 
-import { ExternalLink, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ExternalLink, Search, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ScoutApiError, scoutApi } from "@/lib/api-client";
 import type {
   CorrectionItem,
@@ -21,6 +21,7 @@ interface EvidenceDrawerProps {
   revisionNumber: number;
   currency: "INR" | "USD" | "GBP" | "CAD" | "AUD";
   factId: string | null;
+  initialStatus?: string;
   open: boolean;
   sampleId?: string | null;
   onClose: () => void;
@@ -33,6 +34,39 @@ interface ScopedEvidence {
   factId: string | null;
   statusFilter: string;
   data: EvidencePageResponse;
+}
+
+interface PostingItem {
+  posting_id: string;
+  ref_code: string;
+  provider?: string;
+  title: string;
+  employer?: string | null;
+  location?: string | null;
+  created_at_utc?: string | null;
+  first_seen_at_utc?: string | null;
+  updated_at_utc?: string | null;
+  redirect_url?: string | null;
+  source_vendor?: string | null;
+  source_posting_id?: string | null;
+  source_attribution_text?: string | null;
+  source_attribution_url?: string | null;
+  inclusion_status: string;
+  inclusion_reason: string;
+  original_pay_display?: string | null;
+  normalized_annual_pay?: number | null;
+  pay_currency?: string | null;
+  pay_normalization_method?: string | null;
+  pay_status: string;
+  pay_exclusion_reason?: string | null;
+  extracted_skills?: string[];
+  extraction_status?: string;
+  snippet_excerpt?: string | null;
+  snippet_expired?: boolean;
+  supports_selected_fact?: boolean;
+  selected_fact_exclusion?: string | null;
+  analyst_overridden?: boolean;
+  analyst_override_note?: string | null;
 }
 
 const STATUS_TABS = [
@@ -48,12 +82,14 @@ export function EvidenceDrawer({
   revisionNumber,
   currency,
   factId,
+  initialStatus = "all",
   open,
   sampleId = null,
   onClose,
   onRevisionCreated,
 }: EvidenceDrawerProps) {
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>(initialStatus);
+  const [searchQuery, setSearchQuery] = useState("");
   const [evidenceState, setEvidenceState] = useState<ScopedEvidence | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,12 +113,13 @@ export function EvidenceDrawer({
     onCloseRef.current = onClose;
   }, [onClose]);
 
-  // Reset filter and open editor when switching inspected fact or revision
+  // Reset filter and open editor when switching inspected fact, initialStatus, or revision
   useEffect(() => {
-    setStatusFilter("all");
+    setStatusFilter(initialStatus || "all");
+    setSearchQuery("");
     setEditingPostingId(null);
     setCorrError(null);
-  }, [runId, factId, revisionNumber]);
+  }, [runId, factId, revisionNumber, initialStatus]);
 
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1024px)");
@@ -155,8 +192,6 @@ export function EvidenceDrawer({
     };
   }, [open, runId, revisionNumber, factId, statusFilter, sampleId]);
 
-  if (!open) return null;
-
   const data =
     evidenceState &&
     evidenceState.runId === runId &&
@@ -165,6 +200,30 @@ export function EvidenceDrawer({
     evidenceState.statusFilter === statusFilter
       ? evidenceState.data
       : null;
+
+  const filteredItems = useMemo(() => {
+    const items = (data?.items || []) as unknown as PostingItem[];
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((p) => {
+      const hay = [
+        p.ref_code,
+        p.title,
+        p.employer,
+        p.location,
+        p.inclusion_reason,
+        p.pay_exclusion_reason,
+        p.selected_fact_exclusion,
+        ...(p.extracted_skills || []),
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [data, searchQuery]);
+
+  if (!open) return null;
 
   const fact = data?.fact as
     | {
@@ -183,7 +242,7 @@ export function EvidenceDrawer({
     if (!editingPostingId) return;
     setCorrError(null);
     if (corrSourceRef.trim().length < 2 || corrReason.trim().length < 5) {
-      setCorrError("Provide a source reference and a clear reason (5+ characters)");
+      setCorrError("Provide a source reference and a clear reason (5+ characters).");
       return;
     }
 
@@ -228,12 +287,13 @@ export function EvidenceDrawer({
       {/* Drawer Header */}
       <div className="shrink-0 flex items-start justify-between gap-3 px-5 py-4 border-b border-[var(--hairline)]">
         <div className="min-w-0">
-          <span className="block text-xs font-mono-code text-[var(--ink-muted)]">
+          <span className="block text-[13px] font-mono-code text-[var(--ink-muted)]">
             Evidence inspector · v{revisionNumber}
+            {sampleId ? " · Read-only sample" : ""}
           </span>
           <h2
             id="evidence-drawer-title"
-            className="text-[15px] font-medium text-[var(--ink)] mt-1 leading-snug"
+            className="text-base font-semibold text-[var(--ink)] mt-1 leading-snug"
           >
             {fact?.label || "All observed postings & exclusions"}
           </h2>
@@ -243,7 +303,7 @@ export function EvidenceDrawer({
           type="button"
           onClick={onClose}
           aria-label="Close evidence inspector"
-          className="h-8 w-8 rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 shrink-0 cursor-pointer"
+          className="h-9 w-9 rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 shrink-0 cursor-pointer"
         >
           <X className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
         </button>
@@ -251,16 +311,16 @@ export function EvidenceDrawer({
 
       {/* Method & Summary */}
       {fact && (
-        <div className="shrink-0 px-5 py-4 bg-[var(--canvas)] border-b border-[var(--hairline)] text-xs space-y-1.5">
-          <p className="font-medium text-[var(--ink)] text-[13px] leading-5">
+        <div className="shrink-0 px-5 py-4 bg-[var(--canvas)] border-b border-[var(--hairline)] text-[13px] space-y-1.5">
+          <p className="font-semibold text-[var(--ink)] text-sm leading-5">
             {fact.value_display}
           </p>
           <p className="text-[var(--ink-secondary)] leading-5">
-            <span className="text-[var(--ink-muted)]">Method:</span> {fact.formula}
+            <span className="font-medium text-[var(--ink-muted)]">Method:</span> {fact.formula}
           </p>
           {fact.normalization_notes && fact.normalization_notes.length > 0 && (
             <p className="text-[var(--ink-secondary)] leading-5">
-              <span className="text-[var(--ink-muted)]">Normalization:</span>{" "}
+              <span className="font-medium text-[var(--ink-muted)]">Normalization:</span>{" "}
               {fact.normalization_notes.join(" ")}
             </p>
           )}
@@ -270,35 +330,53 @@ export function EvidenceDrawer({
         </div>
       )}
 
-      {/* Joveo-style Connected Segmented Status Filter */}
-      <div className="shrink-0 px-5 py-3 border-b border-[var(--hairline)] overflow-x-auto">
-        <div
-          role="group"
-          aria-label="Filter postings by status"
-          className="inline-flex items-center rounded-lg bg-[var(--surface-subtle)] p-1 gap-0.5 min-w-full"
-        >
-          {STATUS_TABS.map((t) => {
-            const active = statusFilter === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setStatusFilter(t.id)}
-                className={`flex-1 h-7 rounded-md px-2 text-xs whitespace-nowrap transition-colors duration-150 cursor-pointer ${
-                  active
-                    ? "bg-[var(--surface)] text-[var(--ink)] font-medium shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
-                    : "text-[var(--ink-secondary)] hover:text-[var(--ink)]"
-                }`}
-              >
-                {t.label}
-              </button>
-            );
-          })}
+      {/* Status Filter + Local Search */}
+      <div className="shrink-0 px-5 py-3 border-b border-[var(--hairline)] space-y-2.5">
+        <div className="overflow-x-auto">
+          <div
+            role="group"
+            aria-label="Filter postings by status"
+            className="inline-flex items-center rounded-lg bg-[var(--surface-subtle)] p-1 gap-0.5 min-w-full"
+          >
+            {STATUS_TABS.map((t) => {
+              const active = statusFilter === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setStatusFilter(t.id)}
+                  className={`flex-1 h-8 rounded-md px-2.5 text-[13px] whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+                    active
+                      ? "bg-[var(--surface)] text-[var(--ink)] font-medium shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
+                      : "text-[var(--ink-secondary)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="relative">
+          <Search
+            className="w-4 h-4 text-[var(--ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            aria-label="Filter visible evidence records"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Filter by title, employer, skill, or exclusion reason"
+            className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] hover:border-[var(--border-strong)] transition-colors duration-150"
+          />
         </div>
       </div>
 
-      {/* Clean Flat Hairline-Divided Posting Records */}
+      {/* Posting Records */}
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5">
         {loading && (
           <p className="text-sm text-[var(--ink-muted)] py-6">Loading supporting records…</p>
@@ -306,306 +384,289 @@ export function EvidenceDrawer({
         {error && (
           <p
             role="alert"
-            className="my-4 text-xs text-[var(--danger-ink)] bg-[var(--danger-bg)] border border-[var(--danger-border)] rounded-lg p-3"
+            className="my-4 text-sm text-[var(--danger-ink)] bg-[var(--danger-bg)] border border-[var(--danger-border)] rounded-lg p-3"
           >
             {error}
           </p>
         )}
 
-        {!loading && data && data.items.length > 0 && (
-          <div className="divide-y divide-[var(--hairline)]">
-            {data.items.map((raw) => {
-              const p = raw as {
-                posting_id: string;
-                ref_code: string;
-                provider?: string;
-                title: string;
-                employer?: string | null;
-                location?: string | null;
-                created_at_utc?: string | null;
-                first_seen_at_utc?: string | null;
-                updated_at_utc?: string | null;
-                redirect_url?: string | null;
-                source_vendor?: string | null;
-                source_posting_id?: string | null;
-                source_attribution_text?: string | null;
-                source_attribution_url?: string | null;
-                inclusion_status: string;
-                inclusion_reason: string;
-                original_pay_display?: string | null;
-                normalized_annual_pay?: number | null;
-                pay_currency?: string | null;
-                pay_normalization_method?: string | null;
-                pay_status: string;
-                pay_exclusion_reason?: string | null;
-                extracted_skills?: string[];
-                extraction_status?: string;
-                snippet_excerpt?: string | null;
-                snippet_expired?: boolean;
-                supports_selected_fact?: boolean;
-                selected_fact_exclusion?: string | null;
-                analyst_overridden?: boolean;
-                analyst_override_note?: string | null;
-              };
-              const isEditing = editingPostingId === p.posting_id;
+        {!loading && data && filteredItems.length > 0 && (
+          <>
+            {searchQuery.trim() && (
+              <p className="text-[13px] text-[var(--ink-muted)] pt-3">
+                Showing {filteredItems.length} of {data.items.length} loaded records
+              </p>
+            )}
+            <div className="divide-y divide-[var(--hairline)]">
+              {filteredItems.map((p) => {
+                const isEditing = editingPostingId === p.posting_id;
 
-              return (
-                <div key={p.posting_id} className="py-4 text-xs space-y-2.5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex items-baseline gap-2">
-                        <span className="font-mono-code font-medium text-[var(--accent)] shrink-0">
-                          {p.ref_code}
-                        </span>
-                        <span className="font-medium text-[var(--ink)] text-sm leading-snug">
-                          {p.title}
-                        </span>
+                return (
+                  <div key={p.posting_id} className="py-4 text-[13px] space-y-2.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-baseline gap-2">
+                          <span className="font-mono-code font-semibold text-[var(--accent)] shrink-0">
+                            {p.ref_code}
+                          </span>
+                          <span className="font-semibold text-[var(--ink)] text-sm leading-snug">
+                            {p.title}
+                          </span>
+                        </div>
+                        <p className="text-[13px] text-[var(--ink-muted)] mt-1 leading-5">
+                          {p.employer || "Employer undisclosed"} · {p.location || "Location N/A"} ·{" "}
+                          {p.created_at_utc
+                            ? `Published ${formatShortDate(p.created_at_utc)}`
+                            : "Published date undisclosed"}
+                          {p.first_seen_at_utc
+                            ? ` · First seen ${formatShortDate(p.first_seen_at_utc)}`
+                            : ""}
+                          {p.source_vendor ? ` · via ${p.source_vendor}` : ""}
+                        </p>
                       </div>
-                      <p className="text-[var(--ink-muted)] mt-1">
-                        {p.employer || "Employer undisclosed"} · {p.location || "Location N/A"} ·{" "}
-                        {p.created_at_utc
-                          ? `Published ${formatShortDate(p.created_at_utc)}`
-                          : "Published date undisclosed"}
-                        {p.first_seen_at_utc
-                          ? ` · First seen ${formatShortDate(p.first_seen_at_utc)}`
-                          : ""}
-                        {p.source_vendor ? ` · via ${p.source_vendor}` : ""}
-                      </p>
+                      <span
+                        className={`text-[13px] font-medium shrink-0 pt-0.5 ${statusTextClasses(
+                          p.inclusion_status
+                        )}`}
+                      >
+                        {humanizeInclusion(p.inclusion_status)}
+                      </span>
                     </div>
-                    <span
-                      className={`text-xs font-medium shrink-0 pt-0.5 ${statusTextClasses(
-                        p.inclusion_status
-                      )}`}
-                    >
-                      {humanizeInclusion(p.inclusion_status)}
-                    </span>
-                  </div>
 
-                  {/* Clean borderless pay normalization strip */}
-                  <div className="rounded-lg bg-[var(--surface-subtle)] px-3 py-2 space-y-0.5 tabular-nums">
-                    <p className="text-[var(--ink)] font-mono-code">
-                      {p.original_pay_display || "Pay not disclosed"}
-                      {p.normalized_annual_pay
-                        ? ` → ${formatMoneyExact(p.normalized_annual_pay, p.pay_currency || currency)}/yr`
-                        : ""}
-                    </p>
-                    {p.pay_normalization_method && (
-                      <p className="text-[var(--ink-muted)]">{p.pay_normalization_method}</p>
-                    )}
-                    {(p.selected_fact_exclusion || p.pay_exclusion_reason) && (
-                      <p className="text-[var(--warn-ink)]">
-                        Excluded: {p.selected_fact_exclusion || p.pay_exclusion_reason}
+                    {/* Pay normalization strip */}
+                    <div className="rounded-lg bg-[var(--surface-subtle)] px-3.5 py-2.5 space-y-1 tabular-nums">
+                      <p className="text-[var(--ink)] font-mono-code text-[13px]">
+                        {p.original_pay_display || "Pay not disclosed"}
+                        {p.normalized_annual_pay
+                          ? ` → ${formatMoneyExact(p.normalized_annual_pay, p.pay_currency || currency)}/yr`
+                          : ""}
+                      </p>
+                      {p.pay_normalization_method && (
+                        <p className="text-[13px] text-[var(--ink-muted)]">
+                          {p.pay_normalization_method}
+                        </p>
+                      )}
+                      {(p.selected_fact_exclusion || p.pay_exclusion_reason) && (
+                        <p className="text-[13px] font-medium text-[var(--warn-ink)]">
+                          Excluded: {p.selected_fact_exclusion || p.pay_exclusion_reason}
+                        </p>
+                      )}
+                    </div>
+
+                    {p.extracted_skills && p.extracted_skills.length > 0 && (
+                      <p className="text-[13px] text-[var(--ink-secondary)] leading-5">
+                        <span className="font-medium text-[var(--ink-muted)]">Skills:</span>{" "}
+                        {p.extracted_skills.join(" · ")}
                       </p>
                     )}
-                  </div>
 
-                  {p.extracted_skills && p.extracted_skills.length > 0 && (
-                    <p className="text-[var(--ink-secondary)] leading-5">
-                      <span className="text-[var(--ink-muted)]">Skills:</span>{" "}
-                      {p.extracted_skills.join(" · ")}
+                    <p className="text-[13px] text-[var(--ink-secondary)] leading-5">
+                      {p.inclusion_reason}
                     </p>
-                  )}
 
-                  <p className="text-[var(--ink-secondary)] leading-5">{p.inclusion_reason}</p>
+                    {p.snippet_expired ? (
+                      <p className="text-[13px] text-[var(--warn-ink)]">
+                        Source snippet expired under retention policy.
+                      </p>
+                    ) : (
+                      p.snippet_excerpt && (
+                        <p className="text-[13px] text-[var(--ink-muted)] leading-5">
+                          {p.snippet_excerpt}
+                        </p>
+                      )
+                    )}
 
-                  {p.snippet_expired ? (
-                    <p className="text-[var(--warn-ink)]">
-                      Source snippet expired under retention policy.
-                    </p>
-                  ) : (
-                    p.snippet_excerpt && (
-                      <p className="text-[var(--ink-muted)] leading-5">{p.snippet_excerpt}</p>
-                    )
-                  )}
+                    {p.analyst_overridden && p.analyst_override_note && (
+                      <p className="rounded-lg bg-[var(--accent-soft)] px-3 py-2 text-[13px] text-[var(--accent)]">
+                        Analyst correction: {p.analyst_override_note}
+                      </p>
+                    )}
 
-                  {p.analyst_overridden && p.analyst_override_note && (
-                    <p className="rounded-lg bg-[var(--accent-soft)] px-3 py-2 text-[var(--accent)]">
-                      Analyst correction: {p.analyst_override_note}
-                    </p>
-                  )}
+                    {p.source_attribution_text && (
+                      <p className="text-[13px] text-[var(--ink-muted)]">
+                        Source attribution:{" "}
+                        {p.source_attribution_url ? (
+                          <a
+                            href={p.source_attribution_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="underline hover:text-[var(--ink)]"
+                          >
+                            {p.source_attribution_text}
+                          </a>
+                        ) : (
+                          p.source_attribution_text
+                        )}
+                      </p>
+                    )}
 
-                  {p.source_attribution_text && (
-                    <p className="text-[var(--ink-muted)]">
-                      Source attribution:{" "}
-                      {p.source_attribution_url ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      {p.redirect_url ? (
                         <a
-                          href={p.source_attribution_url}
+                          href={p.redirect_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="underline hover:text-[var(--ink)]"
+                          className="inline-flex items-center gap-1.5 text-[13px] text-[var(--accent)] hover:text-[var(--accent-hover)] font-medium transition-colors duration-150"
                         >
-                          {p.source_attribution_text}
+                          <span>Open external listing</span>
+                          <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
                         </a>
                       ) : (
-                        p.source_attribution_text
+                        <span className="text-[13px] text-[var(--ink-muted)]">No external URL</span>
                       )}
-                    </p>
-                  )}
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    {p.redirect_url ? (
-                      <a
-                        href={p.redirect_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[var(--accent)] hover:text-[var(--accent-hover)] font-medium transition-colors duration-150"
-                      >
-                        <span>Open external listing</span>
-                        <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
-                      </a>
-                    ) : (
-                      <span className="text-[var(--ink-muted)]">No external URL</span>
-                    )}
+                      {!sampleId && p.inclusion_status !== "duplicate" && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isEditing) {
+                              setEditingPostingId(null);
+                            } else {
+                              setEditingPostingId(p.posting_id);
+                              setCorrInclusion(
+                                p.inclusion_status as "included" | "excluded" | "uncertain"
+                              );
+                              setCorrSourceRef(p.ref_code);
+                              setCorrReason("");
+                              setCorrAnnualPay("");
+                              setCorrAddSkill("");
+                              setCorrError(null);
+                            }
+                          }}
+                          className="text-[13px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
+                        >
+                          {isEditing ? "Cancel edit" : "Correct record"}
+                        </button>
+                      )}
+                    </div>
 
-                    {!sampleId && p.inclusion_status !== "duplicate" && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (isEditing) {
-                            setEditingPostingId(null);
-                          } else {
-                            setEditingPostingId(p.posting_id);
-                            setCorrInclusion(
-                              p.inclusion_status as "included" | "excluded" | "uncertain"
-                            );
-                            setCorrSourceRef(p.ref_code);
-                            setCorrReason("");
-                            setCorrAnnualPay("");
-                            setCorrAddSkill("");
-                            setCorrError(null);
-                          }
-                        }}
-                        className="text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
+                    {/* Inline Human Correction Form */}
+                    {isEditing && (
+                      <form
+                        onSubmit={submitCorrection}
+                        className="mt-3 rounded-xl bg-[var(--canvas)] border border-[var(--hairline)] p-4 space-y-3"
                       >
-                        {isEditing ? "Cancel edit" : "Correct record"}
-                      </button>
+                        <p className="text-sm font-semibold text-[var(--ink)]">
+                          Recompute new revision from analyst correction
+                        </p>
+                        {corrError && (
+                          <p className="text-[13px] text-[var(--danger-ink)] font-medium">
+                            {corrError}
+                          </p>
+                        )}
+
+                        <div>
+                          <label
+                            htmlFor={`corr-inc-${p.ref_code}`}
+                            className="block text-[13px] font-medium text-[var(--ink-secondary)] mb-1"
+                          >
+                            Inclusion status
+                          </label>
+                          <select
+                            id={`corr-inc-${p.ref_code}`}
+                            value={corrInclusion}
+                            onChange={(e) =>
+                              setCorrInclusion(
+                                e.target.value as "" | "included" | "excluded" | "uncertain"
+                              )
+                            }
+                            className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-sm text-[var(--ink)]"
+                          >
+                            <option value="included">Included (relevant)</option>
+                            <option value="excluded">Excluded</option>
+                            <option value="uncertain">Uncertain</option>
+                          </select>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div>
+                            <label
+                              htmlFor={`corr-pay-${p.ref_code}`}
+                              className="block text-[13px] font-medium text-[var(--ink-secondary)] mb-1"
+                            >
+                              Annual pay ({currency})
+                            </label>
+                            <input
+                              id={`corr-pay-${p.ref_code}`}
+                              type="number"
+                              min={1}
+                              value={corrAnnualPay}
+                              onChange={(e) => setCorrAnnualPay(e.target.value)}
+                              placeholder="150000"
+                              className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-sm tabular-nums text-[var(--ink)]"
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor={`corr-skill-${p.ref_code}`}
+                              className="block text-[13px] font-medium text-[var(--ink-secondary)] mb-1"
+                            >
+                              Add skills
+                            </label>
+                            <input
+                              id={`corr-skill-${p.ref_code}`}
+                              type="text"
+                              value={corrAddSkill}
+                              onChange={(e) => setCorrAddSkill(e.target.value)}
+                              placeholder="SQL, dbt"
+                              className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-sm text-[var(--ink)]"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor={`corr-src-${p.ref_code}`}
+                            className="block text-[13px] font-medium text-[var(--ink-secondary)] mb-1"
+                          >
+                            Source reference
+                          </label>
+                          <input
+                            id={`corr-src-${p.ref_code}`}
+                            type="text"
+                            required
+                            value={corrSourceRef}
+                            onChange={(e) => setCorrSourceRef(e.target.value)}
+                            className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-sm text-[var(--ink)]"
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor={`corr-rsn-${p.ref_code}`}
+                            className="block text-[13px] font-medium text-[var(--ink-secondary)] mb-1"
+                          >
+                            Correction reason
+                          </label>
+                          <input
+                            id={`corr-rsn-${p.ref_code}`}
+                            type="text"
+                            required
+                            minLength={5}
+                            value={corrReason}
+                            onChange={(e) => setCorrReason(e.target.value)}
+                            placeholder="Why this classification or pay value was corrected"
+                            className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-sm text-[var(--ink)]"
+                          />
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={submittingCorr}
+                          className="w-full h-10 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-45 text-white text-sm font-medium transition-colors duration-150 cursor-pointer"
+                        >
+                          {submittingCorr ? "Recomputing revision..." : "Save correction & recompute"}
+                        </button>
+                      </form>
                     )}
                   </div>
-
-                  {/* Inline Human Correction Form */}
-                  {isEditing && (
-                    <form
-                      onSubmit={submitCorrection}
-                      className="mt-3 rounded-xl bg-[var(--canvas)] border border-[var(--hairline)] p-4 space-y-3"
-                    >
-                      <p className="font-medium text-[var(--ink)]">
-                        Recompute new revision from analyst correction
-                      </p>
-                      {corrError && (
-                        <p className="text-[var(--danger-ink)] font-medium">{corrError}</p>
-                      )}
-
-                      <div>
-                        <label
-                          htmlFor={`corr-inc-${p.ref_code}`}
-                          className="block text-[var(--ink-secondary)] mb-1"
-                        >
-                          Inclusion status
-                        </label>
-                        <select
-                          id={`corr-inc-${p.ref_code}`}
-                          value={corrInclusion}
-                          onChange={(e) =>
-                            setCorrInclusion(
-                              e.target.value as "" | "included" | "excluded" | "uncertain"
-                            )
-                          }
-                          className="w-full h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 text-xs text-[var(--ink)]"
-                        >
-                          <option value="included">Included (relevant)</option>
-                          <option value="excluded">Excluded</option>
-                          <option value="uncertain">Uncertain</option>
-                        </select>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <label
-                            htmlFor={`corr-pay-${p.ref_code}`}
-                            className="block text-[var(--ink-secondary)] mb-1"
-                          >
-                            Annual pay ({currency})
-                          </label>
-                          <input
-                            id={`corr-pay-${p.ref_code}`}
-                            type="number"
-                            min={1}
-                            value={corrAnnualPay}
-                            onChange={(e) => setCorrAnnualPay(e.target.value)}
-                            placeholder="150000"
-                            className="w-full h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 text-xs tabular-nums text-[var(--ink)]"
-                          />
-                        </div>
-                        <div>
-                          <label
-                            htmlFor={`corr-skill-${p.ref_code}`}
-                            className="block text-[var(--ink-secondary)] mb-1"
-                          >
-                            Add skills
-                          </label>
-                          <input
-                            id={`corr-skill-${p.ref_code}`}
-                            type="text"
-                            value={corrAddSkill}
-                            onChange={(e) => setCorrAddSkill(e.target.value)}
-                            placeholder="SQL, dbt"
-                            className="w-full h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 text-xs text-[var(--ink)]"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor={`corr-src-${p.ref_code}`}
-                          className="block text-[var(--ink-secondary)] mb-1"
-                        >
-                          Source reference
-                        </label>
-                        <input
-                          id={`corr-src-${p.ref_code}`}
-                          type="text"
-                          required
-                          value={corrSourceRef}
-                          onChange={(e) => setCorrSourceRef(e.target.value)}
-                          className="w-full h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 text-xs text-[var(--ink)]"
-                        />
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor={`corr-rsn-${p.ref_code}`}
-                          className="block text-[var(--ink-secondary)] mb-1"
-                        >
-                          Correction reason
-                        </label>
-                        <input
-                          id={`corr-rsn-${p.ref_code}`}
-                          type="text"
-                          required
-                          minLength={5}
-                          value={corrReason}
-                          onChange={(e) => setCorrReason(e.target.value)}
-                          placeholder="Why this classification or pay value was corrected"
-                          className="w-full h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 text-xs text-[var(--ink)]"
-                        />
-                      </div>
-
-                      <button
-                        type="submit"
-                        disabled={submittingCorr}
-                        className="w-full h-8 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-45 text-white font-medium transition-colors duration-150 cursor-pointer"
-                      >
-                        {submittingCorr ? "Recomputing revision..." : "Save correction & recompute"}
-                      </button>
-                    </form>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          </>
         )}
 
-        {!loading && data && data.items.length === 0 && (
+        {!loading && data && filteredItems.length === 0 && (
           <p className="text-sm text-[var(--ink-muted)] text-center py-8">
             No postings match the current filter.
           </p>
@@ -623,7 +684,7 @@ export function EvidenceDrawer({
           top: "calc(var(--sticky-offset, 108px) + 16px)",
           maxHeight: "calc(100vh - var(--sticky-offset, 108px) - 32px)",
         }}
-        className="w-[416px] xl:w-[448px] shrink-0 border border-[var(--hairline)] rounded-2xl shadow-[var(--shadow-sheet)] overflow-hidden sticky"
+        className="w-[440px] xl:w-[500px] 2xl:w-[560px] shrink-0 border border-[var(--hairline)] rounded-2xl shadow-[var(--shadow-sheet)] overflow-hidden sticky"
       >
         {drawerInner}
       </aside>
@@ -643,7 +704,7 @@ export function EvidenceDrawer({
         aria-modal="true"
         aria-labelledby="evidence-drawer-title"
         tabIndex={-1}
-        className="w-full max-w-lg h-full bg-[var(--surface)] shadow-[var(--shadow-float)] focus:outline-none"
+        className="w-full max-w-xl h-full bg-[var(--surface)] shadow-[var(--shadow-float)] focus:outline-none"
       >
         {drawerInner}
       </div>

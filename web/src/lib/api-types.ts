@@ -80,6 +80,9 @@ export interface BriefScope {
   country_code: "in" | "us" | "gb" | "ca" | "au";
   seniority: string;
   work_mode: string;
+  market_country_hint?: "in" | "us" | "gb" | "ca" | "au" | null;
+  include_keywords?: string[];
+  exclude_keywords?: string[];
   currency: "INR" | "USD" | "GBP" | "CAD" | "AUD";
   currency_source: "explicit_request" | "saved_preference" | "market_default";
   source_name: string;
@@ -184,11 +187,16 @@ export interface CreateReviewerInviteResponse {
 }
 
 export interface CreateRunRequest {
-  request_text: string;
+  request_text?: string | null;
+  role?: string | null;
+  location?: string | null;
+  market_country?: "in" | "us" | "gb" | "ca" | "au" | null;
   seniority?: "intern" | "junior" | "mid" | "senior" | "lead" | "staff" | "manager" | "any";
   work_mode?: "any" | "remote" | "hybrid" | "onsite";
   currency?: "INR" | "USD" | "GBP" | "CAD" | "AUD" | null;
   lookback_days?: number | null;
+  include_keywords?: string[];
+  exclude_keywords?: string[];
   review_plan_before_search?: boolean | null;
   mode?: "offline_demo" | "live_research";
   live_provider?: "adzuna" | "headcount_labs" | null;
@@ -254,10 +262,15 @@ export interface DraftJDComparisonResponse {
 
 export interface DuplicateRunRequest {
   request_text?: string | null;
+  role?: string | null;
+  location?: string | null;
+  market_country?: "in" | "us" | "gb" | "ca" | "au" | null;
   seniority?: "intern" | "junior" | "mid" | "senior" | "lead" | "staff" | "manager" | "any" | null;
   work_mode?: "any" | "remote" | "hybrid" | "onsite" | null;
   currency?: "INR" | "USD" | "GBP" | "CAD" | "AUD" | null;
   lookback_days?: number | null;
+  include_keywords?: string[] | null;
+  exclude_keywords?: string[] | null;
   review_plan_before_search?: boolean | null;
   mode?: "offline_demo" | "live_research" | null;
   live_provider?: "adzuna" | "headcount_labs" | null;
@@ -437,6 +450,8 @@ export interface PlanEdit {
   target_relevant_postings?: number | null;
   max_provider_calls?: number | null;
   lock_lookback?: boolean | null;
+  include_keywords?: string[] | null;
+  exclude_keywords?: string[] | null;
 }
 
 export interface PreferenceSet {
@@ -634,6 +649,8 @@ export interface SearchPlan {
   seniority?: "intern" | "junior" | "mid" | "senior" | "lead" | "staff" | "manager" | "any";
   work_mode?: "any" | "remote" | "hybrid" | "onsite";
   currency?: "INR" | "USD" | "GBP" | "CAD" | "AUD";
+  include_keywords?: string[];
+  exclude_keywords?: string[];
   permitted_expansions?: string[];
   estimated_call_budget?: number;
   approved?: boolean;

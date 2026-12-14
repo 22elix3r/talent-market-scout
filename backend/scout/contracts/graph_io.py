@@ -111,6 +111,8 @@ class SearchPlan(BaseModel):
     )
     work_mode: Literal["any", "remote", "hybrid", "onsite"] = "any"
     currency: CurrencyCode = "USD"
+    include_keywords: list[str] = Field(default_factory=list, max_length=10)
+    exclude_keywords: list[str] = Field(default_factory=list, max_length=10)
     permitted_expansions: list[str] = Field(default_factory=list)
     estimated_call_budget: int = Field(default=4, ge=1, le=12)
     approved: bool = False
@@ -144,6 +146,8 @@ class PlanEdit(BaseModel):
     target_relevant_postings: int | None = Field(default=None, ge=5, le=250)
     max_provider_calls: int | None = Field(default=None, ge=1, le=12)
     lock_lookback: bool | None = None
+    include_keywords: list[str] | None = Field(default=None, max_length=10)
+    exclude_keywords: list[str] | None = Field(default=None, max_length=10)
 
 
 class SearchToolArgs(BaseModel):

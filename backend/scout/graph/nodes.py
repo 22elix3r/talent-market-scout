@@ -349,9 +349,30 @@ async def draft_plan_node(state: ScoutState, config: RunnableConfig) -> dict[str
     )
     usage_delta = await _record_usage(deps, usage, provider_calls=0, model_calls=1)
 
+    include_kws = [
+        str(k).strip() for k in (constraints.get("include_keywords") or []) if str(k).strip()
+    ][:10]
+    exclude_kws = [
+        str(k).strip() for k in (constraints.get("exclude_keywords") or []) if str(k).strip()
+    ][:10]
+    plan_updates: dict[str, Any] = {
+        "include_keywords": include_kws,
+        "exclude_keywords": exclude_kws,
+    }
     review_enabled = bool(req.get("review_plan_before_search", False))
     if not review_enabled:
-        plan = plan.model_copy(update={"approved": True})
+        plan_updates["approved"] = True
+    plan = plan.model_copy(update=plan_updates)
+
+    plan_assumptions: list[str] = []
+    if include_kws:
+        plan_assumptions.append(
+            f"Local keyword filter: required at least one of ({', '.join(include_kws)}) in posting title or snippet."
+        )
+    if exclude_kws:
+        plan_assumptions.append(
+            f"Local keyword filter: excluded postings matching ({', '.join(exclude_kws)}) in title or snippet."
+        )
 
     out: dict[str, Any] = {
         "plan": plan.model_dump(mode="json"),
@@ -361,6 +382,7 @@ async def draft_plan_node(state: ScoutState, config: RunnableConfig) -> dict[str
         "effective_lookback_days": plan.lookback_days,
         "lookback_days_requested": plan.lookback_days,
         "search_exhausted": False,
+        "assumptions": plan_assumptions,
         "usage": usage_delta,
         "node_trace": ["draft_plan"],
     }
@@ -494,6 +516,24 @@ async def review_interrupt_node(state: ScoutState, config: RunnableConfig) -> di
         edits_applied.append(
             f"Changed provider call budget: {plan.max_provider_calls} -> {edit.max_provider_calls}"
         )
+
+    if edit.include_keywords is not None:
+        cleaned_inc = [k.strip() for k in edit.include_keywords if k.strip()][:10]
+        if cleaned_inc != plan.include_keywords:
+            updates["include_keywords"] = cleaned_inc
+            edits_applied.append(
+                "Updated required local keywords: "
+                + (", ".join(cleaned_inc) if cleaned_inc else "none")
+            )
+
+    if edit.exclude_keywords is not None:
+        cleaned_exc = [k.strip() for k in edit.exclude_keywords if k.strip()][:10]
+        if cleaned_exc != plan.exclude_keywords:
+            updates["exclude_keywords"] = cleaned_exc
+            edits_applied.append(
+                "Updated excluded local keywords: "
+                + (", ".join(cleaned_exc) if cleaned_exc else "none")
+            )
 
     updates["user_edits_applied"] = list(plan.user_edits_applied) + edits_applied
     updated_plan = plan.model_copy(update=updates)
@@ -1490,12 +1530,18 @@ async def compose_brief_node(state: ScoutState, config: RunnableConfig) -> dict[
     )
     mode_val: RunMode = "live_research" if state.get("mode") == "live_research" else "offline_demo"
 
+    market_hint_raw = (req.get("constraints") or {}).get("market_country")
+    market_hint_val = (
+        str(market_hint_raw) if market_hint_raw in {"in", "us", "gb", "ca", "au"} else None
+    )
+
     brief = compose_market_brief(
         analysis=analysis,
         plan=plan,
         original_request=str(req.get("request_text", "")),
-        requested_role=intent.normalized_role or plan.primary_query,
-        requested_location=requested_loc,
+        requested_role=str((req.get("constraints") or {}).get("role") or intent.normalized_role or plan.primary_query),
+        requested_location=str((req.get("constraints") or {}).get("location") or requested_loc),
+        market_country_hint=market_hint_val,
         currency_source=intent.currency_source,
         run_id=str(state.get("run_id", "local-run")),
         revision_number=1,

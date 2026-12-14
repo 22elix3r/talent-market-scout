@@ -52,8 +52,28 @@ function setRunIdInUrl(runId: string | null): void {
   window.history.replaceState({}, "", url.toString());
 }
 
+function extractRoleLocationFromRun(run: RunDetailResponse): { role: string; location: string } {
+  const c = run.constraints || {};
+  const structuredRole = typeof c.role === "string" ? c.role.trim() : "";
+  const structuredLocation = typeof c.location === "string" ? c.location.trim() : "";
+  if (structuredRole || structuredLocation) {
+    return { role: structuredRole, location: structuredLocation };
+  }
+  const text = (run.request_text || "").trim();
+  if (text.includes(" — ")) {
+    const [r, ...rest] = text.split(" — ");
+    return { role: r.trim(), location: rest.join(" — ").trim() };
+  }
+  if (text.includes(",")) {
+    const idx = text.indexOf(",");
+    return { role: text.slice(0, idx).trim(), location: text.slice(idx + 1).trim() };
+  }
+  return { role: text, location: "" };
+}
+
 export default function ScoutWorkspacePage() {
   const [auth, setAuth] = useState<AuthStatusResponse | null>(null);
+  const [bootstrapping, setBootstrapping] = useState<boolean>(true);
   const [config, setConfig] = useState<PublicConfigResponse | null>(null);
   const [preferences, setPreferences] = useState<PreferenceSet | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>("workspace");
@@ -64,13 +84,13 @@ export default function ScoutWorkspacePage() {
   const [selectedRevision, setSelectedRevision] = useState<number>(1);
   const [events, setEvents] = useState<RunEventPayload[]>([]);
   const [streamMode, setStreamMode] = useState<"sse" | "polling" | "disconnected">("sse");
-  const [draftRequestText, setDraftRequestText] = useState<string>("");
+  const [draftRole, setDraftRole] = useState<string>("");
+  const [draftLocation, setDraftLocation] = useState<string>("");
 
-  // Supplied genuine live samples (preloaded immediately for reviewers)
+  // Supplied genuine live samples (preloaded immediately for reviewers; openable from Library for owners)
   const [liveSamples, setLiveSamples] = useState<LiveSampleSummary[]>([]);
   const [activeSample, setActiveSample] = useState<LiveSampleDetailResponse | null>(null);
   const [loadingSample, setLoadingSample] = useState(false);
-  const [reviewerComposeMode, setReviewerComposeMode] = useState(false);
   const [pausedReviewerRun, setPausedReviewerRun] = useState<RunSummaryResponse | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
@@ -85,6 +105,7 @@ export default function ScoutWorkspacePage() {
   // Evidence Drawer (signature interaction) + focus return ref
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedFactId, setSelectedFactId] = useState<string | null>(null);
+  const [drawerInitialStatus, setDrawerInitialStatus] = useState<string>("all");
   const lastTriggerRef = useRef<HTMLElement | null>(null);
 
   // Export & Client Handoff modal + focus return ref
@@ -169,15 +190,16 @@ export default function ScoutWorkspacePage() {
       setActiveSample(detail);
       setDrawerOpen(false);
       setSelectedFactId(null);
+      setDrawerInitialStatus("all");
     } catch {
-      // fall back cleanly to compose form if sample unavailable
-      setReviewerComposeMode(true);
+      setActiveSample(null);
     } finally {
       setLoadingSample(false);
     }
   }, []);
 
   // Bootstrap auth, public config, preferences, live samples & deep-linked ?run=<id>
+  // Wait for reviewer sample preload BEFORE clearing `bootstrapping` so there is never a form flash.
   useEffect(() => {
     let cancelled = false;
     Promise.all([scoutApi.getAuthStatus(), scoutApi.getConfig()])
@@ -186,51 +208,52 @@ export default function ScoutWorkspacePage() {
         setAuth(authRes);
         setConfig(cfgRes);
         setCsrfToken(authRes.csrf_token || null);
+
         if (authRes.authenticated) {
           const isRev = authRes.role === "reviewer";
-          const prefs = await scoutApi.getPreferences().catch(() => null);
-          if (!cancelled && prefs) setPreferences(prefs);
-
           const urlRunId = getRunIdFromUrl();
-          if (!cancelled && urlRunId) {
-            await loadRun(urlRunId);
+
+          const [prefs, samplesRes, runsRes] = await Promise.all([
+            scoutApi.getPreferences().catch(() => null),
+            scoutApi.listLiveSamples().catch(() => [] as LiveSampleSummary[]),
+            isRev ? scoutApi.listRuns({ limit: 5 }).catch(() => null) : Promise.resolve(null),
+          ]);
+          if (cancelled) return;
+
+          if (prefs) setPreferences(prefs);
+          setLiveSamples(samplesRes);
+
+          if (runsRes) {
+            const resumable =
+              runsRes.items.find(
+                (r) =>
+                  r.status === "awaiting_answers" ||
+                  r.status === "awaiting_approval" ||
+                  r.status === "running" ||
+                  r.status === "queued"
+              ) ?? null;
+            setPausedReviewerRun(resumable);
           }
 
-          if (isRev) {
-            const [samplesRes, runsRes] = await Promise.all([
-              scoutApi.listLiveSamples().catch(() => [] as LiveSampleSummary[]),
-              scoutApi.listRuns({ limit: 5 }).catch(() => null),
-            ]);
-            if (cancelled) return;
-            setLiveSamples(samplesRes);
-            if (runsRes) {
-              const resumable =
-                runsRes.items.find(
-                  (r) =>
-                    r.status === "awaiting_answers" ||
-                    r.status === "awaiting_approval" ||
-                    r.status === "running" ||
-                    r.status === "queued"
-                ) ?? null;
-              setPausedReviewerRun(resumable);
-            }
-            if (samplesRes.length > 0) {
-              const firstDetail = await scoutApi
-                .getLiveSample(samplesRes[0].sample_id)
-                .catch(() => null);
-              if (!cancelled && firstDetail) {
-                setActiveSample(firstDetail);
-              }
-            } else {
-              setReviewerComposeMode(true);
+          if (urlRunId) {
+            await loadRun(urlRunId);
+          } else if (isRev && samplesRes.length > 0) {
+            const firstDetail = await scoutApi
+              .getLiveSample(samplesRes[0].sample_id)
+              .catch(() => null);
+            if (!cancelled && firstDetail) {
+              setActiveSample(firstDetail);
             }
           }
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setAuth({ owner_initialized: auth?.owner_initialized ?? true, authenticated: false });
+          setAuth({ owner_initialized: true, authenticated: false });
         }
+      })
+      .finally(() => {
+        if (!cancelled) setBootstrapping(false);
       });
     return () => {
       cancelled = true;
@@ -317,8 +340,12 @@ export default function ScoutWorkspacePage() {
   async function handleAuthenticated(status: AuthStatusResponse) {
     setAuth(status);
     setCsrfToken(status.csrf_token || null);
-    const prefs = await scoutApi.getPreferences().catch(() => null);
+    const [prefs, samplesRes] = await Promise.all([
+      scoutApi.getPreferences().catch(() => null),
+      scoutApi.listLiveSamples().catch(() => [] as LiveSampleSummary[]),
+    ]);
     if (prefs) setPreferences(prefs);
+    setLiveSamples(samplesRes);
     const urlRunId = getRunIdFromUrl();
     if (urlRunId) {
       await loadRun(urlRunId);
@@ -335,7 +362,6 @@ export default function ScoutWorkspacePage() {
     setActiveSample(null);
     setLiveSamples([]);
     setPausedReviewerRun(null);
-    setReviewerComposeMode(false);
     setSelectedRevision(1);
     setDrawerOpen(false);
     setExportModalOpen(false);
@@ -346,10 +372,12 @@ export default function ScoutWorkspacePage() {
     const reqSeq = ++briefRequestSeqRef.current;
     setSubmitting(true);
     setWorkspaceError(null);
-    setDraftRequestText(payload.request_text);
+    if (payload.role) setDraftRole(payload.role);
+    if (payload.location) setDraftLocation(payload.location);
     setDrawerOpen(false);
     setExportModalOpen(false);
     setSelectedFactId(null);
+    setDrawerInitialStatus("all");
     try {
       const detail = await scoutApi.createRun(payload);
       if (reqSeq !== briefRequestSeqRef.current) return;
@@ -503,7 +531,7 @@ export default function ScoutWorkspacePage() {
     setWorkspaceError(null);
     try {
       await scoutApi.approveRevision(targetRunId, targetRev, {
-        reviewer_note: "Approved in local workspace",
+        reviewer_note: "Approved in workspace",
       });
       if (reqSeq !== briefRequestSeqRef.current) return;
       await refreshSynchronizedRevision(targetRunId, targetRev, reqSeq);
@@ -548,18 +576,19 @@ export default function ScoutWorkspacePage() {
   function handleInspectFact(factId: string, triggerEl?: HTMLElement | null) {
     lastTriggerRef.current = triggerEl || (document.activeElement as HTMLElement | null);
     setSelectedFactId(factId);
+    setDrawerInitialStatus("all");
     setDrawerOpen(true);
   }
 
-  function handleOpenAllEvidence(triggerEl?: HTMLElement | null) {
+  function handleOpenAllEvidence(triggerEl?: HTMLElement | null, initialStatus = "all") {
     lastTriggerRef.current = triggerEl || (document.activeElement as HTMLElement | null);
     setSelectedFactId(null);
+    setDrawerInitialStatus(initialStatus);
     setDrawerOpen(true);
   }
 
   function handleCloseDrawer() {
     setDrawerOpen(false);
-    // Accessible focus return to triggering control
     setTimeout(() => {
       if (lastTriggerRef.current?.isConnected) {
         lastTriggerRef.current.focus();
@@ -581,14 +610,21 @@ export default function ScoutWorkspacePage() {
     }, 0);
   }
 
-  function handleNewSearch(preserveText = false, prefillText?: string) {
+  function handleNewSearch(
+    preserveInputs = false,
+    prefill?: { role?: string; location?: string }
+  ) {
     briefRequestSeqRef.current += 1;
-    if (prefillText !== undefined) {
-      setDraftRequestText(prefillText);
-    } else if (preserveText && activeRun) {
-      setDraftRequestText(activeRun.request_text);
+    if (prefill) {
+      setDraftRole(prefill.role ?? "");
+      setDraftLocation(prefill.location ?? "");
+    } else if (preserveInputs && activeRun) {
+      const extracted = extractRoleLocationFromRun(activeRun);
+      setDraftRole(extracted.role);
+      setDraftLocation(extracted.location);
     } else {
-      setDraftRequestText("");
+      setDraftRole("");
+      setDraftLocation("");
     }
     setActiveRun(null);
     setActiveBrief(null);
@@ -598,21 +634,26 @@ export default function ScoutWorkspacePage() {
     setDrawerOpen(false);
     setExportModalOpen(false);
     setSelectedFactId(null);
+    setDrawerInitialStatus("all");
     setWorkspaceError(null);
     setRunIdInUrl(null);
-    setReviewerComposeMode(true);
+    if (auth?.role !== "reviewer") {
+      setActiveSample(null);
+    } else if (!activeSample && liveSamples.length > 0) {
+      void loadLiveSample(liveSamples[0].sample_id);
+    }
     setActiveTab("workspace");
   }
 
-  // Loading auth bootstrap
-  if (auth === null) {
+  // Initial bootstrap (includes reviewer live sample preload so there is zero form flash)
+  if (auth === null || bootstrapping) {
     return (
       <main
         id="main-content"
         tabIndex={-1}
-        className="min-h-screen flex items-center justify-center bg-[var(--canvas)] text-sm text-[var(--ink-secondary)] focus:outline-none"
+        className="min-h-screen flex items-center justify-center bg-[var(--canvas)] text-[15px] text-[var(--ink-secondary)] focus:outline-none"
       >
-        Connecting to local Talent Market Scout service…
+        Loading Talent Market Scout…
       </main>
     );
   }
@@ -622,6 +663,7 @@ export default function ScoutWorkspacePage() {
     return (
       <AuthGate
         ownerInitialized={auth.owner_initialized}
+        hostedInvitesEnabled={Boolean(config?.reviewer_invites_enabled)}
         onAuthenticated={(st) => void handleAuthenticated(st)}
       />
     );
@@ -629,18 +671,19 @@ export default function ScoutWorkspacePage() {
 
   const isReviewer = auth.role === "reviewer";
   const activeMode =
-    activeRun?.mode || (isReviewer ? "live_research" : config?.default_mode || "offline_demo");
+    activeRun?.mode ||
+    (isReviewer || config?.modes.live_research.ready
+      ? "live_research"
+      : config?.default_mode || "offline_demo");
   // Only treat activeBrief as synchronized when it belongs to activeRun
   const syncedBrief =
     activeRun && activeBrief && activeBrief.metadata.run_id === activeRun.run_id
       ? activeBrief
       : null;
-  // Single synchronized revision number derived directly from the displayed brief
   const synchronizedRevision = syncedBrief
     ? syncedBrief.metadata.revision_number
     : selectedRevision;
-  const showingReviewerSample =
-    isReviewer && !activeRun && !reviewerComposeMode && activeSample !== null;
+  const showingSampleBrief = !activeRun && activeSample !== null;
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -673,146 +716,142 @@ export default function ScoutWorkspacePage() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 focus:outline-none"
+        className="flex-1 scout-shell py-5 sm:py-6 focus:outline-none"
       >
         {activeTab === "workspace" && (
-          <div className="flex flex-col lg:flex-row items-start gap-6">
-            <div className="flex-1 min-w-0 w-full">
-              {/* Reviewer Landing: Immediate completed live brief + clear action to start fresh live run */}
-              {showingReviewerSample && activeSample && (
-                <>
-                  <ReviewerShowcaseBar
-                    samples={liveSamples}
-                    selectedSampleId={activeSample.sample_id}
-                    loadingSample={loadingSample}
-                    reviewerInvite={auth.reviewer_invite ?? null}
-                    pausedRun={pausedReviewerRun}
-                    onSelectSample={(sid) => void loadLiveSample(sid)}
-                    onStartFeaturedRun={() => handleNewSearch(false, "Engineer, Texas")}
-                    onStartCustomRun={() => handleNewSearch(false, "")}
-                    onResumePausedRun={(rid) => {
-                      setReviewerComposeMode(false);
-                      void loadRun(rid);
-                    }}
-                  />
-                  <BriefView
-                    run={null}
-                    brief={activeSample.brief}
-                    selectedRevision={activeSample.brief.metadata.revision_number}
-                    selectedFactId={drawerOpen ? selectedFactId : null}
-                    drawerOpen={drawerOpen}
-                    sampleId={activeSample.sample_id}
-                    onInspectFact={handleInspectFact}
-                    onOpenAllEvidence={handleOpenAllEvidence}
-                  />
-                </>
-              )}
-
-              {/* State 1: Request Form */}
-              {!activeRun && !showingReviewerSample && (
-                <RequestForm
-                  config={config}
-                  preferences={preferences}
-                  initialRequestText={draftRequestText}
-                  defaultMode={isReviewer ? "live_research" : "offline_demo"}
-                  isReviewer={isReviewer}
-                  reviewerInvite={auth.reviewer_invite ?? null}
-                  onBackToSample={
-                    isReviewer && activeSample
-                      ? () => {
-                          setReviewerComposeMode(false);
-                          setWorkspaceError(null);
-                        }
-                      : undefined
-                  }
-                  submitting={submitting}
-                  error={workspaceError}
-                  onSubmit={(p) => void handleCreateRun(p)}
-                />
-              )}
-
-              {/* State 2a: Clarification Interrupt */}
-              {activeRun && activeRun.status === "awaiting_answers" && (
-                <ClarificationPanel
-                  run={activeRun}
-                  submitting={submitting}
-                  error={workspaceError}
-                  onSubmitAnswers={(ans) => void handleResumeAnswers(ans)}
-                  onCancel={() => void handleCancelRun()}
-                />
-              )}
-
-              {/* State 2b: Plan Review Interrupt */}
-              {activeRun &&
-                activeRun.status === "awaiting_approval" &&
-                activeRun.proposed_plan && (
-                  <PlanReviewPanel
-                    run={activeRun}
-                    submitting={submitting}
-                    error={workspaceError}
-                    onSubmitPlan={(edit) => void handleResumePlan(edit)}
-                  />
-                )}
-
-              {/* State 3: Research Progress / Error / Cancelled */}
-              {activeRun &&
-                !syncedBrief &&
-                activeRun.status !== "awaiting_answers" &&
-                activeRun.status !== "awaiting_approval" && (
-                  <ResearchProgress
-                    run={activeRun}
-                    events={events}
-                    streamMode={streamMode}
-                    onCancel={() => void handleCancelRun()}
-                    onRetry={(ack) => void handleRetryRun(ack)}
-                    onEditNew={() => handleNewSearch(true)}
-                    onRefresh={() => void loadRun(activeRun.run_id)}
-                  />
-                )}
-
-              {/* State 4: Validated Market Brief */}
-              {activeRun && syncedBrief && (
-                <BriefView
-                  run={activeRun}
-                  brief={syncedBrief}
-                  selectedRevision={synchronizedRevision}
-                  selectedFactId={drawerOpen ? selectedFactId : null}
-                  drawerOpen={drawerOpen}
-                  onInspectFact={handleInspectFact}
-                  onOpenAllEvidence={handleOpenAllEvidence}
-                />
-              )}
-            </div>
-
-            {/* Signature Interaction: Evidence Drawer (for active run OR supplied live sample) */}
-            {activeRun && syncedBrief && (
-              <EvidenceDrawer
-                runId={activeRun.run_id}
-                revisionNumber={synchronizedRevision}
-                currency={syncedBrief.compensation.currency}
-                factId={selectedFactId}
-                open={drawerOpen}
-                onClose={handleCloseDrawer}
-                onRevisionCreated={(newBrief) => void handleRevisionCreated(newBrief)}
+          <div className="space-y-5">
+            {/* First-screen Role + Location search bar (compact above live samples for reviewers; full for owner home) */}
+            {!activeRun && (
+              <RequestForm
+                config={config}
+                preferences={preferences}
+                initialRole={draftRole}
+                initialLocation={draftLocation}
+                isReviewer={isReviewer}
+                compact={showingSampleBrief}
+                reviewerInvite={auth.reviewer_invite ?? null}
+                submitting={submitting}
+                error={workspaceError}
+                onSubmit={(p) => void handleCreateRun(p)}
               />
             )}
-            {showingReviewerSample && activeSample && (
-              <EvidenceDrawer
-                runId={activeSample.brief.metadata.run_id}
-                revisionNumber={activeSample.brief.metadata.revision_number}
-                currency={activeSample.brief.compensation.currency}
-                factId={selectedFactId}
-                open={drawerOpen}
-                sampleId={activeSample.sample_id}
-                onClose={handleCloseDrawer}
-                onRevisionCreated={() => {}}
-              />
+
+            {/* Reviewer / Library-opened Completed Live Sample Brief + Inspector */}
+            {showingSampleBrief && activeSample && (
+              <div className="space-y-4">
+                <ReviewerShowcaseBar
+                  samples={liveSamples}
+                  selectedSampleId={activeSample.sample_id}
+                  loadingSample={loadingSample}
+                  pausedRun={isReviewer ? pausedReviewerRun : null}
+                  onSelectSample={(sid) => void loadLiveSample(sid)}
+                  onResumePausedRun={(rid) => {
+                    void loadRun(rid);
+                  }}
+                />
+                <div className="flex flex-col lg:flex-row items-start gap-6">
+                  <div className="flex-1 min-w-0 w-full">
+                    <BriefView
+                      run={null}
+                      brief={activeSample.brief}
+                      selectedRevision={activeSample.brief.metadata.revision_number}
+                      selectedFactId={drawerOpen ? selectedFactId : null}
+                      drawerOpen={drawerOpen}
+                      sampleId={activeSample.sample_id}
+                      onInspectFact={handleInspectFact}
+                      onOpenAllEvidence={handleOpenAllEvidence}
+                    />
+                  </div>
+                  <EvidenceDrawer
+                    runId={activeSample.brief.metadata.run_id}
+                    revisionNumber={activeSample.brief.metadata.revision_number}
+                    currency={activeSample.brief.compensation.currency}
+                    factId={selectedFactId}
+                    initialStatus={drawerInitialStatus}
+                    open={drawerOpen}
+                    sampleId={activeSample.sample_id}
+                    onClose={handleCloseDrawer}
+                    onRevisionCreated={() => {}}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Active Run Flow */}
+            {activeRun && (
+              <div className="flex flex-col lg:flex-row items-start gap-6">
+                <div className="flex-1 min-w-0 w-full">
+                  {/* State 2a: Clarification Interrupt */}
+                  {activeRun.status === "awaiting_answers" && (
+                    <ClarificationPanel
+                      run={activeRun}
+                      submitting={submitting}
+                      error={workspaceError}
+                      onSubmitAnswers={(ans) => void handleResumeAnswers(ans)}
+                      onCancel={() => void handleCancelRun()}
+                    />
+                  )}
+
+                  {/* State 2b: Plan Review Interrupt */}
+                  {activeRun.status === "awaiting_approval" && activeRun.proposed_plan && (
+                    <PlanReviewPanel
+                      run={activeRun}
+                      submitting={submitting}
+                      error={workspaceError}
+                      onSubmitPlan={(edit) => void handleResumePlan(edit)}
+                    />
+                  )}
+
+                  {/* State 3: Research Progress / Error / Cancelled */}
+                  {!syncedBrief &&
+                    activeRun.status !== "awaiting_answers" &&
+                    activeRun.status !== "awaiting_approval" && (
+                      <ResearchProgress
+                        run={activeRun}
+                        events={events}
+                        streamMode={streamMode}
+                        onCancel={() => void handleCancelRun()}
+                        onRetry={(ack) => void handleRetryRun(ack)}
+                        onEditNew={() => handleNewSearch(true)}
+                        onRefresh={() => void loadRun(activeRun.run_id)}
+                      />
+                    )}
+
+                  {/* State 4: Validated Market Brief */}
+                  {syncedBrief && (
+                    <BriefView
+                      run={activeRun}
+                      brief={syncedBrief}
+                      selectedRevision={synchronizedRevision}
+                      selectedFactId={drawerOpen ? selectedFactId : null}
+                      drawerOpen={drawerOpen}
+                      onInspectFact={handleInspectFact}
+                      onOpenAllEvidence={handleOpenAllEvidence}
+                    />
+                  )}
+                </div>
+
+                {/* Evidence Inspector for Active Run */}
+                {syncedBrief && (
+                  <EvidenceDrawer
+                    runId={activeRun.run_id}
+                    revisionNumber={synchronizedRevision}
+                    currency={syncedBrief.compensation.currency}
+                    factId={selectedFactId}
+                    initialStatus={drawerInitialStatus}
+                    open={drawerOpen}
+                    onClose={handleCloseDrawer}
+                    onRevisionCreated={(newBrief) => void handleRevisionCreated(newBrief)}
+                  />
+                )}
+              </div>
             )}
           </div>
         )}
 
         {activeTab === "library" && (
           <ResearchLibrary
+            isReviewer={isReviewer}
             onOpenRun={(runId) => {
               setActiveTab("workspace");
               setActiveBrief(null);
@@ -827,10 +866,24 @@ export default function ScoutWorkspacePage() {
               setExportModalOpen(false);
               void loadRun(runId);
             }}
+            onOpenSample={(sampleId) => {
+              briefRequestSeqRef.current += 1;
+              setActiveRun(null);
+              setActiveBrief(null);
+              setRunIdInUrl(null);
+              setDrawerOpen(false);
+              setExportModalOpen(false);
+              setActiveTab("workspace");
+              void loadLiveSample(sampleId);
+            }}
+            onCompareSamples={() => setActiveTab("compare")}
+            onStartNewSearch={(prefill) => handleNewSearch(false, prefill)}
           />
         )}
 
-        {activeTab === "compare" && <CompareBriefs />}
+        {activeTab === "compare" && (
+          <CompareBriefs onStartNewSearch={() => handleNewSearch(false)} />
+        )}
 
         {activeTab === "preferences" && !isReviewer && (
           <PreferencesPanel
@@ -839,7 +892,7 @@ export default function ScoutWorkspacePage() {
           />
         )}
 
-        {activeTab === "diagnostics" && !isReviewer && <DiagnosticsPanel />}
+        {activeTab === "diagnostics" && !isReviewer && <DiagnosticsPanel config={config} />}
       </main>
 
       {activeRun && syncedBrief && (

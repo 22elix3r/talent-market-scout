@@ -58,13 +58,24 @@ def _detect_seniority(title: str) -> str | None:
     return None
 
 
+def _keyword_matches(keyword: str, haystack: str) -> bool:
+    """Case-insensitive phrase/token match avoiding partial word false hits."""
+    kw = keyword.strip()
+    if not kw:
+        return False
+    escaped = re.escape(kw)
+    prefix = r"\b" if kw[0].isalnum() else ""
+    suffix = r"\b" if kw[-1].isalnum() else ""
+    return bool(re.search(f"{prefix}{escaped}{suffix}", haystack, flags=re.IGNORECASE))
+
+
 def _check_hard_filters(
     posting: NormalizedPosting,
     plan: SearchPlan,
     as_of: datetime,
     effective_lookback_days: int,
 ) -> tuple[str, str | None]:
-    """Reject explicit date, work-mode, seniority, or location conflicts deterministically."""
+    """Reject explicit date, work-mode, seniority, or keyword conflicts deterministically."""
     # Date window check (only when created_at_utc is present)
     if posting.created_at_utc is not None:
         cutoff = as_of - timedelta(days=effective_lookback_days + 1)
@@ -90,6 +101,17 @@ def _check_hard_filters(
         }
         if posting.seniority_detected in incompatible.get(plan.seniority, set()):
             return "excluded", "wrong_seniority"
+
+    # Local keyword filters evaluated transparently over posting title + sanitized snippet
+    if plan.exclude_keywords or plan.include_keywords:
+        haystack = f"{posting.title_raw} {posting.snippet_sanitized or ''}"
+        for kw in plan.exclude_keywords:
+            if _keyword_matches(kw, haystack):
+                return "excluded", f"excluded_keyword:{kw}"
+        if plan.include_keywords and not any(
+            _keyword_matches(kw, haystack) for kw in plan.include_keywords
+        ):
+            return "excluded", "missing_include_keyword"
 
     return "candidate", None
 

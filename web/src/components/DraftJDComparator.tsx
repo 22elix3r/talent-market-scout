@@ -286,13 +286,13 @@ export function DraftJDComparator({
       className="brief-section-target no-print pt-6 border-t border-[var(--hairline)] space-y-4 focus:outline-none"
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="max-w-2xl">
-          <h2 id="jd-compare-heading" className="text-base font-medium text-[var(--ink)]">
-            Compare client&rsquo;s draft job ad against this market
+        <div className="prose-measure">
+          <h2 id="jd-compare-heading" className="text-base font-semibold text-[var(--ink)]">
+            Compare a draft job ad against this market
           </h2>
-          <p className="text-xs text-[var(--ink-secondary)] mt-1 leading-5">
-            Paste a draft title, pay range, and copy to audit title searchability, pay positioning
-            vs P25–P75, and missing top market skills with zero extra LLM calls.
+          <p className="text-sm text-[var(--ink-secondary)] mt-1 leading-6">
+            Paste a draft title, pay range, and copy to check title alignment, pay competitiveness
+            against P25–P75, and missing top market skills locally with zero extra API calls.
           </p>
         </div>
 
@@ -300,7 +300,7 @@ export function DraftJDComparator({
           <button
             type="button"
             onClick={loadSampleDraft}
-            className="inline-flex items-center gap-1.5 h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-subtle)] px-3 text-xs font-medium text-[var(--ink)] transition-colors duration-150 cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-subtle)] px-3.5 text-sm font-medium text-[var(--ink)] transition-colors duration-150 cursor-pointer"
           >
             <FileText className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
             <span>Load sample draft JD</span>
@@ -309,7 +309,7 @@ export function DraftJDComparator({
             type="button"
             aria-expanded={expanded}
             onClick={() => setExpanded((prev) => !prev)}
-            className="inline-flex items-center gap-1 h-8 rounded-lg px-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-9 rounded-lg px-3 text-sm font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
           >
             <span>{expanded ? "Hide comparator" : "Open comparator"}</span>
             {expanded ? (
@@ -323,13 +323,13 @@ export function DraftJDComparator({
 
       {expanded && (
         <div className="space-y-5">
-          <form onSubmit={handleCompare} className="space-y-4 rounded-xl bg-[var(--canvas)] p-5">
+          <form onSubmit={handleCompare} className="space-y-4 rounded-xl border border-[var(--hairline)] bg-[var(--canvas)] p-5">
             <div>
               <label
                 htmlFor="jd-draft-title"
-                className="block text-xs font-medium text-[var(--ink-secondary)] mb-2"
+                className="block text-[13px] font-medium text-[var(--ink-secondary)] mb-1.5"
               >
-                Client draft job title
+                Draft job title
               </label>
               <input
                 id="jd-draft-title"
@@ -338,16 +338,15 @@ export function DraftJDComparator({
                 value={draftTitle}
                 onChange={(e) => setDraftTitle(e.target.value)}
                 placeholder={brief.recommendations.recommended_title || brief.scope.effective_role}
-                className="w-full h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] hover:border-[var(--border-strong)] transition-colors duration-150"
+                className="w-full h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] hover:border-[var(--border-strong)] transition-colors duration-150"
               />
             </div>
 
-            {/* Dedicated generous row for pay fields so 7-digit INR values never clip */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-3.5">
               <div className="md:col-span-4">
                 <label
                   htmlFor="jd-pay-min"
-                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-2"
+                  className="block text-[13px] font-medium text-[var(--ink-secondary)] mb-1.5"
                 >
                   Pay min (optional)
                 </label>
@@ -358,13 +357,13 @@ export function DraftJDComparator({
                   value={payMin}
                   onChange={(e) => setPayMin(e.target.value)}
                   placeholder="900000"
-                  className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-mono-code tabular-nums text-[var(--ink)] placeholder:text-[var(--ink-muted)] hover:border-[var(--border-strong)] transition-colors duration-150"
+                  className="w-full h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-mono-code tabular-nums text-[var(--ink)] placeholder:text-[var(--ink-muted)] hover:border-[var(--border-strong)] transition-colors duration-150"
                 />
               </div>
               <div className="md:col-span-4">
                 <label
                   htmlFor="jd-pay-max"
-                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-2"
+                  className="block text-[13px] font-medium text-[var(--ink-secondary)] mb-1.5"
                 >
                   Pay max (optional)
                 </label>
@@ -375,13 +374,13 @@ export function DraftJDComparator({
                   value={payMax}
                   onChange={(e) => setPayMax(e.target.value)}
                   placeholder="1200000"
-                  className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-mono-code tabular-nums text-[var(--ink)] placeholder:text-[var(--ink-muted)] hover:border-[var(--border-strong)] transition-colors duration-150"
+                  className="w-full h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-mono-code tabular-nums text-[var(--ink)] placeholder:text-[var(--ink-muted)] hover:border-[var(--border-strong)] transition-colors duration-150"
                 />
               </div>
               <div className="md:col-span-2">
                 <label
                   htmlFor="jd-currency"
-                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-2"
+                  className="block text-[13px] font-medium text-[var(--ink-secondary)] mb-1.5"
                 >
                   Currency
                 </label>
@@ -391,7 +390,7 @@ export function DraftJDComparator({
                   onChange={(e) =>
                     setCurrency(e.target.value as "INR" | "USD" | "GBP" | "CAD" | "AUD")
                   }
-                  className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-sm text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors duration-150"
+                  className="w-full h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-sm text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors duration-150"
                 >
                   <option value="INR">INR</option>
                   <option value="USD">USD</option>
@@ -403,7 +402,7 @@ export function DraftJDComparator({
               <div className="md:col-span-2">
                 <label
                   htmlFor="jd-period"
-                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-2"
+                  className="block text-[13px] font-medium text-[var(--ink-secondary)] mb-1.5"
                 >
                   Period
                 </label>
@@ -411,7 +410,7 @@ export function DraftJDComparator({
                   id="jd-period"
                   value={period}
                   onChange={(e) => setPeriod(e.target.value as "annual" | "monthly" | "hourly")}
-                  className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-sm text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors duration-150"
+                  className="w-full h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-sm text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors duration-150"
                 >
                   <option value="annual">Annual</option>
                   <option value="monthly">Monthly</option>
@@ -423,9 +422,9 @@ export function DraftJDComparator({
             <div>
               <label
                 htmlFor="jd-draft-text"
-                className="block text-xs font-medium text-[var(--ink-secondary)] mb-2"
+                className="block text-[13px] font-medium text-[var(--ink-secondary)] mb-1.5"
               >
-                Client draft job description text
+                Draft job description text
               </label>
               <textarea
                 id="jd-draft-text"
@@ -434,14 +433,14 @@ export function DraftJDComparator({
                 value={draftText}
                 onChange={(e) => setDraftText(e.target.value)}
                 placeholder="Paste draft responsibilities, requirements, and any salary text"
-                className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] hover:border-[var(--border-strong)] transition-colors duration-150"
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] hover:border-[var(--border-strong)] transition-colors duration-150"
               />
             </div>
 
             {staleNotice && !result && (
               <div
                 role="status"
-                className="rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] p-3 text-xs text-[var(--accent)]"
+                className="rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] p-3 text-sm text-[var(--accent)]"
               >
                 {staleNotice}
               </div>
@@ -450,7 +449,7 @@ export function DraftJDComparator({
             {error && (
               <div
                 role="alert"
-                className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-xs text-[var(--danger-ink)]"
+                className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger-ink)]"
               >
                 {error}
               </div>
@@ -460,7 +459,7 @@ export function DraftJDComparator({
               <button
                 type="submit"
                 disabled={submitting || draftTitle.trim().length < 2 || draftText.trim().length < 10}
-                className="inline-flex items-center gap-2 h-9 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-45 px-4 text-xs font-medium text-white active:scale-[0.985] transition-[background-color,transform] duration-150 cursor-pointer"
+                className="inline-flex items-center gap-2 h-10 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-45 px-4 text-sm font-medium text-white active:scale-[0.985] transition-[background-color,transform] duration-150 cursor-pointer"
               >
                 <ClipboardCheck className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                 <span>{submitting ? "Benchmarking draft..." : "Benchmark draft JD"}</span>
@@ -474,20 +473,22 @@ export function DraftJDComparator({
               <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[var(--hairline)] border-t border-b border-[var(--hairline)]">
                 <div className="py-4 md:pr-6 space-y-2">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="text-xs text-[var(--ink-muted)]">Title alignment</span>
+                    <span className="text-[13px] font-medium text-[var(--ink-muted)]">
+                      Title alignment
+                    </span>
                     <span
-                      className={`text-xs font-medium ${
+                      className={`text-sm font-medium ${
                         titleAlignmentMeta(titleEval.alignment || "").textClass
                       }`}
                     >
                       {titleAlignmentMeta(titleEval.alignment || "").label}
                     </span>
                   </div>
-                  <p className="text-xs text-[var(--ink-secondary)] leading-5">
+                  <p className="text-sm text-[var(--ink-secondary)] leading-6">
                     {titleEval.summary}
                   </p>
                   {titleEval.jargon_detected && titleEval.jargon_detected.length > 0 && (
-                    <p className="text-xs font-medium text-[var(--warn-ink)] flex items-center gap-1.5">
+                    <p className="text-[13px] font-medium text-[var(--warn-ink)] flex items-center gap-1.5">
                       <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                       <span>
                         Jargon or grade code detected: {titleEval.jargon_detected.join(", ")}
@@ -498,34 +499,36 @@ export function DraftJDComparator({
                     <button
                       type="button"
                       onClick={(e) => onInspectFact(titleEval.evidence_key!, e.currentTarget)}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:text-[var(--accent-hover)] transition-colors duration-150 cursor-pointer"
+                      className="inline-flex items-center gap-1 text-sm font-medium text-[var(--accent)] hover:text-[var(--accent-hover)] transition-colors duration-150 cursor-pointer"
                     >
                       <span>Inspect observed titles</span>
-                      <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
+                      <ArrowRight className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                     </button>
                   )}
                 </div>
 
                 <div className="py-4 md:pl-6 space-y-2">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="text-xs text-[var(--ink-muted)]">Pay competitiveness</span>
+                    <span className="text-[13px] font-medium text-[var(--ink-muted)]">
+                      Pay competitiveness
+                    </span>
                     <span
-                      className={`text-xs font-medium ${
+                      className={`text-sm font-medium ${
                         payPositionMeta(payEval.position || "").textClass
                       }`}
                     >
                       {payPositionMeta(payEval.position || "").label}
                     </span>
                   </div>
-                  <p className="text-xs text-[var(--ink-secondary)] leading-5">{payEval.summary}</p>
+                  <p className="text-sm text-[var(--ink-secondary)] leading-6">{payEval.summary}</p>
                   {payEval.evidence_key && (
                     <button
                       type="button"
                       onClick={(e) => onInspectFact(payEval.evidence_key!, e.currentTarget)}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:text-[var(--accent-hover)] transition-colors duration-150 cursor-pointer"
+                      className="inline-flex items-center gap-1 text-sm font-medium text-[var(--accent)] hover:text-[var(--accent-hover)] transition-colors duration-150 cursor-pointer"
                     >
                       <span>Inspect market pay distribution</span>
-                      <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
+                      <ArrowRight className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                     </button>
                   )}
                 </div>
@@ -534,20 +537,22 @@ export function DraftJDComparator({
               {/* Canonical Skill Coverage */}
               <div className="space-y-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="text-xs font-medium text-[var(--ink-muted)]">
+                  <h3 className="text-sm font-semibold text-[var(--ink)]">
                     Canonical skill coverage
                   </h3>
-                  <span className="text-xs font-mono-code font-medium text-[var(--ink)] tabular-nums">
+                  <span className="text-[13px] font-mono-code font-medium text-[var(--ink)] tabular-nums">
                     Top-5 market skills covered{" "}
                     {Math.round((skillsEval.top5_coverage_ratio || 0) * 100)}%
                   </span>
                 </div>
-                <p className="text-xs text-[var(--ink-secondary)]">{skillsEval.summary}</p>
+                <p className="text-sm text-[var(--ink-secondary)] prose-measure">
+                  {skillsEval.summary}
+                </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <p className="text-xs font-medium text-[var(--positive-ink)]">
-                      Covered in client draft ({skillsEval.matched_skills?.length || 0})
+                    <p className="text-[13px] font-semibold text-[var(--positive-ink)]">
+                      Covered in draft ({skillsEval.matched_skills?.length || 0})
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {skillsEval.matched_skills && skillsEval.matched_skills.length > 0 ? (
@@ -556,7 +561,7 @@ export function DraftJDComparator({
                             key={sk.canonical_skill}
                             type="button"
                             onClick={(e) => onInspectFact(sk.evidence_key, e.currentTarget)}
-                            className="inline-flex items-center gap-1.5 rounded-md bg-[var(--positive-bg)] hover:opacity-85 px-2.5 py-1 text-xs text-[var(--positive-ink)] tabular-nums transition-opacity duration-150 cursor-pointer"
+                            className="inline-flex items-center gap-1.5 rounded-md bg-[var(--positive-bg)] hover:opacity-85 px-2.5 py-1 text-[13px] text-[var(--positive-ink)] tabular-nums transition-opacity duration-150 cursor-pointer"
                           >
                             <Check className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
                             <span>
@@ -565,7 +570,7 @@ export function DraftJDComparator({
                           </button>
                         ))
                       ) : (
-                        <span className="text-xs text-[var(--ink-muted)]">
+                        <span className="text-[13px] text-[var(--ink-muted)]">
                           None of top market skills detected
                         </span>
                       )}
@@ -573,7 +578,7 @@ export function DraftJDComparator({
                   </div>
 
                   <div className="space-y-2">
-                    <p className="text-xs font-medium text-[var(--warn-ink)]">
+                    <p className="text-[13px] font-semibold text-[var(--warn-ink)]">
                       Missing high-frequency skills ({skillsEval.missing_skills?.length || 0})
                     </p>
                     <div className="flex flex-wrap gap-1.5">
@@ -583,13 +588,13 @@ export function DraftJDComparator({
                             key={sk.canonical_skill}
                             type="button"
                             onClick={(e) => onInspectFact(sk.evidence_key, e.currentTarget)}
-                            className="rounded-md bg-[var(--warn-bg)] hover:opacity-85 px-2.5 py-1 text-xs text-[var(--warn-ink)] tabular-nums transition-opacity duration-150 cursor-pointer"
+                            className="rounded-md bg-[var(--warn-bg)] hover:opacity-85 px-2.5 py-1 text-[13px] text-[var(--warn-ink)] tabular-nums transition-opacity duration-150 cursor-pointer"
                           >
                             + {sk.canonical_skill} ({sk.posting_count}/{sk.eligible_denominator})
                           </button>
                         ))
                       ) : (
-                        <span className="text-xs text-[var(--positive-ink)]">
+                        <span className="text-[13px] text-[var(--positive-ink)]">
                           All top market skills covered
                         </span>
                       )}
@@ -599,15 +604,15 @@ export function DraftJDComparator({
               </div>
 
               {/* Actionable Rewrite Checklist */}
-              <div className="rounded-xl bg-[var(--canvas)] p-4 space-y-3">
+              <div className="rounded-xl border border-[var(--hairline)] bg-[var(--canvas)] p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xs font-medium text-[var(--ink)]">
-                    Evidence-backed rewrite checklist for client call
+                  <h3 className="text-sm font-semibold text-[var(--ink)]">
+                    Evidence-backed rewrite checklist
                   </h3>
                   <button
                     type="button"
                     onClick={() => void copyRewriteChecklist()}
-                    className="inline-flex items-center gap-1.5 h-8 rounded-lg px-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 h-9 rounded-lg px-3 text-sm font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
                   >
                     {copiedChecklist ? (
                       <Check
@@ -625,12 +630,12 @@ export function DraftJDComparator({
                     <span>{copiedChecklist ? "Copied" : "Copy checklist"}</span>
                   </button>
                 </div>
-                <ol className="list-decimal pl-5 space-y-1.5 text-xs text-[var(--ink-secondary)] leading-5">
+                <ol className="list-decimal pl-5 space-y-1.5 text-sm text-[var(--ink-secondary)] leading-6 prose-measure">
                   {result.rewrite_checklist.map((item) => (
                     <li key={item}>{item}</li>
                   ))}
                 </ol>
-                <p className="text-xs text-[var(--ink-muted)]">{result.caveat}</p>
+                <p className="text-[13px] text-[var(--ink-muted)]">{result.caveat}</p>
               </div>
             </div>
           )}

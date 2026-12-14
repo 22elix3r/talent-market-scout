@@ -61,6 +61,9 @@ class BriefScope(BaseModel):
     country_code: CountryCode
     seniority: str
     work_mode: str
+    market_country_hint: CountryCode | None = None
+    include_keywords: list[str] = Field(default_factory=list)
+    exclude_keywords: list[str] = Field(default_factory=list)
     currency: CurrencyCode
     currency_source: Literal["explicit_request", "saved_preference", "market_default"]
     source_name: str

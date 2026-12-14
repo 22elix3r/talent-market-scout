@@ -10,7 +10,14 @@ from sqlalchemy import select
 from scout.analysis.compare import compare_brief_revisions
 from scout.analysis.integrity import verify_brief_integrity
 from scout.analysis.jd_compare import compare_draft_jd_to_brief
-from scout.api.deps import AuthContext, get_app_db, raise_api_error, require_auth
+from scout.api.deps import (
+    AuthContext,
+    get_app_db,
+    get_app_settings,
+    raise_api_error,
+    require_auth,
+)
+from scout.briefs.live_samples import load_live_sample
 from scout.briefs.projections import build_export_preview
 from scout.briefs.revisions import apply_human_corrections_and_recompute
 from scout.contracts.api import (
@@ -33,6 +40,7 @@ from scout.exports.pdf_export import render_brief_pdf
 from scout.providers.adzuna import ADZUNA_CONTRACT
 from scout.providers.fixtures import FIXTURE_CONTRACT
 from scout.providers.headcount_labs import HEADCOUNT_LABS_CONTRACT
+from scout.settings import Settings
 from scout.storage.database import DatabaseManager
 from scout.storage.models import (
     AuditEventRow,
@@ -222,6 +230,8 @@ async def create_corrected_revision(
                 location_query=base_brief.scope.normalized_location,
                 lookback_days=base_brief.scope.lookback_days_effective,
                 currency=base_brief.scope.currency,
+                include_keywords=list(base_brief.scope.include_keywords),
+                exclude_keywords=list(base_brief.scope.exclude_keywords),
                 approved=True,
             )
         )
@@ -496,6 +506,46 @@ async def compare_draft_jd(
     return compare_draft_jd_to_brief(brief, body)
 
 
+async def _resolve_comparable_brief(
+    *,
+    run_id_or_sample: str,
+    rev: int,
+    profile_id: str,
+    db: DatabaseManager,
+    settings: Settings,
+) -> MarketBrief:
+    """Load either a profile-owned brief revision or a supplied live sample (`sample:<id>`)."""
+    if run_id_or_sample.startswith("sample:"):
+        sample_id = run_id_or_sample.removeprefix("sample:")
+        loaded = load_live_sample(settings.scout_samples_dir, sample_id)
+        if loaded is None:
+            raise_api_error(
+                status_code=404,
+                error_code="sample_not_found",
+                message=f"Supplied live sample '{sample_id}' was not found.",
+            )
+        _req, _qa, sample_brief, _integrity = loaded
+        return sample_brief
+
+    async with db.session() as session:
+        run = await get_run_for_profile(session, profile_id, run_id_or_sample)
+        if run is None:
+            raise_api_error(
+                status_code=404,
+                error_code="run_not_found",
+                message="One or both selected runs were not found in your profile.",
+            )
+        row = await get_brief_revision(session, run_id_or_sample, rev)
+    if row is None:
+        raise_api_error(
+            status_code=404,
+            error_code="revision_not_found",
+            message="One or both requested brief revisions do not exist.",
+        )
+        raise AssertionError
+    return MarketBrief.model_validate(row.brief_json)
+
+
 @router.get("/compare", response_model=BriefComparisonResponse)
 async def compare_revisions(
     left_run_id: str = Query(...),
@@ -504,27 +554,21 @@ async def compare_revisions(
     right_rev: int = Query(default=1, ge=1),
     auth: AuthContext = Depends(require_auth),
     db: DatabaseManager = Depends(get_app_db),
+    settings: Settings = Depends(get_app_settings),
 ) -> BriefComparisonResponse:
-    """Compare two profile-owned saved revisions side by side with compatibility guardrails."""
-    async with db.session() as session:
-        l_run = await get_run_for_profile(session, auth.profile.id, left_run_id)
-        r_run = await get_run_for_profile(session, auth.profile.id, right_run_id)
-        if l_run is None or r_run is None:
-            raise_api_error(
-                status_code=404,
-                error_code="run_not_found",
-                message="One or both selected runs were not found in your profile.",
-            )
-        l_row = await get_brief_revision(session, left_run_id, left_rev)
-        r_row = await get_brief_revision(session, right_run_id, right_rev)
-    if l_row is None or r_row is None:
-        raise_api_error(
-            status_code=404,
-            error_code="revision_not_found",
-            message="One or both requested brief revisions do not exist.",
-        )
-        raise AssertionError
-
-    left_brief = MarketBrief.model_validate(l_row.brief_json)
-    right_brief = MarketBrief.model_validate(r_row.brief_json)
+    """Compare two profile-owned saved revisions or supplied live samples with guardrails."""
+    left_brief = await _resolve_comparable_brief(
+        run_id_or_sample=left_run_id,
+        rev=left_rev,
+        profile_id=auth.profile.id,
+        db=db,
+        settings=settings,
+    )
+    right_brief = await _resolve_comparable_brief(
+        run_id_or_sample=right_run_id,
+        rev=right_rev,
+        profile_id=auth.profile.id,
+        db=db,
+        settings=settings,
+    )
     return compare_brief_revisions(left_brief, right_brief)
