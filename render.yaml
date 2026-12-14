@@ -1,0 +1,44 @@
+services:
+  - type: web
+    name: talent-market-scout-api
+    runtime: docker
+    plan: free
+    region: singapore
+    autoDeployTrigger: off
+    healthCheckPath: /healthz
+    dockerCommand: /bin/bash /app/scripts/render-start.sh
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: SCOUT_DATABASE_URL
+        sync: false
+      - key: SCOUT_SECRET_KEY
+        generateValue: true
+      - key: SCOUT_PUBLIC_BASE_URL
+        sync: false
+      - key: SCOUT_COOKIE_SECURE
+        value: "true"
+      - key: SCOUT_REVIEWER_INVITES_ENABLED
+        value: "true"
+      - key: SCOUT_REVIEWER_DEFAULT_MAX_LIVE_RUNS
+        value: "6"
+      - key: SCOUT_ALLOW_LIVE_RESEARCH
+        value: "true"
+      - key: SCOUT_DEFAULT_LIVE_PROVIDER
+        value: headcount_labs
+      - key: SCOUT_LLM_PROVIDER
+        value: gemini
+      - key: SCOUT_GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: SCOUT_WORKER_POLL_INTERVAL_SEC
+        value: "3"
+      - key: SCOUT_BATCH_CONCURRENCY
+        value: "1"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: HEADCOUNT_LABS_API_KEY
+        sync: false
+      - key: ADZUNA_APP_ID
+        sync: false
+      - key: ADZUNA_APP_KEY
+        sync: false

@@ -6,6 +6,7 @@ Joveo_Talent_Agent_Assessment.pdf
 .gitignore
 .env
 .env.*
+.scout_setup_code
 /secrets/
 /data/
 /backups/
@@ -19,6 +20,8 @@ __pycache__/
 .ruff_cache/
 .mypy_cache/
 web/node_modules/
+web/.vercel/
+web/.env*
 web/.next/
 web/out/
 playwright-report/

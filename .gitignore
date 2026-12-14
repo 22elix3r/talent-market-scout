@@ -18,6 +18,8 @@ secrets/
 /exports/
 /logs/
 /raw_payloads/
+/videos/
+.keepalive.log
 *.sql.gz
 *.sql.enc
 *.dump

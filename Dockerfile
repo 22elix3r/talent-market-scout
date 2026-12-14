@@ -32,6 +32,7 @@ COPY samples/ ./samples/
 RUN uv sync --frozen --no-dev --python 3.12
 
 COPY --from=web-builder /build/web/out ./web/out
+COPY scripts/render-start.sh ./scripts/render-start.sh
 
 # Run as non-root workstation service user
 RUN useradd --create-home --shell /bin/bash scout && chown -R scout:scout /app
