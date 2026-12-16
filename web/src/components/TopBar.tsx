@@ -134,14 +134,20 @@ export function TopBar({
             <span
               data-testid="reviewer-budget-pill"
               className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 text-[13px] font-medium text-[var(--accent)] tabular-nums whitespace-nowrap"
-              title={`Shared live-run budget for "${reviewerInvite.label}" · expires ${formatShortDate(reviewerInvite.expires_at_utc)}`}
+              title={
+                reviewerInvite.max_live_runs <= 0
+                  ? `Unlimited live runs for "${reviewerInvite.label}" (${reviewerInvite.live_runs_used} run${reviewerInvite.live_runs_used === 1 ? "" : "s"} used) · expires ${formatShortDate(reviewerInvite.expires_at_utc)}`
+                  : `Shared live-run budget for "${reviewerInvite.label}" · expires ${formatShortDate(reviewerInvite.expires_at_utc)}`
+              }
             >
               <span className="hidden sm:inline">Reviewer</span>
               <span className="hidden sm:inline" aria-hidden="true">
                 ·
               </span>
               <span>
-                {reviewerInvite.remaining_live_runs}/{reviewerInvite.max_live_runs} live runs left
+                {reviewerInvite.max_live_runs <= 0
+                  ? "Unlimited live runs"
+                  : `${reviewerInvite.remaining_live_runs}/${reviewerInvite.max_live_runs} live runs left`}
               </span>
             </span>
           )}

@@ -75,15 +75,20 @@ EXTRACTION RULES:
    - "uncertain": borderline / tangential match that warrants human review.
 3. Extract skills ONLY if they appear literally in the supplied title or snippet. Provide the exact verbatim `quoted_span` and `source_field` ("title" or "snippet"). Keep Java and JavaScript strictly separate. Do not extract incidental company-name mentions.
 4. Extract `pay_mention` ONLY when explicit compensation numbers/units appear in the title or snippet. NEVER infer a pay period from salary magnitude (if period is missing, set period="unknown").
-5. No tools are available in this stage."""
+5. Keep each `relevance_reason` brief (under 15 words) and leave optional metadata (`normalized_title_suggestion`, `employer_observation`, `date_observation`, `extraction_warnings`) null or empty unless needed for disambiguation.
+6. No tools are available in this stage."""
 
 COMPOSE_SYSTEM_PROMPT = f"""You are Talent Market Scout's brief writer (prompt v{PROMPT_VERSION}).
 You are given server-computed facts (with exact fact_ids and display values), recommendations, outlook and caveats.
 Return a BriefDraft JSON object with:
-- summary_sentences: 2 or 3 crisp CSM-ready sentences referencing the market, strongest finding, and material caveat. You may use exact `{{fact_id}}` placeholders for server substitution.
+- summary_sentences: 2 or 3 direct, plain-English sentences referencing the market, strongest finding, and material caveat. You may use exact `{{fact_id}}` placeholders for server substitution.
 - referenced_fact_ids: list of valid fact_ids from the supplied table only.
-- outlook_reason: concise single-line explanation anchored to the computed trailing-30d competition metrics.
-NEVER invent numbers, percentages, employers, or unsupported salary bands."""
+- outlook_reason: concise single-line explanation anchored to the computed trailing-30d demand and employer metrics.
+Style rules:
+- Write clear recruiting prose suitable for a hiring-manager call.
+- State facts directly without stiff academic transitions or filler (never write "However, observe that", "Observe that", "It is worth noting", "Notably,", "Moreover,", or "Furthermore,").
+- Write numbers and pay values directly from `approved_facts` in natural grammar, or place a `{{fact_id}}` placeholder only as a standalone clause after a colon (never splice a `{{fact_id}}` mid-phrase like "median of {{compensation.median_and_band}}", "with a {{compensation.disclosure_rate}}", or "with {{outlook.activity_basis}}").
+- NEVER invent numbers, percentages, employers, or unsupported salary bands."""
 
 
 def format_untrusted_batch_prompt(

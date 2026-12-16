@@ -45,12 +45,17 @@ def _build_auth_status(
     is_reviewer = profile.invite_id is not None and not profile.is_owner
     invite_summary: ReviewerInviteBudgetSummary | None = None
     if is_reviewer and invite is not None:
+        remaining = (
+            999_999
+            if invite.max_live_runs <= 0
+            else max(0, invite.max_live_runs - invite.live_runs_used)
+        )
         invite_summary = ReviewerInviteBudgetSummary(
             invite_id=invite.id,
             label=invite.label,
             max_live_runs=invite.max_live_runs,
             live_runs_used=invite.live_runs_used,
-            remaining_live_runs=max(0, invite.max_live_runs - invite.live_runs_used),
+            remaining_live_runs=remaining,
             expires_at_utc=invite.expires_at,
         )
     return AuthStatusResponse(

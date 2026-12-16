@@ -76,9 +76,12 @@ def _check_hard_filters(
     effective_lookback_days: int,
 ) -> tuple[str, str | None]:
     """Reject explicit date, work-mode, seniority, or keyword conflicts deterministically."""
-    # Date window check (only when created_at_utc is present)
+    # Date window check (only when created_at_utc is present).
+    # Use the exact same cutoff as BriefScope.window_start_utc and trailing-window metrics
+    # so postings slightly older than the lookback window (e.g. 30.03d on a 30d search) are
+    # excluded up front instead of creating split totals (e.g. 45 relevant vs 44 in last 30d).
     if posting.created_at_utc is not None:
-        cutoff = as_of - timedelta(days=effective_lookback_days + 1)
+        cutoff = as_of - timedelta(days=effective_lookback_days)
         if posting.created_at_utc < cutoff:
             return "excluded", "stale_date"
 

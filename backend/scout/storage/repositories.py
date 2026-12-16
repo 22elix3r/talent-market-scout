@@ -333,7 +333,7 @@ async def create_reviewer_invite(
         created_by_profile_id=created_by_profile_id,
         label=label.strip()[:120] or "Recruiter review",
         token_hash=hash_token(raw_token),
-        max_live_runs=max(1, int(max_live_runs)),
+        max_live_runs=max(0, int(max_live_runs)),
         live_runs_used=0,
         max_sessions=max(1, int(max_sessions)),
         sessions_created=0,
@@ -551,7 +551,10 @@ async def consume_reviewer_live_run_budget(
             ReviewerInviteRow.id == invite_id,
             ReviewerInviteRow.revoked_at.is_(None),
             ReviewerInviteRow.expires_at > ts,
-            ReviewerInviteRow.live_runs_used < ReviewerInviteRow.max_live_runs,
+            or_(
+                ReviewerInviteRow.max_live_runs <= 0,
+                ReviewerInviteRow.live_runs_used < ReviewerInviteRow.max_live_runs,
+            ),
         )
         .values(live_runs_used=ReviewerInviteRow.live_runs_used + 1)
         .returning(ReviewerInviteRow.live_runs_used, ReviewerInviteRow.max_live_runs)

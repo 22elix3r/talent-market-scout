@@ -9,6 +9,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol, TypeVar
 
+import structlog
 from langchain_anthropic import ChatAnthropic
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
@@ -47,6 +48,14 @@ from scout.security import minimize_outbound_text
 from scout.settings import Settings, estimate_token_cost_usd
 
 TModel = TypeVar("TModel", bound=BaseModel)
+log = structlog.get_logger(__name__)
+
+
+def _gemini_max_output_tokens(model_id: str) -> int:
+    """Return a safe output-token ceiling that prevents 25-row BatchResult truncation."""
+    if model_id.strip().lower().startswith("gemini-2.0"):
+        return 8192
+    return 16384
 
 
 @dataclass
@@ -226,6 +235,13 @@ class _BaseLangChainScoutModel:
                     last_err = str(parsing_error or "Model returned empty or unparseable output.")
 
                 if attempt + 1 < max_attempts:
+                    log.warning(
+                        "llm_structured_output_attempt_failed",
+                        stage=stage,
+                        model_id=active_model_id,
+                        attempt=attempt + 1,
+                        error=(last_err or "")[:400],
+                    )
                     retries += 1
                     messages.append(
                         HumanMessage(
@@ -235,6 +251,13 @@ class _BaseLangChainScoutModel:
                             )
                         )
                     )
+            log.warning(
+                "llm_structured_output_exhausted",
+                stage=stage,
+                model_id=active_model_id,
+                attempts=max_attempts,
+                error=(last_err or "")[:400],
+            )
             return None
 
         primary_res = await _try_chat(self._chat, self._model_id, max_attempts=2)
@@ -511,7 +534,7 @@ class GeminiScoutModel(_BaseLangChainScoutModel):
             model=settings.scout_gemini_model,
             google_api_key=api_key,
             temperature=0.0,
-            max_output_tokens=4096,
+            max_output_tokens=_gemini_max_output_tokens(settings.scout_gemini_model),
             timeout=settings.scout_http_read_timeout_sec,
             max_retries=settings.scout_http_max_transient_retries,
         )
@@ -540,7 +563,7 @@ class AnthropicScoutModel(_BaseLangChainScoutModel):
             model_name=settings.scout_claude_model,
             api_key=api_key,  # type: ignore[arg-type]
             temperature=0.0,
-            max_tokens_to_sample=4096,
+            max_tokens_to_sample=8192,
             timeout=settings.scout_http_read_timeout_sec,
             max_retries=settings.scout_http_max_transient_retries,
             stop=None,
@@ -1466,7 +1489,7 @@ class ScriptedScoutModel:
         s2 = "Comparable annual pay: {compensation.median_and_band} (explicit disclosure: {compensation.disclosure_rate})."
         s3 = (
             f"Hiring outlook is {outlook_label} based on trailing 30-day hiring demand and employer activity; "
-            "note that skill frequencies reflect ad snippets rather than full descriptions."
+            "skill frequencies reflect ad snippets rather than full job descriptions."
         )
         return (
             BriefDraft(
@@ -1630,7 +1653,7 @@ def _build_optional_fallback_chat(
                     model_name=fb_name,
                     api_key=settings.anthropic_api_key.get_secret_value().strip(),  # type: ignore[arg-type]
                     temperature=0.0,
-                    max_tokens_to_sample=4096,
+                    max_tokens_to_sample=8192,
                     timeout=settings.scout_http_read_timeout_sec,
                     stop=None,
                 ),
@@ -1642,7 +1665,7 @@ def _build_optional_fallback_chat(
                     model=fb_name,
                     google_api_key=settings.resolved_gemini_api_key,
                     temperature=0.0,
-                    max_output_tokens=4096,
+                    max_output_tokens=_gemini_max_output_tokens(fb_name),
                 ),
                 fb_name,
             )
@@ -1673,7 +1696,7 @@ def _build_optional_fallback_chat(
                 model_name=settings.scout_claude_model,
                 api_key=settings.anthropic_api_key.get_secret_value().strip(),  # type: ignore[arg-type]
                 temperature=0.0,
-                max_tokens_to_sample=4096,
+                max_tokens_to_sample=8192,
                 timeout=settings.scout_http_read_timeout_sec,
                 stop=None,
             ),
@@ -1694,7 +1717,7 @@ def _build_optional_fallback_chat(
                 model=settings.scout_gemini_model,
                 google_api_key=settings.resolved_gemini_api_key,
                 temperature=0.0,
-                max_output_tokens=4096,
+                max_output_tokens=_gemini_max_output_tokens(settings.scout_gemini_model),
             ),
             settings.scout_gemini_model,
         )

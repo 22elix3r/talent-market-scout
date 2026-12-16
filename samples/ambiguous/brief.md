@@ -10,13 +10,13 @@
 
 ## Executive Summary
 
-For Software Engineer in Austin, Texas, US, Scout observed 46 unique relevant ads (17 in last 7d, 46 in last 30d) within the effective 30-day window. Comparable annual pay: Median $160,000 (P25–P75: $140,000 – $179,440) (explicit disclosure: 30/46 (65.2%)). Hiring outlook is Hard to fill based on trailing 30-day hiring demand and employer activity; note that skill frequencies reflect ad snippets rather than full descriptions.
+For Software Engineer in Austin, Texas, US, Scout observed 46 unique relevant ads (17 in last 7d, 46 in last 30d) within the effective 30-day window. Comparable annual pay: Median $160,000 (P25–P75: $140,000 – $179,440) (explicit disclosure: 30/46 (65.2%)). Hiring outlook is Hard to fill based on trailing 30-day hiring demand and employer activity; skill frequencies reflect ad snippets rather than full job descriptions.
 
 ## Hiring Outlook
 
 **Hard to fill** · Confidence: **High**
 
-Sustained high hiring demand: 46 relevant ads in the last 30 days with 17 newly posted in the past 7 days across 14 actively hiring employers, signaling persistent unfilled demand and tighter recruiting velocity.
+Sustained high hiring demand (pressure score 76/100): 46 relevant ads in the last 30 days across 14 actively hiring employers (17 posted in the past 7 days), signaling tight recruiting velocity.
 
 ## Recommendations
 
@@ -98,7 +98,7 @@ Top evidenced skill is PostgreSQL in 24/46 analyzed postings with usable text (5
 
 - **Sample reconciliation:** 50 raw rows → 0 invalid + 2 duplicates + 48 unique candidates (46 relevant, 2 excluded, 0 uncertain, 0 unprocessed)
 - **Search execution:** 1 pages fetched (0 failed) · 0 expansion(s)
-- **Method & provenance:** Method `2026.12.1` · Schema `1.0.0` · Model `scripted-offline-v1` · Fingerprint `6786319fc12f4683587ab75189a0eb01` · Integrity: `verified` (5 checks)
+- **Method & provenance:** Method `2026.12.1` · Schema `1.0.0` · Model `scripted-offline-v1` · Fingerprint `6786319fc12f4683587ab75189a0eb01` · Integrity: `verified` (7 checks)
 - **Assumptions:**
   - Defaulted compensation currency to USD for United States.
 

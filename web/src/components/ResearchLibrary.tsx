@@ -96,10 +96,12 @@ export function ResearchLibrary({
   const [deleteTarget, setDeleteTarget] = useState<{
     run_id: string;
     title: string;
-    observations_to_remove: number;
-    revisions_to_remove: number;
+    observations_to_remove: number | null;
+    revisions_to_remove: number | null;
     note: string;
+    loadingPreview?: boolean;
   } | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const deleteDialogRef = useRef<HTMLDivElement | null>(null);
@@ -227,24 +229,41 @@ export function ResearchLibrary({
     }
   }
 
-  async function openDeletePreview(runId: string, triggerEl?: HTMLElement | null) {
+  async function openDeletePreview(run: RunSummaryResponse, triggerEl?: HTMLElement | null) {
     deleteTriggerRef.current = triggerEl || (document.activeElement as HTMLElement | null);
+    setDeleting(false);
+    // Open confirmation modal immediately so Delete always requires explicit confirmation
+    setDeleteTarget({
+      run_id: run.run_id,
+      title: run.title,
+      observations_to_remove: null,
+      revisions_to_remove: run.latest_revision_number ?? 0,
+      note: "Downloaded JSON, Markdown or PDF files already saved on disk remain under your control.",
+      loadingPreview: true,
+    });
     try {
-      const preview = await scoutApi.getDeletePreview(runId);
-      setDeleteTarget(preview);
-    } catch (err) {
-      setError(err instanceof ScoutApiError ? err.message : "Failed to preview deletion");
+      const preview = await scoutApi.getDeletePreview(run.run_id);
+      setDeleteTarget((prev) =>
+        prev && prev.run_id === run.run_id ? { ...preview, loadingPreview: false } : prev
+      );
+    } catch {
+      setDeleteTarget((prev) =>
+        prev && prev.run_id === run.run_id ? { ...prev, loadingPreview: false } : prev
+      );
     }
   }
 
   async function confirmDelete() {
-    if (!deleteTarget) return;
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
     try {
       await scoutApi.deleteRun(deleteTarget.run_id);
       setDeleteTarget(null);
       await loadRuns();
     } catch (err) {
       setError(err instanceof ScoutApiError ? err.message : "Failed to delete run");
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -443,21 +462,28 @@ export function ResearchLibrary({
                 Delete &ldquo;{deleteTarget.title}&rdquo;?
               </h2>
               <p className="text-sm text-[var(--ink-secondary)] leading-6">
-                This permanently removes{" "}
-                <strong className="font-semibold text-[var(--ink)]">
-                  {deleteTarget.observations_to_remove}
-                </strong>{" "}
-                observations,{" "}
-                <strong className="font-semibold text-[var(--ink)]">
-                  {deleteTarget.revisions_to_remove}
-                </strong>{" "}
-                brief revision(s), and all workflow checkpoints for this thread.{" "}
+                {deleteTarget.observations_to_remove !== null ? (
+                  <>
+                    This permanently removes{" "}
+                    <strong className="font-semibold text-[var(--ink)]">
+                      {deleteTarget.observations_to_remove}
+                    </strong>{" "}
+                    observations,{" "}
+                    <strong className="font-semibold text-[var(--ink)]">
+                      {deleteTarget.revisions_to_remove ?? 0}
+                    </strong>{" "}
+                    brief revision(s), and all workflow checkpoints for this thread.{" "}
+                  </>
+                ) : (
+                  "This permanently removes all observations, brief revisions, and workflow checkpoints for this thread. "
+                )}
                 {deleteTarget.note}
               </p>
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   ref={cancelDeleteBtnRef}
                   type="button"
+                  disabled={deleting}
                   onClick={() => setDeleteTarget(null)}
                   className="h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 text-sm font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] cursor-pointer"
                 >
@@ -465,10 +491,11 @@ export function ResearchLibrary({
                 </button>
                 <button
                   type="button"
+                  disabled={deleting}
                   onClick={() => void confirmDelete()}
-                  className="h-10 rounded-lg bg-[var(--danger-ink)] hover:opacity-90 text-white text-sm font-medium px-4 cursor-pointer"
+                  className="h-10 rounded-lg bg-[var(--danger-ink)] hover:opacity-90 disabled:opacity-50 text-white text-sm font-medium px-4 cursor-pointer"
                 >
-                  Confirm permanent deletion
+                  {deleting ? "Deleting..." : "Confirm permanent deletion"}
                 </button>
               </div>
             </div>
@@ -624,9 +651,11 @@ export function ResearchLibrary({
                               type="button"
                               onClick={() => void togglePin(run)}
                               aria-label={run.pinned ? "Unpin brief" : "Pin brief"}
-                              className="h-9 w-9 rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
+                              title={run.pinned ? "Unpin brief from top" : "Pin brief to top"}
+                              className="inline-flex items-center gap-1 h-9 rounded-lg px-2 text-[13px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
                             >
-                              <Pin className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                              <Pin className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                              <span>{run.pinned ? "Unpin" : "Pin"}</span>
                             </button>
                             <button
                               type="button"
@@ -635,9 +664,11 @@ export function ResearchLibrary({
                                 setRenameText(run.title);
                               }}
                               aria-label="Rename brief"
-                              className="h-9 w-9 rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
+                              title="Rename this brief"
+                              className="inline-flex items-center gap-1 h-9 rounded-lg px-2 text-[13px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
                             >
-                              <Pencil className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                              <Pencil className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                              <span>Rename</span>
                             </button>
                             <button
                               type="button"
@@ -652,17 +683,20 @@ export function ResearchLibrary({
                                   ? "Load role & location into a new search"
                                   : "Duplicate run into new thread"
                               }
-                              className="h-9 w-9 rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
+                              className="inline-flex items-center gap-1 h-9 rounded-lg px-2 text-[13px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
                             >
-                              <CopyPlus className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                              <CopyPlus className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                              <span>{run.mode === "live_research" ? "Reuse" : "Duplicate"}</span>
                             </button>
                             <button
                               type="button"
-                              onClick={(e) => void openDeletePreview(run.run_id, e.currentTarget)}
+                              onClick={(e) => void openDeletePreview(run, e.currentTarget)}
                               aria-label="Delete run"
-                              className="h-9 w-9 rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger-ink)] transition-colors duration-150 cursor-pointer"
+                              title="Delete run (asks for confirmation)"
+                              className="inline-flex items-center gap-1 h-9 rounded-lg px-2 text-[13px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger-ink)] transition-colors duration-150 cursor-pointer"
                             >
-                              <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                              <Trash2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                              <span>Delete</span>
                             </button>
                           </div>
                         </td>
@@ -782,14 +816,16 @@ export function ResearchLibrary({
                         <ArrowRight className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                       </button>
 
-                      <div className="flex items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-1">
                         <button
                           type="button"
                           onClick={() => void togglePin(run)}
                           aria-label={run.pinned ? "Unpin brief" : "Pin brief"}
-                          className="h-9 w-9 rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] cursor-pointer"
+                          title={run.pinned ? "Unpin brief from top" : "Pin brief to top"}
+                          className="inline-flex items-center gap-1 h-9 rounded-lg px-2 text-[13px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] cursor-pointer"
                         >
-                          <Pin className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                          <Pin className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                          <span>{run.pinned ? "Unpin" : "Pin"}</span>
                         </button>
                         <button
                           type="button"
@@ -798,25 +834,39 @@ export function ResearchLibrary({
                             setRenameText(run.title);
                           }}
                           aria-label="Rename brief"
-                          className="h-9 w-9 rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] cursor-pointer"
+                          title="Rename this brief"
+                          className="inline-flex items-center gap-1 h-9 rounded-lg px-2 text-[13px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] cursor-pointer"
                         >
-                          <Pencil className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                          <Pencil className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                          <span>Rename</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => void duplicateRun(run)}
-                          aria-label="Duplicate run into new thread"
-                          className="h-9 w-9 rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] cursor-pointer"
+                          aria-label={
+                            run.mode === "live_research"
+                              ? "Load role and location into a new search"
+                              : "Duplicate run into new thread"
+                          }
+                          title={
+                            run.mode === "live_research"
+                              ? "Load role & location into a new search"
+                              : "Duplicate run into new thread"
+                          }
+                          className="inline-flex items-center gap-1 h-9 rounded-lg px-2 text-[13px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] cursor-pointer"
                         >
-                          <CopyPlus className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                          <CopyPlus className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                          <span>{run.mode === "live_research" ? "Reuse" : "Duplicate"}</span>
                         </button>
                         <button
                           type="button"
-                          onClick={(e) => void openDeletePreview(run.run_id, e.currentTarget)}
+                          onClick={(e) => void openDeletePreview(run, e.currentTarget)}
                           aria-label="Delete run"
-                          className="h-9 w-9 rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger-ink)] cursor-pointer"
+                          title="Delete run (asks for confirmation)"
+                          className="inline-flex items-center gap-1 h-9 rounded-lg px-2 text-[13px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger-ink)] cursor-pointer"
                         >
-                          <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+                          <Trash2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                          <span>Delete</span>
                         </button>
                       </div>
                     </div>

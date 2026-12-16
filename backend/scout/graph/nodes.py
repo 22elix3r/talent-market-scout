@@ -6,6 +6,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
+import structlog
 from langchain_core.runnables import RunnableConfig
 from langgraph.types import interrupt
 
@@ -37,6 +38,8 @@ from scout.providers.base import (
 from scout.providers.llm import StageUsage
 from scout.providers.markets import get_market_profile, resolve_location
 from scout.providers.tools import query_fingerprint, validate_tool_call_against_plan
+
+log = structlog.get_logger(__name__)
 
 
 def _get_deps(config: RunnableConfig) -> GraphRuntimeDeps:
@@ -1126,12 +1129,13 @@ async def _run_one_batch(
     batch_index: int,
     total_batches: int,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, Any], list[str]]:
-    """Analyze one batch, verify IDs, retry missing IDs once and mark failures explicitly."""
+    """Analyze one batch, verify IDs, split-retry failures gracefully and never leak raw exceptions."""
     expected_ids = [p.posting_id for p in batch_postings]
     posting_by_id = {p.posting_id: p for p in batch_postings}
     warnings_out: list[str] = []
     usage_deltas: list[dict[str, Any]] = []
     collected: dict[str, ExtractionRow] = {}
+    initial_failed = False
 
     await _emit(
         deps,
@@ -1154,8 +1158,14 @@ async def _run_one_batch(
                 if row.posting_id in posting_by_id and row.posting_id not in collected:
                     collected[row.posting_id] = row
         except Exception as exc:
-            warnings_out.append(
-                f"Batch {batch_index} extraction failed ({type(exc).__name__}); retrying missing rows."
+            initial_failed = True
+            log.warning(
+                "batch_extraction_failed",
+                batch_index=batch_index,
+                total_batches=total_batches,
+                batch_size=len(batch_postings),
+                error_type=type(exc).__name__,
+                error=str(exc)[:500],
             )
             usage_deltas.append(
                 await _record_usage(
@@ -1169,44 +1179,84 @@ async def _run_one_batch(
                 )
             )
 
-        # Retry missing IDs once
+        # Retry missing IDs gracefully. When the initial call failed on a multi-row batch
+        # (for example due to output-length truncation or one malformed row), split into
+        # smaller sub-batches so valid rows are recovered cleanly.
         missing_ids = [pid for pid in expected_ids if pid not in collected]
         if missing_ids:
             missing_postings = [posting_by_id[pid] for pid in missing_ids]
-            try:
-                retry_res, u2 = await deps.model.analyze_batch(
-                    role_criteria=plan.primary_query,
-                    location_display=plan.location_display,
-                    seniority=plan.seniority,
-                    work_mode=plan.work_mode,
-                    postings=missing_postings,
-                )
-                u2.retries_used += 1
-                usage_deltas.append(await _record_usage(deps, u2, model_calls=1))
-                for row in retry_res.rows:
-                    if row.posting_id in posting_by_id and row.posting_id not in collected:
-                        collected[row.posting_id] = row.model_copy(
-                            update={"extraction_status": "repaired"}
-                        )
-            except Exception as exc:
-                warnings_out.append(
-                    f"Missing-ID retry failed for {len(missing_ids)} postings ({type(exc).__name__})."
-                )
+            retry_queue: list[list[NormalizedPosting]]
+            if initial_failed and len(missing_postings) > 1:
+                mid = (len(missing_postings) + 1) // 2
+                retry_queue = [missing_postings[:mid], missing_postings[mid:]]
+            else:
+                retry_queue = [missing_postings]
 
-    # Explicitly account for any still-unprocessed rows
+            max_retry_calls = 4
+            retry_calls_used = 0
+            while retry_queue and retry_calls_used < max_retry_calls:
+                chunk = retry_queue.pop(0)
+                chunk = [p for p in chunk if p.posting_id not in collected]
+                if not chunk:
+                    continue
+                retry_calls_used += 1
+                try:
+                    retry_res, u2 = await deps.model.analyze_batch(
+                        role_criteria=plan.primary_query,
+                        location_display=plan.location_display,
+                        seniority=plan.seniority,
+                        work_mode=plan.work_mode,
+                        postings=chunk,
+                    )
+                    u2.retries_used += 1
+                    usage_deltas.append(await _record_usage(deps, u2, model_calls=1))
+                    for row in retry_res.rows:
+                        if row.posting_id in posting_by_id and row.posting_id not in collected:
+                            collected[row.posting_id] = row.model_copy(
+                                update={"extraction_status": "repaired"}
+                            )
+                except Exception as exc:
+                    log.warning(
+                        "batch_extraction_retry_failed",
+                        batch_index=batch_index,
+                        chunk_size=len(chunk),
+                        retry_calls_used=retry_calls_used,
+                        error_type=type(exc).__name__,
+                        error=str(exc)[:500],
+                    )
+                    usage_deltas.append(
+                        await _record_usage(
+                            deps,
+                            StageUsage(
+                                stage="analyze_batch",
+                                model_id=deps.model.model_id,
+                                retries_used=1,
+                                schema_failed=True,
+                            ),
+                            model_calls=1,
+                        )
+                    )
+                    # Bisect failing multi-row chunks while retry budget remains
+                    if len(chunk) > 1 and (retry_calls_used + len(retry_queue) + 1) <= max_retry_calls:
+                        mid = (len(chunk) + 1) // 2
+                        retry_queue.append(chunk[:mid])
+                        retry_queue.append(chunk[mid:])
+
+    # Explicitly account for any still-unprocessed rows with plain-language messaging
     still_missing = [pid for pid in expected_ids if pid not in collected]
     for pid in still_missing:
         collected[pid] = ExtractionRow(
             posting_id=pid,
             relevance="uncertain",
-            relevance_reason="Posting extraction failed after retry; marked unprocessed.",
+            relevance_reason="Could not be analyzed automatically after retry; excluded from metrics.",
             exclusion_category="none",
             extraction_status="unprocessed",
-            extraction_warnings=["Extraction retry exhausted."],
+            extraction_warnings=["Automatic analysis did not complete for this posting."],
         )
     if still_missing:
         warnings_out.append(
-            f"{len(still_missing)} posting(s) could not be extracted after retry and were marked unprocessed."
+            f"{len(still_missing)} posting(s) could not be analyzed after automatic retry and "
+            "were left unprocessed; high confidence is capped at Medium."
         )
 
     serialized = {pid: row.model_dump(mode="json") for pid, row in collected.items()}
@@ -1512,8 +1562,13 @@ async def compose_brief_node(state: ScoutState, config: RunnableConfig) -> dict[
             )
             usage_delta = await _record_usage(deps, usage, model_calls=1)
         except Exception as exc:
+            log.warning(
+                "compose_brief_draft_failed",
+                error_type=type(exc).__name__,
+                error=str(exc)[:500],
+            )
             extra_warnings.append(
-                f"Narrative draft failed validation ({type(exc).__name__}); used deterministic server summary."
+                "Executive summary used the standard structured template because the narrative draft could not be validated."
             )
             usage_delta = await _record_usage(
                 deps,

@@ -179,6 +179,44 @@ def verify_brief_integrity(brief: MarketBrief) -> IntegrityCheckResult:
                 f"Fact '{fid}' references {len(missing_pids)} unknown posting_id(s)."
             )
 
+    # 6. Partial-data confidence cap (no High tags on partial briefs)
+    checks_run.append("partial_confidence_cap")
+    if brief.status == "partial":
+        if brief.hiring_outlook.confidence == "High":
+            discrepancies.append(
+                "Partial brief carries High confidence on hiring_outlook (must be capped at Medium)."
+            )
+        for ins in brief.insights:
+            if ins.confidence == "High" or ins.confidence_detail.level == "High":
+                discrepancies.append(
+                    f"Partial brief carries High confidence on insight '{ins.insight_id}' "
+                    "(must be capped at Medium)."
+                )
+        for row in brief.skills.ranked_skills:
+            if row.confidence == "High":
+                discrepancies.append(
+                    f"Partial brief carries High confidence on skill '{row.canonical_skill}' "
+                    "(must be capped at Medium)."
+                )
+        for rec_sk in brief.recommendations.top_skills:
+            if rec_sk.confidence == "High":
+                discrepancies.append(
+                    f"Partial brief carries High confidence on recommended skill "
+                    f"'{rec_sk.canonical_skill}' (must be capped at Medium)."
+                )
+
+    # 7. Lookback window consistency (no split 30d counts on a <=30d search window)
+    checks_run.append("lookback_window_consistency")
+    if (
+        brief.scope.lookback_days_effective <= 30
+        and brief.demand.posted_last_30_days != brief.demand.valid_date_denominator
+    ):
+        discrepancies.append(
+            f"Effective {brief.scope.lookback_days_effective}d window has "
+            f"posted_last_30_days={brief.demand.posted_last_30_days} != "
+            f"valid_date_denominator={brief.demand.valid_date_denominator}."
+        )
+
     return IntegrityCheckResult(
         passed=len(discrepancies) == 0,
         checked_at_utc=datetime.now(UTC),

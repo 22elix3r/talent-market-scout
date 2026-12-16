@@ -225,7 +225,7 @@ async def test_full_api_worker_pause_restart_resume_preferences_and_corrections(
         r_int = await client.get(f"/api/v1/runs/{run_id}/revisions/1/integrity")
         assert r_int.status_code == 200
         assert r_int.json()["passed"] is True
-        assert len(r_int.json()["checks_run"]) == 5
+        assert len(r_int.json()["checks_run"]) == 7
 
         r_jd = await client.post(
             f"/api/v1/runs/{run_id}/revisions/1/compare-draft-jd",

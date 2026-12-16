@@ -22,7 +22,7 @@ export function DiagnosticsPanel({ config = null }: DiagnosticsPanelProps) {
 
   // Owner reviewer-invite form state
   const [inviteLabel, setInviteLabel] = useState("Recruiting team review");
-  const [inviteMaxRuns, setInviteMaxRuns] = useState("8");
+  const [inviteMaxRuns, setInviteMaxRuns] = useState("0");
   const [inviteTtlHours, setInviteTtlHours] = useState("168");
   const [creatingInvite, setCreatingInvite] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
@@ -57,9 +57,12 @@ export function DiagnosticsPanel({ config = null }: DiagnosticsPanelProps) {
     setInviteError(null);
     setCopiedUrl(false);
     try {
+      const parsedMaxRuns = Number(inviteMaxRuns);
       const res = await scoutApi.createReviewerInvite({
         label: inviteLabel.trim() || "Recruiting team review",
-        max_live_runs: Math.max(1, Math.min(100, Number(inviteMaxRuns) || 8)),
+        max_live_runs: Number.isFinite(parsedMaxRuns)
+          ? Math.max(0, Math.min(10000, Math.trunc(parsedMaxRuns)))
+          : 0,
         ttl_hours: Math.max(1, Math.min(720, Number(inviteTtlHours) || 168)),
         max_sessions: 25,
       });
@@ -346,13 +349,13 @@ export function DiagnosticsPanel({ config = null }: DiagnosticsPanelProps) {
               htmlFor="invite-max-runs"
               className="block text-[13px] font-medium text-[var(--ink-secondary)] mb-1.5"
             >
-              Live runs cap
+              Live runs cap (0 = ∞)
             </label>
             <input
               id="invite-max-runs"
               type="number"
-              min={1}
-              max={100}
+              min={0}
+              max={10000}
               value={inviteMaxRuns}
               onChange={(e) => setInviteMaxRuns(e.target.value)}
               className="w-full h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm tabular-nums text-[var(--ink)]"
@@ -463,7 +466,9 @@ export function DiagnosticsPanel({ config = null }: DiagnosticsPanelProps) {
                       </span>
                     </td>
                     <td className="py-3 px-4 font-mono-code text-[13px] text-[var(--ink)]">
-                      {inv.live_runs_used}/{inv.max_live_runs} used
+                      {inv.max_live_runs <= 0
+                        ? `${inv.live_runs_used} used · Unlimited`
+                        : `${inv.live_runs_used}/${inv.max_live_runs} used`}
                     </td>
                     <td className="py-3 px-4 font-mono-code text-[13px] text-[var(--ink-secondary)]">
                       {inv.sessions_created}/{inv.max_sessions}

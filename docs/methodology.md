@@ -18,7 +18,7 @@ Every statistic in Talent Market Scout is calculated deterministically in pure P
 | **Demand** | Unique confirmed relevant postings `N`, trailing 7-day and 30-day counts over valid-date denominator, distinct known employers, missing employer count, and top 5 employers (count descending, alphabetical tie-break). Labelled as observed job ads, never total open headcount. |
 | **Pay Disclosure** | `D / N` where `D` counts ads with explicit employer-disclosed pay. Normalizes boolean/string/numeric `salary_is_predicted` flags (`"1"`, `1`, `True`). Provider-predicted estimates are excluded from **both** `D` and `P` unless an independent explicit pay mention exists in the snippet. |
 | **Comparable Annual Pay** | Single currency (`INR` or `USD`) and annual period. Fixed pay or midpoint `(min + max) / 2` of a complete range. Explicit monthly amounts annualized `× 12`; full-time hourly rates annualized `× 2,080` (40h/wk × 52w, disclosed). Excludes one-sided bounds, inverted ranges (`min > max`), nonpositive values, unresolved pay periods (never inferred from magnitude), incompatible currencies, and ambiguous part-time hourly rates. |
-| **Distribution** | Sort one annual value per comparable posting `P`. Linear interpolation at rank `(P - 1) × q` for `q ∈ {0.25, 0.50, 0.75}` without intermediate rounding. `P = 0`: `"No comparable pay disclosed"`. `1 ≤ P ≤ 4`: descriptive only, withhold recommended range. `P ≥ 5`: recommend P25–P75 band (flagged directional when confidence is Low). |
+| **Distribution** | Sort one annual value per comparable posting `P`. Linear interpolation at rank `(P - 1) × q` for `q ∈ {0.25, 0.50, 0.75}` without intermediate rounding. Display amounts round half-up (`Decimal` `ROUND_HALF_UP` in Python, `Math.round` in TypeScript) so UI tiles, summaries, Markdown, and PDFs always show identical figures. `P = 0`: `"No comparable pay disclosed"`. `1 ≤ P ≤ 4`: descriptive only, withhold recommended range. `P ≥ 5`: recommend P25–P75 band (flagged directional when confidence is Low). |
 | **Skills** | Accept only spans verified verbatim in the supplied title or snippet. Canonicalize via versioned taxonomy (`TAXONOMY_VERSION`, e.g., `Postgres → PostgreSQL`, `k8s → Kubernetes`), keeping `Java` and `JavaScript` strictly separate. Count each canonical skill once per posting over analyzed postings with usable text, reporting text coverage over `N` and snippet lower-bound caveat. |
 
 ## 3. Per-Insight Confidence & Caps
@@ -31,16 +31,29 @@ Each insight computes its own confidence tag from support count `S`, eligible de
 
 **Caps & Downgrades:**
 - Snippet-derived skill findings are capped at **Medium**.
-- Partial searches (one or more failed provider pages) are capped at **Medium**.
+- Partial runs (one or more failed provider pages **or** one or more unprocessed postings) cap **every** confidence tag — insights, skills, and hiring outlook — at **Medium**, enforced at calculation time and verified by `scout verify`.
 - **Instability check:** If two disjoint query variants each have `≥ 10` comparable ads and differ by `> 25%` in pay median relative to the pooled median, or `> 20` percentage points in a skill share, the affected finding is downgraded to **Low** with an explicit explanation.
 
 ## 4. Hiring Outlook (Strictly Trailing 30 Days)
 
-Evaluated strictly on trailing 30-day employer activity relative to the run's fixed `as_of` UTC timestamp (even when search expanded to 60 days):
+Evaluated strictly on trailing 30-day employer activity relative to the run's fixed `as_of` UTC timestamp (even when search expanded to 60 days). Every posting older than `as_of - effective_lookback_days` is excluded during normalization so a 30-day search never splits totals between relevant ads and trailing-30d ads.
 
-- **Hard to fill:** Sustained high hiring demand — `≥ 30` trailing-30d ads across `≥ 10` actively hiring employers **and** `≥ 15` fresh ads posted in the last 7 days (>2 new openings/day).
-- **Favourable:** `10–19` trailing-30d ads, `≤ 4` distinct known employers, `< 5` ads in the last 7 days, adequate coverage (`≥ 70%` employers & dates), and no truncated retrieval.
-- **Competitive:** Active employer competition in the middle band (including `≥ 30` trailing-30d ads when 7-day inflow is `< 15`). When trailing-30d ads `< 10`, employer or date coverage `< 70%`, or pages failed, extremes are overridden with a **Low**-confidence planning default.
+To prevent day-to-day indexing jitter in 7-day sub-counts from flipping an established market between labels (e.g., 41 ads / 37 employers / 14 in 7d vs. 43 / 37 / 17 in the same week), the outlook label is a deterministic function of a composite **Demand Pressure Score (0–100)**:
+
+```text
+pressure_score = round(
+    40.0 * min(n_30d / 50.0, 1.0)           # Monthly hiring volume (40% weight, saturates at 50 ads)
+  + 40.0 * min(employers_30d / 25.0, 1.0)   # Distinct employer breadth (40% weight, saturates at 25 employers)
+  + 20.0 * min(n_7d / 20.0, 1.0),           # 7-day freshness velocity (20% weight, saturates at 20 fresh ads)
+  1,
+)
+```
+
+Bounding 7-day freshness to 20 points means a ±3 posting swing shifts the score by at most ±3.0 points rather than tripping a binary gate.
+
+- **Hard to fill:** `pressure_score ≥ 75.0` **and** `n_30d ≥ 25` **and** `employers_30d ≥ 10` (the employer floor prevents a single staffing agency posting dozens of ads from mimicking broad market scarcity).
+- **Favourable:** `pressure_score ≤ 35.0`, `n_30d ≥ 10`, adequate coverage (`≥ 70%` employers & dates), and no truncated retrieval.
+- **Competitive:** Middle band (`35.0 < pressure_score < 75.0`), or high-volume markets concentrated in fewer than 10 employers. When trailing-30d ads `< 10`, employer or date coverage `< 70%`, or pages failed, extremes are overridden with a **Low**-confidence planning default.
 - **Zero Relevant Ads (`insufficient_evidence`):** Retains the schema-required `Competitive` planning default in the full assessment brief (marked `is_planning_default=true`), suppresses the unsupported outlook in client projections, withholds pay and skill recommendations, and blocks client handoff export.
 
 ## 5. Offline Replay & Comparison Guardrails

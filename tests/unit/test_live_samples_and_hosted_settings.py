@@ -52,7 +52,14 @@ def test_live_sample_folder_integrity_exports_and_public_hygiene(sample_id: str)
     # Independent integrity gate passes 100%
     integrity = verify_brief_integrity(brief)
     assert integrity.passed, f"{sample_id} integrity discrepancies: {integrity.discrepancies}"
-    assert len(integrity.checks_run) == 5
+    assert len(integrity.checks_run) == 7
+
+    # No raw exception class names or stiff filler prose leaked into published samples
+    for warning in brief.run_notes.warnings:
+        assert "ValueError" not in warning
+        assert "RuntimeError" not in warning
+    assert "however, observe that" not in brief.summary.lower()
+    assert "however, observe that" not in md_disk.lower()
 
     # Public repository hygiene: zero raw descriptions, zero credentials, zero emails
     for p in brief.evidence.postings.values():
@@ -126,3 +133,50 @@ def test_hosted_settings_preserve_local_defaults_and_parse_csv_hosts() -> None:
     assert hosted_cfg.effective_allowed_hosts == {"127.0.0.1", "localhost", "scout.example.com"}
     assert hosted_cfg.scout_cookie_secure is True
     assert hosted_cfg.scout_reviewer_invites_enabled is True
+
+
+def test_unlimited_reviewer_invite_summary_and_request_contract() -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from scout.api.routes.auth import _build_auth_status
+    from scout.api.routes.reviewer import _to_invite_item
+    from scout.contracts.api import CreateReviewerInviteRequest
+    from scout.storage.models import ProfileRow, ReviewerInviteRow
+
+    req = CreateReviewerInviteRequest(label="Unlimited review", max_live_runs=0)
+    assert req.max_live_runs == 0
+
+    now = datetime.now(UTC)
+    invite = ReviewerInviteRow(
+        id="inv_unlimited",
+        label="Unlimited review",
+        token_hash="hash",
+        max_live_runs=0,
+        live_runs_used=12,
+        max_sessions=200,
+        sessions_created=4,
+        expires_at=now + timedelta(days=7),
+        created_at=now,
+    )
+    profile = ProfileRow(
+        id="rev_1",
+        username="reviewer-1",
+        password_hash="x",
+        is_owner=False,
+        invite_id=invite.id,
+    )
+
+    auth_status = _build_auth_status(
+        owner_initialized=True,
+        profile=profile,
+        csrf_token="csrf",
+        invite=invite,
+    )
+    assert auth_status.reviewer_invite is not None
+    assert auth_status.reviewer_invite.max_live_runs == 0
+    assert auth_status.reviewer_invite.live_runs_used == 12
+    assert auth_status.reviewer_invite.remaining_live_runs > 0
+
+    item = _to_invite_item(invite, now=now)
+    assert item.max_live_runs == 0
+    assert item.remaining_live_runs > 0

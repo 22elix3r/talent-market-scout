@@ -623,3 +623,79 @@ async def test_fallback_chat_model_recovers_after_primary_and_repair_fail() -> N
     assert usage.model_id == "fallback-model"
     assert usage.retries_used == 2
     assert usage.schema_failed is False
+
+
+@pytest.mark.asyncio
+async def test_batch_extraction_splits_on_error_and_never_leaks_raw_exception_names() -> None:
+    """Bug 1: Failed large batch splits and recovers rows; exhausted retry uses plain-language note."""
+    from scout.contracts.graph_io import BatchResult, ExtractionRow, SearchPlan
+    from scout.contracts.provider import NormalizedPosting
+    from scout.graph.nodes import _run_one_batch
+    from scout.providers.llm import StageUsage
+
+    plan = SearchPlan(
+        primary_query="Data Analyst",
+        title_variants=["Data Analyst"],
+        country_code="in",
+        location_display="Bengaluru, India",
+        location_query="Bengaluru",
+        currency="INR",
+    )
+    postings = [
+        NormalizedPosting(
+            posting_id=f"adzuna:{i}",
+            provider="adzuna",
+            provider_id=str(i),
+            title_raw="Data Analyst",
+            title_normalized="data analyst",
+            country_code="in",
+            snippet_sanitized="SQL and Power BI.",
+        )
+        for i in range(6)
+    ]
+
+    # Case A: batch fails when >3 rows (simulating output truncation), succeeds when split into halves
+    class _SplitRecoverModel(ScriptedScoutModel):
+        def __init__(self) -> None:
+            super().__init__()
+            self.call_sizes: list[int] = []
+
+        async def analyze_batch(self, **kwargs: object) -> tuple[BatchResult, StageUsage]:
+            chunk = list(kwargs["postings"])  # type: ignore[arg-type]
+            self.call_sizes.append(len(chunk))
+            if len(chunk) > 3:
+                raise ValueError("Structured output validation failed: simulated truncation")
+            rows = [
+                ExtractionRow(
+                    posting_id=p.posting_id,
+                    relevance="relevant",
+                    relevance_reason="Matches Data Analyst.",
+                )
+                for p in chunk
+            ]
+            return BatchResult(rows=rows), StageUsage(stage="analyze_batch", model_id=self.model_id)
+
+    split_model = _SplitRecoverModel()
+    res_ok, _u_ok, warns_ok = await _run_one_batch(_deps(model=split_model), plan, postings, 1, 1)
+    assert split_model.call_sizes == [6, 3, 3]
+    assert len(res_ok) == 6
+    assert all(row["extraction_status"] == "repaired" for row in res_ok.values())
+    assert warns_ok == []  # Clean split recovery leaves zero alarming error warnings
+
+    # Case B: persistent failure degrades gracefully with plain-language warning (no ValueError leak)
+    class _AlwaysFailModel(ScriptedScoutModel):
+        async def analyze_batch(self, **kwargs: object) -> tuple[BatchResult, StageUsage]:
+            raise ValueError("Internal parser failure: raw ValueError details")
+
+    res_fail, _u_fail, warns_fail = await _run_one_batch(
+        _deps(model=_AlwaysFailModel()), plan, postings[:2], 2, 2
+    )
+    assert len(res_fail) == 2
+    assert all(row["extraction_status"] == "unprocessed" for row in res_fail.values())
+    assert len(warns_fail) == 1
+    assert "ValueError" not in warns_fail[0]
+    assert "Batch 2" not in warns_fail[0]
+    assert "unprocessed" in warns_fail[0].lower()
+    for row in res_fail.values():
+        assert "ValueError" not in row["relevance_reason"]
+

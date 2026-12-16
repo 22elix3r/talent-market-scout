@@ -66,7 +66,7 @@ class ReviewerInviteRow(Base):
     )
     label: Mapped[str] = mapped_column(String(120), nullable=False)
     token_hash: Mapped[str] = mapped_column(String(128), unique=True, nullable=False)
-    max_live_runs: Mapped[int] = mapped_column(Integer, default=8, nullable=False)
+    max_live_runs: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     live_runs_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     max_sessions: Mapped[int] = mapped_column(Integer, default=25, nullable=False)
     sessions_created: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

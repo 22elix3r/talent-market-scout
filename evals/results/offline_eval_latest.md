@@ -1,6 +1,6 @@
 # Talent Market Scout — Deterministic Offline Evaluation Report
 
-- **Generated (UTC):** `2026-12-13T17:38:31.649721+00:00`
+- **Generated (UTC):** `2026-12-16T17:48:52.308024+00:00`
 - **Mode:** `offline_demo` (deterministic fixture datasets; live provider scores reported separately)
 - **Versions:** schema `1.0.0` · method `2026.12.1` · graph `1.0.0` · prompt `1.0.0` · taxonomy `2026.12.1` · calculator `1.0.0`
 

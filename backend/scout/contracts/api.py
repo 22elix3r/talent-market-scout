@@ -72,7 +72,7 @@ class CreateReviewerInviteRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     label: str = Field(default="Recruiter review", min_length=2, max_length=120)
-    max_live_runs: int = Field(default=8, ge=1, le=100)
+    max_live_runs: int = Field(default=0, ge=0, le=10000)
     ttl_hours: int = Field(default=168, ge=1, le=720)
     max_sessions: int = Field(default=25, ge=1, le=200)
 

@@ -10,13 +10,13 @@
 
 ## Executive Summary
 
-For Data Analyst in Bengaluru, India, Scout observed 44 unique relevant ads (11 in last 7d, 43 in last 30d) within the effective 30-day window. Comparable annual pay: Median ₹15.2 LPA (₹1,520,000) (P25–P75: ₹12.0 LPA (₹1,200,000) – ₹20.0 LPA (₹2,000,000)) (explicit disclosure: 23/44 (52.3%)). Hiring outlook is Competitive based on trailing 30-day hiring demand and employer activity; note that skill frequencies reflect ad snippets rather than full descriptions.
+For Data Analyst in Bengaluru, India, Scout observed 44 unique relevant ads (11 in last 7d, 43 in last 30d) within the effective 30-day window. Comparable annual pay: Median ₹15.2 LPA (₹1,520,000) (P25–P75: ₹12.0 LPA (₹1,200,000) – ₹20.0 LPA (₹2,000,000)) (explicit disclosure: 23/44 (52.3%)). Hiring outlook is Competitive based on trailing 30-day hiring demand and employer activity; skill frequencies reflect ad snippets rather than full job descriptions.
 
 ## Hiring Outlook
 
 **Competitive** · Confidence: **High**
 
-Active employer competition with 43 trailing-30d ads across 14 known employers (11 in the past 7 days); clear pay and sharp job copy matter.
+Active employer competition (pressure score 68/100) with 43 trailing-30d ads across 14 known employers (11 in the past 7 days); clear pay and sharp job copy matter.
 
 ## Recommendations
 
@@ -98,7 +98,7 @@ Top evidenced skill is Reporting in 44/44 analyzed postings with usable text (10
 
 - **Sample reconciliation:** 50 raw rows → 0 invalid + 2 duplicates + 48 unique candidates (44 relevant, 4 excluded, 0 uncertain, 0 unprocessed)
 - **Search execution:** 1 pages fetched (0 failed) · 0 expansion(s)
-- **Method & provenance:** Method `2026.12.1` · Schema `1.0.0` · Model `scripted-offline-v1` · Fingerprint `f180df878724fb3ba9a416d937000234` · Integrity: `verified` (5 checks)
+- **Method & provenance:** Method `2026.12.1` · Schema `1.0.0` · Model `scripted-offline-v1` · Fingerprint `f180df878724fb3ba9a416d937000234` · Integrity: `verified` (7 checks)
 - **Assumptions:**
   - Normalized location alias: Bangalore -> Bengaluru, India.
   - Defaulted compensation currency to INR for India.

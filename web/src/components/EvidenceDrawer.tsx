@@ -433,25 +433,32 @@ export function EvidenceDrawer({
                       </span>
                     </div>
 
-                    {/* Pay normalization strip */}
-                    <div className="rounded-lg bg-[var(--surface-subtle)] px-3.5 py-2.5 space-y-1 tabular-nums">
-                      <p className="text-[var(--ink)] font-mono-code text-[13px]">
-                        {p.original_pay_display || "Pay not disclosed"}
-                        {p.normalized_annual_pay
-                          ? ` → ${formatMoneyExact(p.normalized_annual_pay, p.pay_currency || currency)}/yr`
-                          : ""}
-                      </p>
-                      {p.pay_normalization_method && (
-                        <p className="text-[13px] text-[var(--ink-muted)]">
-                          {p.pay_normalization_method}
+                    {/* Pay normalization strip (suppressed for unprocessed rows so one clear reason shows) */}
+                    {p.inclusion_status === "unprocessed" ? (
+                      <div className="rounded-lg bg-[var(--warn-bg)] border border-[var(--warn-border)] px-3.5 py-2.5 text-[13px] text-[var(--warn-ink)]">
+                        Not analyzed — relevance, pay, and skill extraction did not complete for
+                        this posting.
+                      </div>
+                    ) : (
+                      <div className="rounded-lg bg-[var(--surface-subtle)] px-3.5 py-2.5 space-y-1 tabular-nums">
+                        <p className="text-[var(--ink)] font-mono-code text-[13px]">
+                          {p.original_pay_display || "Pay not disclosed"}
+                          {p.normalized_annual_pay
+                            ? ` → ${formatMoneyExact(p.normalized_annual_pay, p.pay_currency || currency)}/yr`
+                            : ""}
                         </p>
-                      )}
-                      {(p.selected_fact_exclusion || p.pay_exclusion_reason) && (
-                        <p className="text-[13px] font-medium text-[var(--warn-ink)]">
-                          Excluded: {p.selected_fact_exclusion || p.pay_exclusion_reason}
-                        </p>
-                      )}
-                    </div>
+                        {p.pay_normalization_method && (
+                          <p className="text-[13px] text-[var(--ink-muted)]">
+                            {p.pay_normalization_method}
+                          </p>
+                        )}
+                        {(p.selected_fact_exclusion || p.pay_exclusion_reason) && (
+                          <p className="text-[13px] font-medium text-[var(--warn-ink)]">
+                            Excluded: {p.selected_fact_exclusion || p.pay_exclusion_reason}
+                          </p>
+                        )}
+                      </div>
+                    )}
 
                     {p.extracted_skills && p.extracted_skills.length > 0 && (
                       <p className="text-[13px] text-[var(--ink-secondary)] leading-5">
@@ -524,7 +531,9 @@ export function EvidenceDrawer({
                             } else {
                               setEditingPostingId(p.posting_id);
                               setCorrInclusion(
-                                p.inclusion_status as "included" | "excluded" | "uncertain"
+                                p.inclusion_status === "unprocessed"
+                                  ? "included"
+                                  : (p.inclusion_status as "included" | "excluded" | "uncertain")
                               );
                               setCorrSourceRef(p.ref_code);
                               setCorrReason("");

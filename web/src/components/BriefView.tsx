@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, ArrowRight, ExternalLink, PanelRightOpen } from "lucide-react";
+import { useState } from "react";
 import { DraftJDComparator } from "@/components/DraftJDComparator";
 import { ExecutionTracePanel } from "@/components/ExecutionTracePanel";
 import type { MarketBrief, RevisionSummary, RunDetailResponse } from "@/lib/api-types";
@@ -62,6 +63,7 @@ export function BriefView({
   onInspectFact,
   onOpenAllEvidence,
 }: BriefViewProps) {
+  const [draftJdOpenSignal, setDraftJdOpenSignal] = useState(0);
   const comp = brief.compensation;
   const demand = brief.demand;
   const skills = brief.skills;
@@ -201,13 +203,18 @@ export function BriefView({
           <div className="no-print pt-3 border-t border-[var(--hairline)] flex flex-wrap items-center justify-between gap-2">
             <nav
               aria-label="Brief sections"
-              className="flex items-center gap-1 overflow-x-auto max-w-full pb-0.5"
+              className="flex flex-wrap items-center gap-1 max-w-full"
             >
               {SECTION_LINKS.map((item) => (
                 <a
                   key={item.href}
                   href={item.href}
-                  className="inline-flex items-center h-9 rounded-lg px-3 text-sm font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] whitespace-nowrap transition-colors duration-150"
+                  onClick={
+                    item.href === "#brief-draft-jd"
+                      ? () => setDraftJdOpenSignal((n) => n + 1)
+                      : undefined
+                  }
+                  className="inline-flex items-center h-9 rounded-lg px-2.5 sm:px-3 text-sm font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] whitespace-nowrap shrink-0 transition-colors duration-150"
                 >
                   {item.label}
                 </a>
@@ -751,6 +758,7 @@ export function BriefView({
           revisionNumber={selectedRevision}
           brief={brief}
           sampleId={sampleId}
+          openSignal={draftJdOpenSignal}
           onInspectFact={onInspectFact}
         />
 

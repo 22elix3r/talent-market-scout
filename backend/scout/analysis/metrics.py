@@ -10,6 +10,7 @@ from scout.analysis.compensation import (
     PayEvaluation,
     evaluate_posting_pay,
     format_currency_amount,
+    format_pct_half_up,
     linear_percentile,
 )
 from scout.analysis.skills import verify_skill_spans
@@ -59,6 +60,7 @@ def _compute_confidence(
     *,
     is_snippet_derived: bool = False,
     partial_search: bool = False,
+    has_unprocessed: bool = False,
     unstable: bool = False,
     severe_quality_issue: bool = False,
     instability_detail: str | None = None,
@@ -99,9 +101,18 @@ def _compute_confidence(
     if is_snippet_derived and level == "High":
         level = "Medium"
         cap_reasons.append("Capped at Medium because skills come from ad snippets (lower bound).")
-    if partial_search and level == "High":
+    if (partial_search or has_unprocessed) and level == "High":
         level = "Medium"
-        cap_reasons.append("Capped at Medium because one or more search pages failed.")
+        if partial_search and has_unprocessed:
+            cap_reasons.append(
+                "Capped at Medium because one or more search pages failed and some postings remained unprocessed."
+            )
+        elif partial_search:
+            cap_reasons.append("Capped at Medium because one or more search pages failed.")
+        else:
+            cap_reasons.append(
+                "Capped at Medium because one or more postings remained unprocessed."
+            )
     if unstable:
         level = "Low"
         cap_reasons.append(
@@ -116,6 +127,153 @@ def _compute_confidence(
         coverage_ratio=round(coverage_ratio, 4),
         reason=base_reason + (f" {' '.join(cap_reasons)}" if cap_reasons else ""),
         capped_or_downgraded_reason=" ".join(cap_reasons) if cap_reasons else None,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Deterministic Hiring Outlook Band Engine (strictly trailing 30 days)
+# ---------------------------------------------------------------------------
+# Why a composite Demand Pressure Score (0–100) rather than a 7-day cliff:
+#   Previously, Hard to fill required `n_7d >= 15` as a hard boolean gate. Because
+#   short-term 7-day counts fluctuate by +/-2–4 postings within a single week of live
+#   indexing, the exact same role on the same source could flip between Competitive
+#   (41 ads / 37 employers / 14 in 7d) and Hard to fill (43 / 37 / 17).
+#
+# Score definition (deterministic pure function of trailing-30d evidence):
+#   pressure_score = round(
+#       40.0 * min(n_30d / 50.0, 1.0)            # Monthly hiring volume (40 pts max)
+#       + 40.0 * min(emp_30d_count / 25.0, 1.0)  # Active employer breadth (40 pts max)
+#       + 20.0 * min(n_7d / 20.0, 1.0),          # 7-day freshness velocity (20 pts max)
+#       1,
+#   )
+#   Bounding 7-day velocity to 20 points means +/-3 postings of weekly crawl jitter
+#   shifts the score by at most +/-3.0 points, keeping established markets stable.
+#
+# Band thresholds (after baseline coverage & completeness guardrails pass):
+#   - Hard to fill: pressure_score >= 75.0 AND n_30d >= 25 AND emp_30d_count >= 10.
+#     Requires sustained monthly volume plus broad multi-employer competition (the
+#     employer floor prevents one staffing agency posting 50 ads from triggering it).
+#   - Favourable:   pressure_score <= 35.0 AND n_30d >= 10 AND not truncated_retrieval.
+#     Captures low-volume, few-employer markets without truncated retrieval.
+#   - Competitive:  middle band (35.0 < pressure_score < 75.0) or high-volume markets
+#     concentrated in fewer than 10 employers.
+#
+# Guardrails & partial-evidence cap:
+#   - Zero relevant ads -> Low-confidence Competitive planning default (suppressed in
+#     client handoff).
+#   - Thin/incomplete baseline (n_30d < 10, employer_coverage < 70%, date_coverage < 70%,
+#     or failed_pages > 0) -> Low-confidence Competitive planning default.
+#   - Partial data (failed_pages > 0 or unprocessed_count > 0) -> High confidence is
+#     capped at Medium.
+
+OUTLOOK_HARD_TO_FILL_SCORE = 75.0
+OUTLOOK_FAVOURABLE_SCORE = 35.0
+OUTLOOK_HARD_TO_FILL_MIN_ADS_30D = 25
+OUTLOOK_HARD_TO_FILL_MIN_EMPLOYERS_30D = 10
+
+
+def compute_demand_pressure_score(n_30d: int, emp_30d_count: int, n_7d: int) -> float:
+    """Compute the deterministic 0–100 trailing-30d Demand Pressure Score."""
+    vol_pts = 40.0 * min(max(n_30d, 0) / 50.0, 1.0)
+    breadth_pts = 40.0 * min(max(emp_30d_count, 0) / 25.0, 1.0)
+    velocity_pts = 20.0 * min(max(n_7d, 0) / 20.0, 1.0)
+    return round(vol_pts + breadth_pts + velocity_pts, 1)
+
+
+def classify_hiring_outlook(
+    *,
+    n_rel: int,
+    n_30d: int,
+    n_7d: int,
+    emp_30d_count: int,
+    employer_coverage: float,
+    date_coverage: float,
+    demand_coverage: float,
+    failed_pages: int,
+    unprocessed_count: int,
+    truncated_retrieval: bool,
+) -> tuple[HiringOutlookLabel, ConfidenceLevel, str, bool, bool, float]:
+    """Deterministically classify hiring outlook from trailing-30d evidence."""
+    partial_search = failed_pages > 0
+    partial_evidence = partial_search or unprocessed_count > 0
+    pressure_score = compute_demand_pressure_score(n_30d, emp_30d_count, n_7d)
+
+    outlook_label: HiringOutlookLabel
+    outlook_conf: ConfidenceLevel
+    outlook_reason: str
+    is_planning_default = False
+    suppressed_in_client_view = False
+
+    if n_rel == 0:
+        outlook_label = "Competitive"
+        outlook_conf = "Low"
+        is_planning_default = True
+        suppressed_in_client_view = True
+        outlook_reason = (
+            "Planning default only (insufficient evidence): zero relevant postings were observed "
+            "after bounded search expansion."
+        )
+    elif n_30d < 10 or employer_coverage < 0.70 or date_coverage < 0.70 or partial_search:
+        outlook_label = "Competitive"
+        outlook_conf = "Low"
+        is_planning_default = True
+        missing_parts: list[str] = []
+        if n_30d < 10:
+            missing_parts.append(f"only {n_30d} trailing-30d ads (<10 threshold)")
+        if employer_coverage < 0.70:
+            missing_parts.append(f"employer coverage {employer_coverage:.0%} (<70%)")
+        if date_coverage < 0.70:
+            missing_parts.append(f"date coverage {date_coverage:.0%} (<70%)")
+        if partial_search:
+            missing_parts.append(f"{failed_pages} search page(s) failed")
+        outlook_reason = (
+            "Low-confidence planning assumption: observed evidence cannot distinguish market "
+            f"extremes ({'; '.join(missing_parts)})."
+        )
+    elif (
+        pressure_score >= OUTLOOK_HARD_TO_FILL_SCORE
+        and n_30d >= OUTLOOK_HARD_TO_FILL_MIN_ADS_30D
+        and emp_30d_count >= OUTLOOK_HARD_TO_FILL_MIN_EMPLOYERS_30D
+    ):
+        outlook_label = "Hard to fill"
+        outlook_conf = (
+            "High"
+            if (n_30d >= 30 and not truncated_retrieval and not partial_evidence)
+            else "Medium"
+        )
+        outlook_reason = (
+            f"Sustained high hiring demand (pressure score {pressure_score:.0f}/100): "
+            f"{n_30d} relevant ads in the last 30 days across {emp_30d_count} actively hiring "
+            f"employers ({n_7d} posted in the past 7 days), signaling tight recruiting velocity."
+        )
+    elif pressure_score <= OUTLOOK_FAVOURABLE_SCORE and not truncated_retrieval:
+        outlook_label = "Favourable"
+        outlook_conf = "Medium"
+        outlook_reason = (
+            f"Limited observed hiring demand (pressure score {pressure_score:.0f}/100): "
+            f"{n_30d} recent ads across {emp_30d_count} known employers ({n_7d} in the past 7 days), "
+            "though ad volume alone cannot measure candidate supply."
+        )
+    else:
+        outlook_label = "Competitive"
+        outlook_conf = (
+            "High"
+            if (n_30d >= 30 and demand_coverage >= 0.70 and not partial_evidence)
+            else "Medium"
+        )
+        outlook_reason = (
+            f"Active employer competition (pressure score {pressure_score:.0f}/100) with "
+            f"{n_30d} trailing-30d ads across {emp_30d_count} known employers "
+            f"({n_7d} in the past 7 days); clear pay and sharp job copy matter."
+        )
+
+    return (
+        outlook_label,
+        outlook_conf,
+        outlook_reason,
+        is_planning_default,
+        suppressed_in_client_view,
+        pressure_score,
     )
 
 
@@ -323,6 +481,20 @@ def compute_market_analysis(
                     else f"Override currency {ov_curr} != {target_currency}"
                 ),
             )
+        elif inclusion_status == "unprocessed":
+            # Do not attach a misleading "No salary disclosed" exclusion reason to postings
+            # that were never processed; keep one unambiguous unprocessed state on the card.
+            pay_eval = PayEvaluation(
+                disclosed=False,
+                comparable=False,
+                predicted_excluded=False,
+                status="missing",
+                annual_amount=None,
+                currency=None,
+                original_display=None,
+                normalization_method=None,
+                exclusion_reason=None,
+            )
         else:
             pay_eval = evaluate_posting_pay(
                 posting=post,
@@ -393,6 +565,7 @@ def compute_market_analysis(
 
     n_rel = len(relevant_ids)
     partial_search = failed_pages > 0
+    has_unprocessed = len(unprocessed_ids) > 0
     facts: dict[str, EvidenceFact] = {}
 
     def register_fact(fact: EvidenceFact) -> None:
@@ -456,7 +629,7 @@ def compute_market_analysis(
                 label=f"Employer postings: {emp_name}",
                 dimension="demand",
                 formula="Count of unique relevant postings attributed to this employer",
-                value_display=f"{len(emp_pids)} of {n_rel} relevant ads",
+                value_display=f"{emp_name} ({len(emp_pids)} of {n_rel} relevant ads)",
                 numeric_value=len(emp_pids),
                 unit="postings",
                 supporting_posting_ids=emp_pids,
@@ -467,7 +640,7 @@ def compute_market_analysis(
             EmployerSummary(
                 employer_name=emp_name,
                 posting_count=len(emp_pids),
-                share_of_relevant=round(len(emp_pids) / n_rel, 4) if n_rel else 0.0,
+                share_of_relevant=round(len(emp_pids) / n_rel, 6) if n_rel else 0.0,
                 evidence_key=emp_fact_id,
             )
         )
@@ -590,9 +763,9 @@ def compute_market_analysis(
         period="annual",
         relevant_count=n_rel,
         disclosed_count=n_disc,
-        disclosure_rate=round(disclosure_rate, 4),
+        disclosure_rate=round(disclosure_rate, 6),
         comparable_count=n_comp,
-        comparable_coverage=round(comparable_coverage, 4),
+        comparable_coverage=round(comparable_coverage, 6),
         predicted_excluded_count=len(predicted_excluded_ids),
         other_excluded_count=len(other_excluded_pay_ids),
         min_value=min_val,
@@ -614,7 +787,9 @@ def compute_market_analysis(
             dimension="compensation",
             formula="D / N where D = relevant ads with explicit employer-disclosed pay (excluding provider-predicted pay)",
             value_display=(
-                f"{n_disc}/{n_rel} ({disclosure_rate:.1%})" if n_rel else "0/0 (unavailable)"
+                f"{n_disc}/{n_rel} ({format_pct_half_up(disclosure_rate)})"
+                if n_rel
+                else "0/0 (unavailable)"
             ),
             numeric_value=round(disclosure_rate, 4),
             unit="ratio",
@@ -690,6 +865,7 @@ def compute_market_analysis(
             coverage_ratio=text_coverage,
             is_snippet_derived=True,
             partial_search=partial_search,
+            has_unprocessed=has_unprocessed,
             unstable=s_unstable,
             instability_detail=s_instab_reason,
         )
@@ -715,7 +891,7 @@ def compute_market_analysis(
                 canonical_skill=skill_name,
                 posting_count=len(spids),
                 eligible_denominator=n_text,
-                share=round(share, 4),
+                share=round(share, 6),
                 confidence=s_conf.level,
                 evidence_key=sfid,
             )
@@ -746,7 +922,7 @@ def compute_market_analysis(
     skills_stats = SkillsStats(
         relevant_count=n_rel,
         analyzed_with_text_count=n_text,
-        text_coverage=round(text_coverage, 4),
+        text_coverage=round(text_coverage, 6),
         snippet_lower_bound_note=(
             "Skill counts are extracted from job titles and search snippets only, so they "
             "represent a conservative lower bound on full job description requirements."
@@ -760,74 +936,39 @@ def compute_market_analysis(
     n_30d = len(recent_30d_ids)
     n_7d = len(recent_7d_ids)
     emp_30d_count = len(employer_30d_names)
-    outlook_label: HiringOutlookLabel
-    outlook_conf: ConfidenceLevel
-    outlook_reason: str
-    is_planning_default = False
-    suppressed_in_client_view = False
-
-    if n_rel == 0:
-        outlook_label = "Competitive"
-        outlook_conf = "Low"
-        is_planning_default = True
-        suppressed_in_client_view = True
-        outlook_reason = (
-            "Planning default only (insufficient evidence): zero relevant postings were observed "
-            "after bounded search expansion."
-        )
-    elif n_30d < 10 or employer_coverage < 0.70 or date_coverage < 0.70 or partial_search:
-        outlook_label = "Competitive"
-        outlook_conf = "Low"
-        is_planning_default = True
-        missing_parts: list[str] = []
-        if n_30d < 10:
-            missing_parts.append(f"only {n_30d} trailing-30d ads (<10 threshold)")
-        if employer_coverage < 0.70:
-            missing_parts.append(f"employer coverage {employer_coverage:.0%} (<70%)")
-        if date_coverage < 0.70:
-            missing_parts.append(f"date coverage {date_coverage:.0%} (<70%)")
-        if partial_search:
-            missing_parts.append(f"{failed_pages} search page(s) failed")
-        outlook_reason = (
-            "Low-confidence planning assumption: observed evidence cannot distinguish market "
-            f"extremes ({'; '.join(missing_parts)})."
-        )
-    # Hard to fill requires sustained, broad hiring demand—not merely active employer
-    # competition (which defines Competitive). Requiring >=30 trailing-30d ads across >=10
-    # actively hiring employers PLUS >=15 fresh postings in the past 7 days (>2 new ads/day)
-    # isolates markets with persistent unfilled demand and tight recruiting velocity from
-    # steady Competitive markets.
-    elif n_30d >= 30 and emp_30d_count >= 10 and n_7d >= 15:
-        outlook_label = "Hard to fill"
-        outlook_conf = "High" if (n_30d >= 30 and not truncated_retrieval) else "Medium"
-        outlook_reason = (
-            f"Sustained high hiring demand: {n_30d} relevant ads in the last 30 days with "
-            f"{n_7d} newly posted in the past 7 days across {emp_30d_count} actively hiring "
-            "employers, signaling persistent unfilled demand and tighter recruiting velocity."
-        )
-    elif 10 <= n_30d <= 19 and emp_30d_count <= 4 and n_7d < 5 and not truncated_retrieval:
-        outlook_label = "Favourable"
-        outlook_conf = "Medium"
-        outlook_reason = (
-            f"Limited observed hiring demand: {n_30d} recent ads across {emp_30d_count} "
-            f"known employers ({n_7d} in the past 7 days), though ad volume alone cannot measure candidate supply."
-        )
-    else:
-        outlook_label = "Competitive"
-        outlook_conf = "High" if (n_30d >= 30 and demand_coverage >= 0.70) else "Medium"
-        outlook_reason = (
-            f"Active employer competition with {n_30d} trailing-30d ads across {emp_30d_count} "
-            f"known employers ({n_7d} in the past 7 days); clear pay and sharp job copy matter."
-        )
+    (
+        outlook_label,
+        outlook_conf,
+        outlook_reason,
+        is_planning_default,
+        suppressed_in_client_view,
+        pressure_score,
+    ) = classify_hiring_outlook(
+        n_rel=n_rel,
+        n_30d=n_30d,
+        n_7d=n_7d,
+        emp_30d_count=emp_30d_count,
+        employer_coverage=employer_coverage,
+        date_coverage=date_coverage,
+        demand_coverage=demand_coverage,
+        failed_pages=failed_pages,
+        unprocessed_count=len(unprocessed_ids),
+        truncated_retrieval=truncated_retrieval,
+    )
 
     register_fact(
         EvidenceFact(
             fact_id="outlook.activity_basis",
             label="Trailing 30-day hiring demand & competition basis",
             dimension="outlook",
-            formula="Trailing 30-day relevant ads, distinct known employers, and 7-day freshness",
+            formula=(
+                "Composite Demand Pressure Score = 40*min(n_30d/50,1) + "
+                "40*min(employers_30d/25,1) + 20*min(n_7d/20,1); "
+                "<=35 Favourable, 35–75 Competitive, >=75 (n_30d>=25, employers>=10) Hard to fill"
+            ),
             value_display=(
-                f"{outlook_label} ({n_30d} ads in 30d, {emp_30d_count} employers, {n_7d} in 7d)"
+                f"{outlook_label} (score {pressure_score:.0f}/100 · {n_30d} ads in 30d, "
+                f"{emp_30d_count} employers, {n_7d} in 7d)"
             ),
             numeric_value=n_30d,
             unit="postings_30d",
@@ -857,12 +998,14 @@ def compute_market_analysis(
         eligible_denominator=n_rel,
         coverage_ratio=demand_coverage,
         partial_search=partial_search,
+        has_unprocessed=has_unprocessed,
     )
     comp_conf = _compute_confidence(
         support_count=n_comp,
         eligible_denominator=n_rel,
         coverage_ratio=comparable_coverage,
         partial_search=partial_search,
+        has_unprocessed=has_unprocessed,
         unstable=pay_unstable,
         instability_detail=pay_instability_reason,
     )
@@ -871,6 +1014,7 @@ def compute_market_analysis(
         eligible_denominator=n_rel,
         coverage_ratio=1.0 if n_rel > 0 else 0.0,
         partial_search=partial_search,
+        has_unprocessed=has_unprocessed,
     )
     top_skill_support = ranked_skills[0].posting_count if ranked_skills else 0
     skills_conf = _compute_confidence(
@@ -879,6 +1023,7 @@ def compute_market_analysis(
         coverage_ratio=text_coverage,
         is_snippet_derived=True,
         partial_search=partial_search,
+        has_unprocessed=has_unprocessed,
     )
 
     top_emp_text = (
@@ -896,11 +1041,11 @@ def compute_market_analysis(
 
     if n_comp >= 5:
         pay_finding = (
-            f"{n_comp} of {n_rel} relevant postings ({comparable_coverage:.1%}) reported comparable "
+            f"{n_comp} of {n_rel} relevant postings ({format_pct_half_up(comparable_coverage)}) reported comparable "
             f"annual {target_currency} pay. The median was {format_currency_amount(med_val, target_currency)}, "
             f"with the middle 50% spanning {format_currency_amount(p25_val, target_currency)}–"
             f"{format_currency_amount(p75_val, target_currency)} "
-            f"({n_disc}/{n_rel} or {disclosure_rate:.1%} disclosed any explicit pay)."
+            f"({n_disc}/{n_rel} or {format_pct_half_up(disclosure_rate)} disclosed any explicit pay)."
         )
     elif n_comp >= 1:
         pay_finding = (
@@ -979,7 +1124,7 @@ def compute_market_analysis(
             dimension="compensation",
             title="Explicit pay transparency",
             finding=(
-                f"{n_disc} of {n_rel} relevant postings ({disclosure_rate:.1%}) disclosed explicit pay "
+                f"{n_disc} of {n_rel} relevant postings ({format_pct_half_up(disclosure_rate)}) disclosed explicit pay "
                 f"({n_comp} comparable annual, {n_disc - n_comp} non-comparable period/bounds)."
                 if n_rel > 0
                 else "Pay disclosure cannot be measured with zero relevant postings."

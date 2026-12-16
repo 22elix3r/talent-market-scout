@@ -20,6 +20,7 @@ interface DraftJDComparatorProps {
   revisionNumber: number;
   brief: MarketBrief;
   sampleId?: string | null;
+  openSignal?: number;
   onInspectFact: (factId: string, triggerEl?: HTMLElement | null) => void;
 }
 
@@ -108,6 +109,7 @@ export function DraftJDComparator({
   revisionNumber,
   brief,
   sampleId = null,
+  openSignal = 0,
   onInspectFact,
 }: DraftJDComparatorProps) {
   const [expanded, setExpanded] = useState(false);
@@ -128,6 +130,25 @@ export function DraftJDComparator({
 
   const requestSeqRef = useRef(0);
   const scopeRef = useRef({ runId, revisionNumber });
+  const panelRef = useRef<HTMLDivElement | null>(null);
+
+  // Open immediately when jumped to from the "Draft JD" section link or hash navigation
+  useEffect(() => {
+    if (openSignal > 0) {
+      setExpanded(true);
+    }
+  }, [openSignal]);
+
+  useEffect(() => {
+    if (!sectionId) return;
+    function onHashChange() {
+      if (window.location.hash === `#${sectionId}`) {
+        setExpanded(true);
+      }
+    }
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, [sectionId]);
 
   // Keep user's entered draft across revision switches, but invalidate benchmark results and in-flight calls
   useEffect(() => {
@@ -142,6 +163,7 @@ export function DraftJDComparator({
     setSubmitting(false);
     setError(null);
     setCopiedChecklist(false);
+    setCurrency(brief.compensation.currency);
     setBenchmarkState((prev) => {
       if (prev && (prev.runId !== runId || prev.revisionNumber !== revisionNumber)) {
         setStaleNotice(
@@ -151,7 +173,19 @@ export function DraftJDComparator({
       }
       return prev;
     });
-  }, [runId, revisionNumber]);
+  }, [runId, revisionNumber, brief.compensation.currency]);
+
+  function handleToggleComparator() {
+    setExpanded((prev) => {
+      const next = !prev;
+      if (next) {
+        requestAnimationFrame(() => {
+          panelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        });
+      }
+      return next;
+    });
+  }
 
   // Only display results produced for the exact current run and revision
   const result =
@@ -308,7 +342,8 @@ export function DraftJDComparator({
           <button
             type="button"
             aria-expanded={expanded}
-            onClick={() => setExpanded((prev) => !prev)}
+            aria-controls="draft-jd-comparator-panel"
+            onClick={handleToggleComparator}
             className="inline-flex items-center gap-1.5 h-9 rounded-lg px-3 text-sm font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors duration-150 cursor-pointer"
           >
             <span>{expanded ? "Hide comparator" : "Open comparator"}</span>
@@ -322,7 +357,7 @@ export function DraftJDComparator({
       </div>
 
       {expanded && (
-        <div className="space-y-5">
+        <div id="draft-jd-comparator-panel" ref={panelRef} className="space-y-5">
           <form onSubmit={handleCompare} className="space-y-4 rounded-xl border border-[var(--hairline)] bg-[var(--canvas)] p-5">
             <div>
               <label

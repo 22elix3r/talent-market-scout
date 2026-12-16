@@ -687,3 +687,293 @@ def test_compensation_regex_ignores_prose_substrings_and_parses_real_formats() -
     assert usd_yr is not None and usd_yr.currency == "USD" and usd_yr.amount_min == 130_000.0 and usd_yr.amount_max == 160_000.0
 
 
+def test_partial_confidence_cap_applies_to_all_findings_skills_and_outlook() -> None:
+    """Bug 2: Partial briefs (unprocessed rows or failed pages) must never carry High tags."""
+    as_of = datetime(2026, 12, 13, 12, 0, 0, tzinfo=UTC)
+    plan = _make_plan("USD", "us")
+
+    postings: dict[str, NormalizedPosting] = {}
+    extractions: dict[str, ExtractionRow] = {}
+    for i in range(42):
+        pid = f"p_{i:02d}"
+        postings[pid] = NormalizedPosting(
+            posting_id=pid,
+            provider="test",
+            provider_id=pid,
+            title_raw="Software Engineer",
+            title_normalized="software engineer",
+            employer_raw=f"Employer {i}",
+            country_code="us",
+            created_at_utc=as_of - timedelta(days=(i % 20) + 1),
+            snippet_sanitized="Python and SQL. Salary $150,000 - $170,000 per year.",
+            salary_min=150_000.0,
+            salary_max=170_000.0,
+            salary_is_predicted=False,
+            currency="USD",
+        )
+        if i == 41:
+            extractions[pid] = ExtractionRow(
+                posting_id=pid,
+                relevance="uncertain",
+                relevance_reason="Could not be analyzed automatically after retry; excluded from metrics.",
+                extraction_status="unprocessed",
+            )
+        else:
+            extractions[pid] = ExtractionRow(
+                posting_id=pid,
+                relevance="relevant",
+                relevance_reason="Matches Software Engineer.",
+                skills=[
+                    SkillSpan(
+                        raw_mention="Python",
+                        quoted_span="Python",
+                        source_field="snippet",
+                        canonical_skill="Python",
+                        verified_in_source=True,
+                    )
+                ],
+            )
+
+    analysis = compute_market_analysis(
+        postings=postings,
+        duplicate_records=[],
+        extractions=extractions,
+        plan=plan,
+        as_of=as_of,
+        raw_rows_fetched=42,
+        invalid_rows_dropped=0,
+        duplicate_rows_collapsed=0,
+        qa_history=[],
+        expansions_performed=[],
+        pages_fetched=1,
+        failed_pages=0,
+        truncated_retrieval=False,
+        assumptions=[],
+        warnings=[],
+        method_version=METHOD_VERSION,
+    )
+    assert analysis.status == "partial"
+    assert analysis.run_notes.unprocessed_count == 1
+    assert analysis.hiring_outlook.confidence != "High"
+    for ins in analysis.insights:
+        assert ins.confidence != "High", f"{ins.insight_id} leaked High confidence on partial brief"
+        assert ins.confidence_detail.level != "High"
+    for sk in analysis.skills.ranked_skills:
+        assert sk.confidence != "High"
+    for rec_sk in analysis.recommendations.top_skills:
+        assert rec_sk.confidence != "High"
+
+
+def test_outlook_label_deterministic_and_stable_for_near_identical_inputs() -> None:
+    """Bug 3: Near-identical weekly evidence (e.g. 41/37/14 vs 43/37/17) must keep one label."""
+    from scout.analysis.metrics import classify_hiring_outlook, compute_demand_pressure_score
+
+    # Reported real-world instability pair: same role, same source, same week
+    case_a = classify_hiring_outlook(
+        n_rel=41,
+        n_30d=41,
+        n_7d=14,
+        emp_30d_count=37,
+        employer_coverage=1.0,
+        date_coverage=1.0,
+        demand_coverage=1.0,
+        failed_pages=0,
+        unprocessed_count=0,
+        truncated_retrieval=False,
+    )
+    case_b = classify_hiring_outlook(
+        n_rel=43,
+        n_30d=43,
+        n_7d=17,
+        emp_30d_count=37,
+        employer_coverage=1.0,
+        date_coverage=1.0,
+        demand_coverage=1.0,
+        failed_pages=0,
+        unprocessed_count=0,
+        truncated_retrieval=False,
+    )
+    assert case_a[0] == case_b[0] == "Hard to fill"
+    # Repeatability / determinism check
+    assert (
+        classify_hiring_outlook(
+            n_rel=41,
+            n_30d=41,
+            n_7d=14,
+            emp_30d_count=37,
+            employer_coverage=1.0,
+            date_coverage=1.0,
+            demand_coverage=1.0,
+            failed_pages=0,
+            unprocessed_count=0,
+            truncated_retrieval=False,
+        )
+        == case_a
+    )
+
+    # Weekly +/-3 posting jitter around each established regime stays on the same label
+    for n30, emp, n7 in [(39, 35, 12), (41, 37, 14), (43, 37, 17), (45, 39, 18)]:
+        lbl, *_ = classify_hiring_outlook(
+            n_rel=n30,
+            n_30d=n30,
+            n_7d=n7,
+            emp_30d_count=emp,
+            employer_coverage=1.0,
+            date_coverage=1.0,
+            demand_coverage=1.0,
+            failed_pages=0,
+            unprocessed_count=0,
+            truncated_retrieval=False,
+        )
+        assert lbl == "Hard to fill"
+
+    for n30, emp, n7 in [(24, 11, 5), (26, 12, 7), (28, 13, 8)]:
+        lbl, *_ = classify_hiring_outlook(
+            n_rel=n30,
+            n_30d=n30,
+            n_7d=n7,
+            emp_30d_count=emp,
+            employer_coverage=1.0,
+            date_coverage=1.0,
+            demand_coverage=1.0,
+            failed_pages=0,
+            unprocessed_count=0,
+            truncated_retrieval=False,
+        )
+        assert lbl == "Competitive"
+
+    for n30, emp, n7 in [(12, 3, 2), (14, 4, 3), (15, 4, 4)]:
+        lbl, *_ = classify_hiring_outlook(
+            n_rel=n30,
+            n_30d=n30,
+            n_7d=n7,
+            emp_30d_count=emp,
+            employer_coverage=1.0,
+            date_coverage=1.0,
+            demand_coverage=1.0,
+            failed_pages=0,
+            unprocessed_count=0,
+            truncated_retrieval=False,
+        )
+        assert lbl == "Favourable"
+
+    assert compute_demand_pressure_score(41, 37, 14) >= 75.0
+    assert compute_demand_pressure_score(43, 37, 17) >= 75.0
+
+
+def test_currency_half_up_rounding_and_strict_30d_window_consistency() -> None:
+    """Bug 4 & 5: Half-dollar values round half-up, 30d window never splits counts, stiff prose blocked."""
+    from scout.analysis.compensation import format_currency_amount, round_half_up
+    from scout.analysis.composer import compose_market_brief
+    from scout.analysis.normalize import normalize_and_deduplicate
+    from scout.contracts.graph_io import BriefDraft
+    from scout.contracts.provider import RawPosting
+    from scout.providers.fixtures import FIXTURE_CONTRACT
+
+    # Half-up matches JS Math.round: 202482.5 -> $202,483 (never $202,482)
+    assert round_half_up(202482.5) == 202483
+    assert format_currency_amount(202482.5, "USD") == "$202,483"
+    assert format_currency_amount(1_475_000.0, "INR") == "₹14.8 LPA (₹1,475,000)"
+    assert format_currency_amount(1_425_000.0, "INR") == "₹14.3 LPA (₹1,425,000)"
+
+    # Posting 30.03 days old on a 30-day search is excluded up front as stale_date
+    as_of = datetime(2026, 12, 13, 20, 0, 0, tzinfo=UTC)
+    plan = _make_plan("USD", "us")
+    raw_rows = [
+        RawPosting(
+            provider="headcount_labs",
+            provider_id="fresh_1",
+            title="Software Engineer",
+            company_display_name="Acme Corp",
+            location_display_name="Austin, TX",
+            created_at=as_of - timedelta(days=5),
+            description_snippet="Python and Go software engineering role.",
+            salary_min=200_000.0,
+            salary_max=204_965.0,  # midpoint 202,482.5
+            currency="USD",
+            pay_period="annual",
+        ),
+        RawPosting(
+            provider="headcount_labs",
+            provider_id="edge_stale_30d",
+            title="Software Engineer",
+            company_display_name="Sustainment",
+            location_display_name="Austin, TX",
+            created_at=as_of - timedelta(days=30, minutes=38),
+            description_snippet="Python software engineering role.",
+        ),
+    ]
+    merged, new_ids, _inv, _dup, dups = normalize_and_deduplicate(
+        raw_postings=raw_rows,
+        existing_postings={},
+        plan=plan,
+        as_of=as_of,
+        effective_lookback_days=30,
+        query_round=0,
+    )
+    assert merged["headcount_labs:edge_stale_30d"].hard_filter_status == "excluded"
+    assert merged["headcount_labs:edge_stale_30d"].hard_filter_reason == "stale_date"
+    assert new_ids == ["headcount_labs:fresh_1"]
+
+    extractions = {
+        "headcount_labs:fresh_1": ExtractionRow(
+            posting_id="headcount_labs:fresh_1",
+            relevance="relevant",
+            relevance_reason="Matches Software Engineer.",
+        )
+    }
+    analysis = compute_market_analysis(
+        postings=merged,
+        duplicate_records=dups,
+        extractions=extractions,
+        plan=plan,
+        as_of=as_of,
+        raw_rows_fetched=2,
+        invalid_rows_dropped=0,
+        duplicate_rows_collapsed=0,
+        qa_history=[],
+        expansions_performed=[],
+        pages_fetched=1,
+        failed_pages=0,
+        truncated_retrieval=False,
+        assumptions=[],
+        warnings=[],
+        method_version=METHOD_VERSION,
+    )
+    assert analysis.demand.relevant_count == analysis.demand.posted_last_30_days == 1
+    assert analysis.demand.distinct_known_employers == 1
+    assert "$202,483" in analysis.evidence.facts["compensation.median_and_band"].value_display
+
+    # Bug 5: Stiff academic phrasing in LLM draft is rejected in favor of direct server summary
+    stiff_draft = BriefDraft(
+        summary_sentences=[
+            "The Software Engineer market recorded {demand.relevant_volume}.",
+            "However, observe that pay disclosure stands at {compensation.disclosure_rate}.",
+        ],
+        referenced_fact_ids=["demand.relevant_volume", "compensation.disclosure_rate"],
+        outlook_reason="Active competition.",
+    )
+    brief = compose_market_brief(
+        analysis=analysis,
+        plan=plan,
+        original_request="Software Engineer, Austin",
+        requested_role="Software Engineer",
+        requested_location="Austin",
+        currency_source="market_default",
+        run_id="prose_test",
+        revision_number=1,
+        parent_revision_number=None,
+        mode="live_research",
+        model_id="test-model",
+        provider_contract=FIXTURE_CONTRACT,
+        as_of=as_of,
+        lookback_days_requested=30,
+        lookback_days_effective=30,
+        posting_hashes=[p.content_hash for p in merged.values()],
+        draft=stiff_draft,
+    )
+    assert "however, observe that" not in brief.summary.lower()
+    assert "$202,483" in brief.summary
+
+
+

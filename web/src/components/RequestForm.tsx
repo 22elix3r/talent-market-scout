@@ -199,7 +199,10 @@ export function RequestForm({
     )[liveCfg?.llm_provider ?? "gemini"] ?? "the configured AI model";
 
   const reviewerBudgetExhausted =
-    isReviewer && reviewerInvite !== null && reviewerInvite.remaining_live_runs <= 0;
+    isReviewer &&
+    reviewerInvite !== null &&
+    reviewerInvite.max_live_runs > 0 &&
+    reviewerInvite.remaining_live_runs <= 0;
 
   const includeKeywords = useMemo(() => parseKeywordList(includeKeywordsText), [includeKeywordsText]);
   const excludeKeywords = useMemo(() => parseKeywordList(excludeKeywordsText), [excludeKeywordsText]);

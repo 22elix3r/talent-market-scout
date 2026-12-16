@@ -7,6 +7,7 @@ if (!backend || !/^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(backend)) {
 const paths = ["/api/:path*", "/r/:token", "/healthz", "/readyz"];
 export const config = {
   framework: null,
+  cleanUrls: true,
   buildCommand: "pnpm build",
   outputDirectory: "out",
   rewrites: paths.map((source) => ({ source, destination: backend + source })),

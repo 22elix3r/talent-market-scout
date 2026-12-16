@@ -58,13 +58,18 @@ def _to_invite_item(row: ReviewerInviteRow, *, now: datetime | None = None) -> R
         status = "expired"
     else:
         status = "active"
+    remaining = (
+        999_999
+        if row.max_live_runs <= 0
+        else max(0, row.max_live_runs - row.live_runs_used)
+    )
     return ReviewerInviteItem(
         invite_id=row.id,
         label=row.label,
         status=status,
         max_live_runs=row.max_live_runs,
         live_runs_used=row.live_runs_used,
-        remaining_live_runs=max(0, row.max_live_runs - row.live_runs_used),
+        remaining_live_runs=remaining,
         max_sessions=row.max_sessions,
         sessions_created=row.sessions_created,
         created_at_utc=row.created_at,

@@ -9,6 +9,7 @@ import stat
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import typer
 import uvicorn
@@ -126,10 +127,10 @@ def owner_recover(
 @reviewer_app.command("create")
 def reviewer_create(
     label: str = typer.Option("Recruiter review", help="Human label for this reviewer link."),
-    max_live_runs: int = typer.Option(
-        0,
+    max_live_runs: int | None = typer.Option(
+        None,
         "--max-live-runs",
-        help="Shared live-run budget across all openers of this link (0 = settings default).",
+        help="Shared live-run cap across all openers of this link (0 = unlimited; omit for settings default).",
     ),
     ttl_hours: int = typer.Option(
         0,
@@ -146,7 +147,11 @@ def reviewer_create(
 
     async def _run() -> None:
         settings = get_settings()
-        eff_runs = max_live_runs or settings.scout_reviewer_default_max_live_runs
+        eff_runs = (
+            settings.scout_reviewer_default_max_live_runs
+            if max_live_runs is None
+            else max(0, max_live_runs)
+        )
         eff_ttl = ttl_hours or settings.scout_reviewer_default_ttl_hours
         eff_sessions = max_sessions or settings.scout_reviewer_default_max_sessions
         db = DatabaseManager(settings=settings)
@@ -170,11 +175,12 @@ def reviewer_create(
             if settings.scout_reviewer_invites_enabled
             else "\n[yellow]Note: SCOUT_REVIEWER_INVITES_ENABLED is currently false; set it to true before sharing.[/yellow]"
         )
+        budget_label = "Unlimited" if row.max_live_runs <= 0 else str(row.max_live_runs)
         console.print(
             Panel.fit(
                 f"Invite ID: [bold]{row.id}[/bold]\n"
                 f"Label: {row.label}\n"
-                f"Shared live-run budget: {row.max_live_runs} · Max sessions: {row.max_sessions}\n"
+                f"Shared live-run budget: {budget_label} · Max sessions: {row.max_sessions}\n"
                 f"Expires (UTC): {row.expires_at.strftime('%Y-%m-%d %H:%M UTC')}\n\n"
                 f"One-click reviewer link (shown once):\n[bold cyan]{url}[/bold cyan]{note}",
                 title="Talent Market Scout · Reviewer Invitation",
@@ -216,7 +222,9 @@ def reviewer_list() -> None:
                 r.id,
                 r.label,
                 st,
-                f"{r.live_runs_used}/{r.max_live_runs}",
+                f"{r.live_runs_used}/unlimited"
+                if r.max_live_runs <= 0
+                else f"{r.live_runs_used}/{r.max_live_runs}",
                 f"{r.sessions_created}/{r.max_sessions}",
                 r.expires_at.strftime("%Y-%m-%d %H:%M"),
             )
@@ -382,15 +390,73 @@ def generate_samples(
     out_root: Path = typer.Option(
         Path("samples"), help="Output directory for clear/ and ambiguous/."
     ),
+    clear_provider: str | None = typer.Option(
+        None, help="Optional live provider override for clear/ (adzuna or headcount_labs)."
+    ),
+    ambiguous_provider: str | None = typer.Option(
+        None, help="Optional live provider override for ambiguous/ (adzuna or headcount_labs)."
+    ),
+    redact_snippets: bool = typer.Option(
+        False,
+        "--redact-snippets",
+        help="Omit raw snippet_excerpt text for public repository sample hygiene.",
+    ),
 ) -> None:
-    """Generate validated samples/clear/ and samples/ambiguous/ artifacts from the LangGraph agent."""
+    """Generate validated clear/ and ambiguous/ artifacts from the LangGraph agent."""
+
+    def _strip_tracking_params(url: str | None) -> str | None:
+        if not url:
+            return url
+        parts = urlsplit(url)
+        blocked = {"utm_source", "utm_medium", "utm_campaign", "app_id", "app_key", "api_key"}
+        kept = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=False) if k.lower() not in blocked]
+        return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(kept), parts.fragment))
+
+    def _apply_public_hygiene(brief: MarketBrief) -> MarketBrief:
+        if not redact_snippets:
+            return brief
+        hygiene_note = (
+            "Public repository sample hygiene: raw employer job descriptions and snippet excerpts "
+            "were omitted from this published sample artifact while retaining extracted metrics, "
+            "canonical skills, pay status, source attribution, and listing URLs."
+        )
+        redacted_postings = {
+            pid: p.model_copy(
+                update={
+                    "snippet_excerpt": None,
+                    "redirect_url": _strip_tracking_params(p.redirect_url),
+                }
+            )
+            for pid, p in brief.evidence.postings.items()
+        }
+        assumptions = list(brief.run_notes.assumptions)
+        if hygiene_note not in assumptions:
+            assumptions.append(hygiene_note)
+        return brief.model_copy(
+            update={
+                "evidence": brief.evidence.model_copy(update={"postings": redacted_postings}),
+                "run_notes": brief.run_notes.model_copy(update={"assumptions": assumptions}),
+            }
+        )
 
     async def _gen() -> None:
         settings = get_settings()
-        provider = build_jobs_provider(mode, settings)
+        eff_clear_prov = (
+            (clear_provider or settings.scout_default_live_provider)
+            if mode == "live_research"
+            else None
+        )
+        eff_amb_prov = (
+            (ambiguous_provider or settings.scout_default_live_provider)
+            if mode == "live_research"
+            else None
+        )
+        prov_clear = build_jobs_provider(mode, settings, live_provider=eff_clear_prov)
+        prov_amb = build_jobs_provider(mode, settings, live_provider=eff_amb_prov)
         model = build_model_client(mode, settings)
         graph = build_scout_graph(checkpointer=MemorySaver())
-        deps = GraphRuntimeDeps(provider=provider, model=model, settings=settings)
+        deps_clear = GraphRuntimeDeps(provider=prov_clear, model=model, settings=settings)
+        deps_amb = GraphRuntimeDeps(provider=prov_amb, model=model, settings=settings)
         fixed_as_of = (
             datetime(2026, 12, 13, 12, 0, 0, tzinfo=UTC)
             if mode == "offline_demo"
@@ -400,24 +466,38 @@ def generate_samples(
         # 1. Clear run: Data Analyst, Bangalore
         clear_dir = out_root / "clear"
         clear_dir.mkdir(parents=True, exist_ok=True)
-        clear_req = {
+        clear_constraints: dict[str, Any] = {}
+        if eff_clear_prov is not None:
+            clear_constraints["live_provider"] = eff_clear_prov
+        st_clear = make_initial_state(
+            run_id="sample_clear_bangalore",
+            profile_id="sample-runner",
+            request_text="Data Analyst, Bangalore",
+            mode=mode,
+            constraints=clear_constraints,
+            as_of=fixed_as_of,
+        )
+        res_clear = await graph.ainvoke(
+            st_clear,
+            config={"configurable": {"thread_id": "sample_thr_clear", "deps": deps_clear}},
+        )
+        brief_clear = _apply_public_hygiene(MarketBrief.model_validate(res_clear["brief"]))
+        clear_req: dict[str, Any] = {
             "request_text": "Data Analyst, Bangalore",
             "seniority": "any",
             "work_mode": "any",
             "currency": None,
             "mode": mode,
         }
-        st_clear = make_initial_state(
-            run_id="sample_clear_bangalore",
-            profile_id="sample-runner",
-            request_text=str(clear_req["request_text"]),
-            mode=mode,
-            as_of=fixed_as_of,
-        )
-        res_clear = await graph.ainvoke(
-            st_clear, config={"configurable": {"thread_id": "sample_thr_clear", "deps": deps}}
-        )
-        brief_clear = MarketBrief.model_validate(res_clear["brief"])
+        if eff_clear_prov is not None:
+            clear_req.update(
+                {
+                    "live_provider": eff_clear_prov,
+                    "source_name": brief_clear.scope.source_name,
+                    "collected_at_utc": brief_clear.scope.collected_at_utc.isoformat(),
+                    "llm_model_id": brief_clear.metadata.model_id,
+                }
+            )
         (clear_dir / "request.json").write_text(
             json.dumps(clear_req, indent=2) + "\n", encoding="utf-8"
         )
@@ -428,35 +508,54 @@ def generate_samples(
         # 2. Ambiguous run: Engineer, Texas -> pause -> Software engineering + Austin
         amb_dir = out_root / "ambiguous"
         amb_dir.mkdir(parents=True, exist_ok=True)
-        amb_req = {
+        amb_as_of = fixed_as_of if mode == "offline_demo" else datetime.now(UTC)
+        amb_constraints: dict[str, Any] = {}
+        if eff_amb_prov is not None:
+            amb_constraints["live_provider"] = eff_amb_prov
+        st_amb = make_initial_state(
+            run_id="sample_ambiguous_texas",
+            profile_id="sample-runner",
+            request_text="Engineer, Texas",
+            mode=mode,
+            constraints=amb_constraints,
+            as_of=amb_as_of,
+        )
+        cfg_amb = {"configurable": {"thread_id": "sample_thr_amb", "deps": deps_amb}}
+        paused = await graph.ainvoke(st_amb, config=cfg_amb)
+        assert "__interrupt__" in paused, "Expected clarification interrupt on 'Engineer, Texas'"
+        answer_by_field = {
+            "role_discipline": "Software engineering",
+            "location_scope": "Austin",
+        }
+        answers: dict[str, str] = {}
+        for q in paused.get("questions") or []:
+            qid = str(q.get("question_id") or "")
+            field_name = str(q.get("field_name") or "")
+            if field_name in answer_by_field and qid:
+                answers[qid] = answer_by_field[field_name]
+        if not answers:
+            answers = dict(answer_by_field)
+        res_amb = await graph.ainvoke(
+            Command(resume={"answers": answers}),
+            config=cfg_amb,
+        )
+        brief_amb = _apply_public_hygiene(MarketBrief.model_validate(res_amb["brief"]))
+        amb_req: dict[str, Any] = {
             "request_text": "Engineer, Texas",
             "seniority": "any",
             "work_mode": "any",
             "currency": None,
             "mode": mode,
         }
-        st_amb = make_initial_state(
-            run_id="sample_ambiguous_texas",
-            profile_id="sample-runner",
-            request_text=str(amb_req["request_text"]),
-            mode=mode,
-            as_of=fixed_as_of,
-        )
-        cfg_amb = {"configurable": {"thread_id": "sample_thr_amb", "deps": deps}}
-        paused = await graph.ainvoke(st_amb, config=cfg_amb)
-        assert "__interrupt__" in paused, "Expected clarification interrupt on 'Engineer, Texas'"
-        res_amb = await graph.ainvoke(
-            Command(
-                resume={
-                    "answers": {
-                        "role_discipline": "Software engineering",
-                        "location_scope": "Austin",
-                    }
+        if eff_amb_prov is not None:
+            amb_req.update(
+                {
+                    "live_provider": eff_amb_prov,
+                    "source_name": brief_amb.scope.source_name,
+                    "collected_at_utc": brief_amb.scope.collected_at_utc.isoformat(),
+                    "llm_model_id": brief_amb.metadata.model_id,
                 }
-            ),
-            config=cfg_amb,
-        )
-        brief_amb = MarketBrief.model_validate(res_amb["brief"])
+            )
         (amb_dir / "request.json").write_text(
             json.dumps(amb_req, indent=2) + "\n", encoding="utf-8"
         )

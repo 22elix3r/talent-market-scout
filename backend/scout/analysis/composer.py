@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -21,6 +22,19 @@ from scout.analysis.metrics import ComputedMarketAnalysis, compute_market_analys
 from scout.contracts.brief import BriefMetadata, BriefScope, MarketBrief, RunMode
 from scout.contracts.graph_io import BriefDraft, ExtractionRow, SearchPlan
 from scout.contracts.provider import NormalizedPosting, ProviderContract
+
+_STIFF_PROSE_RE = re.compile(
+    r"\b(?:however,\s*observe\s+that|observe\s+that|it\s+is\s+worth\s+noting(?:\s+that)?|"
+    r"notably,|moreover,|furthermore,)\b",
+    re.IGNORECASE,
+)
+_AWKWARD_PLACEHOLDER_RE = re.compile(
+    r"(?:\bmedian\b.{0,24}\bMedian\b|"
+    r"\b(?:with|at)\s+(?:a|an)\s+\d+/\d+|"
+    r"\bis\s+Median\s+[$₹£]|"
+    r"\bwith\s+(?:Competitive|Hard\s+to\s+fill|Favourable)\s*\()",
+)
+_DUP_WORD_RE = re.compile(r"\b([A-Za-z]+)\s+\1\b", re.IGNORECASE)
 
 
 def compute_provenance_fingerprint(
@@ -99,15 +113,17 @@ def build_deterministic_summary(
     caveat_parts: list[str] = []
     if analysis.run_notes.partial_search:
         caveat_parts.append("one or more search pages failed")
+    if analysis.run_notes.unprocessed_count > 0:
+        caveat_parts.append(f"{analysis.run_notes.unprocessed_count} posting(s) remained unprocessed")
     if comp.predicted_excluded_count > 0:
         caveat_parts.append(
             f"{comp.predicted_excluded_count} provider-predicted pay rows were excluded"
         )
-    caveat_parts.append("skills reflect ad snippets rather than full descriptions")
+    caveat_parts.append("skill shares reflect ad snippets rather than full job descriptions")
     sent3 = (
-        f"Leading skills include {top_skills}; note that {'; '.join(caveat_parts)}."
+        f"Leading skills in ad snippets include {top_skills}; {'; '.join(caveat_parts)}."
         if top_skills
-        else f"Note that {'; '.join(caveat_parts)}."
+        else f"Evidence caveats: {'; '.join(caveat_parts)}."
     )
     return f"{sent1} {sent2} {sent3}"
 
@@ -180,9 +196,17 @@ def compose_market_brief(
                 if "{" in text and "}" in text:
                     unknown_placeholder = True
                     break
+                if text and text[-1] not in ".!?":
+                    text = f"{text}."
                 rendered_sentences.append(text)
             if not unknown_placeholder and 2 <= len(rendered_sentences) <= 3:
-                summary_text = " ".join(rendered_sentences)
+                candidate_summary = " ".join(rendered_sentences)
+                if (
+                    not _STIFF_PROSE_RE.search(candidate_summary)
+                    and not _AWKWARD_PLACEHOLDER_RE.search(candidate_summary)
+                    and not _DUP_WORD_RE.search(candidate_summary)
+                ):
+                    summary_text = candidate_summary
 
     fingerprint = compute_provenance_fingerprint(
         run_id=run_id,

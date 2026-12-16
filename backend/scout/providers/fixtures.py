@@ -577,6 +577,7 @@ class FixtureJobsProvider:
     """Deterministic local jobs provider used by Offline Demo mode and automated tests."""
 
     def __init__(self, as_of: datetime | None = None) -> None:
+        self._pinned_as_of = as_of
         self._as_of = as_of or datetime(2026, 12, 13, 12, 0, 0, tzinfo=UTC)
 
     @property
@@ -595,7 +596,8 @@ class FixtureJobsProvider:
         cursor: str | None = None,
         as_of: datetime | None = None,
     ) -> SearchPageResult:
-        _ = cursor, as_of
+        _ = cursor
+        ref_as_of = self._pinned_as_of or as_of or self._as_of
         q_lower = query.lower()
         loc_lower = location.lower()
         country_code = country.lower()
@@ -628,38 +630,38 @@ class FixtureJobsProvider:
 
         # Low-yield 50 raw / 6 relevant scenario
         if "lowyield" in q_lower or "low yield" in q_lower:
-            pool = _build_low_yield_50_raw_6_relevant(country_code, query, location, self._as_of)
+            pool = _build_low_yield_50_raw_6_relevant(country_code, query, location, ref_as_of)
             if page > 1:
                 pool = []
         # Large scale >200 postings scenario
         elif "250" in q_lower or "large scale" in q_lower or "high volume" in q_lower:
             pool = _build_large_scale_pool(
-                country_code, query, location, self._as_of, total_rows=250
+                country_code, query, location, ref_as_of, total_rows=250
             )
         # Sparse / niche scenario
         elif any(
             k in q_lower or k in loc_lower
             for k in ("quantum", "niche", "cobol", "boise", "shimla", "sparse")
         ):
-            pool = _build_sparse_pool(country_code, query, location, max_days_old, self._as_of)
+            pool = _build_sparse_pool(country_code, query, location, max_days_old, ref_as_of)
         # Primary reviewer journey 1: Data Analyst, Bengaluru
         elif country_code == "in" and any(
             k in q_lower
             for k in ("data analyst", "analytics", "business intelligence", "bi analyst")
         ):
-            pool = _build_bangalore_data_analyst_pool(self._as_of)
+            pool = _build_bangalore_data_analyst_pool(ref_as_of)
         # Primary reviewer journey 2: Software Engineer, Austin
         elif country_code == "us" and any(
             k in q_lower
             for k in ("software", "backend", "full stack", "fullstack", "developer", "engineer")
         ):
-            pool = _build_austin_swe_pool(self._as_of)
+            pool = _build_austin_swe_pool(ref_as_of)
         else:
             # General realistic synthetic pool for any arbitrary role/city in India or US
-            pool = _build_generic_pool(country_code, query, location, self._as_of, max_days_old)
+            pool = _build_generic_pool(country_code, query, location, ref_as_of, max_days_old)
 
         # Filter by max_days_old (preserving rows with None created_at as missing-date cases)
-        cutoff = self._as_of - timedelta(days=max_days_old)
+        cutoff = ref_as_of - timedelta(days=max_days_old)
         eligible = [r for r in pool if r.created_at is None or r.created_at >= cutoff]
 
         start = (page - 1) * page_size

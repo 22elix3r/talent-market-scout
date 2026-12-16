@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import httpx
+import structlog
 
 from scout import PROVIDER_CONTRACT_VERSION
 from scout.contracts.provider import ProviderContract, RawPosting, SearchPageResult
@@ -20,6 +21,8 @@ from scout.providers.base import (
 )
 from scout.security import sanitize_url_for_logs, validate_external_link
 from scout.settings import Settings
+
+log = structlog.get_logger(__name__)
 
 ADZUNA_CONTRACT = ProviderContract(
     provider_id="adzuna",
@@ -199,8 +202,14 @@ class AdzunaJobsProvider:
                         await asyncio.sleep(backoff)
                         continue
                     safe_url = sanitize_url_for_logs(url)
+                    log.warning(
+                        "adzuna_transport_error",
+                        url=safe_url,
+                        error_type=type(exc).__name__,
+                        error=str(exc)[:300],
+                    )
                     raise ProviderOutageError(
-                        f"Network timeout or connection failure calling {safe_url} ({type(exc).__name__})."
+                        "Adzuna job search timed out or could not be reached. Please retry."
                     ) from exc
 
                 if response.status_code in {401, 403}:

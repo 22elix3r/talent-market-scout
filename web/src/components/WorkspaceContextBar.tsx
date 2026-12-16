@@ -3,11 +3,17 @@
 import { Check, ChevronDown, Copy, Download, FileDown, FileText, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { scoutApi } from "@/lib/api-client";
-import type { MarketBrief, RevisionSummary, RunDetailResponse } from "@/lib/api-types";
-import { humanizeStatus, statusDotClasses, statusTextClasses } from "@/lib/format";
+import type {
+  MarketBrief,
+  RevisionSummary,
+  RunDetailResponse,
+  RunEventPayload,
+} from "@/lib/api-types";
+import { humanizeStage, humanizeStatus, statusDotClasses, statusTextClasses } from "@/lib/format";
 
 interface WorkspaceContextBarProps {
   run: RunDetailResponse;
+  events?: RunEventPayload[];
   brief: MarketBrief | null;
   selectedRevision: number;
   approving: boolean;
@@ -45,6 +51,7 @@ async function copyTextSafe(text: string): Promise<boolean> {
 
 export function WorkspaceContextBar({
   run,
+  events = [],
   brief,
   selectedRevision,
   approving,
@@ -83,6 +90,13 @@ export function WorkspaceContextBar({
   // Only show brief-derived metadata when the rendered brief belongs to the active run
   const syncedBrief = brief && brief.metadata.run_id === run.run_id ? brief : null;
   const revisions: RevisionSummary[] = syncedBrief ? run.revisions || [] : [];
+
+  const isInFlight = run.status === "queued" || run.status === "running";
+  const latestEventStage = events.length > 0 ? events[events.length - 1].stage : null;
+  const liveStage = latestEventStage || run.current_stage || run.last_checkpoint_node || run.status;
+  const effectiveStatusForStyle =
+    isInFlight && liveStage && liveStage !== "queued" ? "running" : run.status;
+  const statusBadgeLabel = isInFlight ? humanizeStage(liveStage) : humanizeStatus(run.status);
 
   const constraints = run.constraints || {};
   const structuredRole = typeof constraints.role === "string" ? constraints.role : "";
@@ -152,14 +166,14 @@ export function WorkspaceContextBar({
           <span
             data-context-status="true"
             className={`inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap ${statusTextClasses(
-              run.status
+              effectiveStatusForStyle
             )}`}
           >
             <span
-              className={`w-2 h-2 rounded-full shrink-0 ${statusDotClasses(run.status)}`}
+              className={`w-2 h-2 rounded-full shrink-0 ${statusDotClasses(effectiveStatusForStyle)}`}
               aria-hidden="true"
             />
-            <span>{humanizeStatus(run.status)}</span>
+            <span>{statusBadgeLabel}</span>
           </span>
 
           {syncedBrief && (
@@ -323,7 +337,7 @@ export function WorkspaceContextBar({
             </div>
           ) : (
             <span className="hidden sm:inline text-[13px] font-mono-code text-[var(--ink-muted)]">
-              Stage {run.last_checkpoint_node || run.current_stage}
+              Stage {liveStage}
             </span>
           )}
 

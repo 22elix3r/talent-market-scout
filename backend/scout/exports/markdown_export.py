@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from scout.analysis.compensation import format_currency_amount
+from scout.analysis.compensation import format_currency_amount, format_pct_half_up
 from scout.analysis.integrity import verify_brief_integrity
 from scout.briefs.projections import project_brief_for_audience
 from scout.contracts.brief import MarketBrief
@@ -139,7 +139,7 @@ def render_brief_markdown(
         )
         for emp in b.demand.top_employers:
             lines.append(
-                f"| {emp.employer_name} | {emp.posting_count} | {emp.share_of_relevant:.1%} | `{emp.evidence_key}` |"
+                f"| {emp.employer_name} | {emp.posting_count} | {format_pct_half_up(emp.share_of_relevant)} | `{emp.evidence_key}` |"
             )
         lines.append("")
 
@@ -149,8 +149,8 @@ def render_brief_markdown(
     if c.comparable_count > 0:
         lines.extend(
             [
-                f"- **Explicit Pay Disclosure:** {c.disclosed_count}/{c.relevant_count} ({c.disclosure_rate:.1%})",
-                f"- **Comparable Annual Pay Sample (`{c.currency}`):** {c.comparable_count}/{c.relevant_count} ({c.comparable_coverage:.1%})"
+                f"- **Explicit Pay Disclosure:** {c.disclosed_count}/{c.relevant_count} ({format_pct_half_up(c.disclosure_rate)})",
+                f"- **Comparable Annual Pay Sample (`{c.currency}`):** {c.comparable_count}/{c.relevant_count} ({format_pct_half_up(c.comparable_coverage)})"
                 + (
                     " *(Descriptive only — fewer than 5 observations)*"
                     if c.descriptive_only
@@ -191,7 +191,7 @@ def render_brief_markdown(
         for sk in b.skills.ranked_skills:
             lines.append(
                 f"| {sk.canonical_skill} | {sk.posting_count}/{sk.eligible_denominator} | "
-                f"{sk.share:.1%} | {sk.confidence} | `{sk.evidence_key}` |"
+                f"{format_pct_half_up(sk.share)} | {sk.confidence} | `{sk.evidence_key}` |"
             )
         lines.append("")
 

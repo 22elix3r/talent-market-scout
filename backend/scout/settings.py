@@ -127,7 +127,7 @@ class Settings(BaseSettings):
 
     # Hosted reviewer invitations (strictly opt-in; off by default for local-only flow)
     scout_reviewer_invites_enabled: bool = False
-    scout_reviewer_default_max_live_runs: int = 8
+    scout_reviewer_default_max_live_runs: int = 0
     scout_reviewer_default_ttl_hours: int = 168
     scout_reviewer_default_max_sessions: int = 25
     scout_reviewer_session_ttl_hours: int = 12

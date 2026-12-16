@@ -19,7 +19,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from scout.analysis.compensation import format_currency_amount
+from scout.analysis.compensation import format_currency_amount, format_pct_half_up
 from scout.analysis.integrity import verify_brief_integrity
 from scout.briefs.projections import project_brief_for_audience
 from scout.contracts.brief import MarketBrief
@@ -284,9 +284,9 @@ def render_brief_pdf(
     story.append(
         Paragraph(
             f"Disclosure: {b.compensation.disclosed_count}/{b.compensation.relevant_count} "
-            f"({b.compensation.disclosure_rate:.1%}) · Comparable: "
+            f"({format_pct_half_up(b.compensation.disclosure_rate)}) · Comparable: "
             f"{b.compensation.comparable_count}/{b.compensation.relevant_count} "
-            f"({b.compensation.comparable_coverage:.1%}) · Excluded provider-predicted: "
+            f"({format_pct_half_up(b.compensation.comparable_coverage)}) · Excluded provider-predicted: "
             f"{b.compensation.predicted_excluded_count}.",
             meta_style,
         )

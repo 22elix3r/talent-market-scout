@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { RunDetailResponse, RunEventPayload } from "@/lib/api-types";
 import {
   formatDateTime,
+  humanizeStage,
   humanizeStatus,
   statusDotClasses,
   statusTextClasses,
@@ -34,6 +35,11 @@ export function ResearchProgress({
   const isRunning = run.status === "queued" || run.status === "running";
   const isError = run.status === "retryable_error" || run.status === "failed";
   const isCancelledOrExpired = run.status === "cancelled" || run.status === "expired";
+  const latestEventStage = events.length > 0 ? events[events.length - 1].stage : null;
+  const liveStage = latestEventStage || run.current_stage || run.last_checkpoint_node || run.status;
+  const effectiveStatusForStyle =
+    isRunning && liveStage && liveStage !== "queued" ? "running" : run.status;
+  const liveStatusLabel = isRunning ? humanizeStage(liveStage) : humanizeStatus(run.status);
 
   return (
     <section
@@ -48,15 +54,16 @@ export function ResearchProgress({
           <p className="mt-1 text-[15px] font-medium text-[var(--ink)]">{run.request_text}</p>
         </div>
         <span
+          data-progress-status="true"
           className={`inline-flex items-center gap-2 text-sm font-medium ${statusTextClasses(
-            run.status
+            effectiveStatusForStyle
           )}`}
         >
           <span
-            className={`w-2 h-2 rounded-full ${statusDotClasses(run.status)}`}
+            className={`w-2 h-2 rounded-full ${statusDotClasses(effectiveStatusForStyle)}`}
             aria-hidden="true"
           />
-          <span>{humanizeStatus(run.status)}</span>
+          <span>{liveStatusLabel}</span>
         </span>
       </div>
 
@@ -93,9 +100,7 @@ export function ResearchProgress({
             </h2>
             <p className="text-sm text-[var(--ink-secondary)] mt-1">
               Last checkpoint{" "}
-              <span className="font-mono-code font-medium text-[var(--ink)]">
-                {run.last_checkpoint_node || run.current_stage}
-              </span>
+              <span className="font-mono-code font-medium text-[var(--ink)]">{liveStage}</span>
               {" · "}
               {streamMode === "sse"
                 ? "Live updates connected"

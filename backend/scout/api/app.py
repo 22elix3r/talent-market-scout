@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlparse
 
+import structlog
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -19,6 +20,8 @@ from scout.contracts.api import ApiErrorResponse
 from scout.security import build_csp_header, redact_secrets
 from scout.settings import Settings, get_settings
 from scout.storage.database import DatabaseManager
+
+log = structlog.get_logger(__name__)
 
 
 def create_app(
@@ -134,12 +137,18 @@ def create_app(
             cfg.headcount_labs_api_key.get_secret_value(),
             cfg.scout_secret_key.get_secret_value(),
         ]
-        safe_msg = redact_secrets(f"Internal error ({type(exc).__name__})", extra_secrets=secrets)
+        correlation_id = uuid.uuid4().hex[:12]
+        log.exception(
+            "api_unhandled_exception",
+            correlation_id=correlation_id,
+            error_type=type(exc).__name__,
+            error=redact_secrets(str(exc), extra_secrets=secrets)[:400],
+        )
         err = ApiErrorResponse(
             error_code="internal_error",
-            message=safe_msg,
+            message="An internal server error occurred. Please retry or check server diagnostics.",
             recovery_action="Check local diagnostics and retry.",
-            correlation_id=uuid.uuid4().hex[:12],
+            correlation_id=correlation_id,
         )
         return JSONResponse(status_code=500, content=err.model_dump(mode="json"))
 
@@ -174,6 +183,15 @@ def create_app(
                 return JSONResponse(status_code=403, content={"error_code": "forbidden"})
             if candidate.is_file():
                 return FileResponse(candidate)
+            clean_path = full_path.strip("/")
+            if clean_path:
+                html_candidate = (resolved_static / f"{clean_path}.html").resolve()
+                try:
+                    html_candidate.relative_to(resolved_static)
+                except ValueError:
+                    return JSONResponse(status_code=403, content={"error_code": "forbidden"})
+                if html_candidate.is_file():
+                    return FileResponse(html_candidate)
             return FileResponse(index_html)
 
     return app

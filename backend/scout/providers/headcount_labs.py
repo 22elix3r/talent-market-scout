@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
+import structlog
 
 from scout import PROVIDER_CONTRACT_VERSION
 from scout.contracts.provider import (
@@ -26,6 +27,8 @@ from scout.providers.base import (
 )
 from scout.security import redact_secrets, sanitize_url_for_logs, validate_external_link
 from scout.settings import Settings
+
+log = structlog.get_logger(__name__)
 
 HEADCOUNT_LABS_ATTRIBUTION = (
     "Job data: Headcount Labs (https://headcountlabs.com), ODbL 1.0. "
@@ -680,8 +683,14 @@ class HeadcountLabsJobsProvider:
                         await asyncio.sleep(backoff)
                         continue
                     safe_url = sanitize_url_for_logs(url)
+                    log.warning(
+                        "headcount_labs_transport_error",
+                        url=safe_url,
+                        error_type=type(exc).__name__,
+                        error=str(exc)[:300],
+                    )
                     raise ProviderOutageError(
-                        f"Network timeout or connection failure calling {safe_url} ({type(exc).__name__})."
+                        "Headcount Labs job search timed out or could not be reached. Please retry."
                     ) from exc
 
                 quota_telemetry = extract_quota_telemetry(response.headers)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
 from scout.contracts.graph_io import PayMention
@@ -855,16 +856,29 @@ def _currency_symbol(currency: str | None) -> str:
     }.get((currency or "USD").upper(), "$")
 
 
+def round_half_up(amount: float) -> int:
+    """Round a currency display value half-up so Python and JS Intl/Math.round always agree."""
+    return int(Decimal(str(amount)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+def _format_decimal_half_up(amount: float, places: int) -> str:
+    """Format a decimal value with deterministic half-up rounding matching JS toFixed."""
+    quant = Decimal("1") if places <= 0 else Decimal(f"1.{'0' * places}")
+    return str(Decimal(str(amount)).quantize(quant, rounding=ROUND_HALF_UP))
+
+
 def _format_raw_bounds(lo: float | None, hi: float | None, currency: str | None) -> str:
     sym = _currency_symbol(currency)
     if lo is not None and hi is not None:
-        if lo == hi:
-            return f"{sym}{lo:,.0f}"
-        return f"{sym}{lo:,.0f}–{sym}{hi:,.0f}"
+        lo_r = round_half_up(lo)
+        hi_r = round_half_up(hi)
+        if lo_r == hi_r:
+            return f"{sym}{lo_r:,}"
+        return f"{sym}{lo_r:,}–{sym}{hi_r:,}"
     if lo is not None:
-        return f"{sym}{lo:,.0f}+"
+        return f"{sym}{round_half_up(lo):,}+"
     if hi is not None:
-        return f"Up to {sym}{hi:,.0f}"
+        return f"Up to {sym}{round_half_up(hi):,}"
     return "Unspecified"
 
 
@@ -882,17 +896,22 @@ def linear_percentile(sorted_values: list[float], q: float) -> float:
     return float(sorted_values[lo_idx] + (sorted_values[hi_idx] - sorted_values[lo_idx]) * frac)
 
 
+def format_pct_half_up(ratio: float, places: int = 1) -> str:
+    """Format a [0, 1] ratio as a percentage with half-up rounding matching JS toFixed."""
+    return f"{_format_decimal_half_up(ratio * 100.0, places)}%"
+
+
 def format_currency_amount(amount: float | None, currency: str) -> str:
-    """Format an annual currency value cleanly for display (round only at display time)."""
+    """Format an annual currency value cleanly for display using half-up rounding."""
     if amount is None:
         return "Unavailable"
-    rounded = round(amount)
+    rounded = round_half_up(amount)
     code = currency.upper()
     if code == "INR":
         if rounded >= 10_000_000:
-            return f"₹{rounded / 10_000_000:.2f} Cr (₹{rounded:,})"
+            return f"₹{_format_decimal_half_up(rounded / 10_000_000, 2)} Cr (₹{rounded:,})"
         if rounded >= 100_000:
-            return f"₹{rounded / 100_000:.1f} LPA (₹{rounded:,})"
+            return f"₹{_format_decimal_half_up(rounded / 100_000, 1)} LPA (₹{rounded:,})"
         return f"₹{rounded:,}"
     sym = _currency_symbol(code)
     return f"{sym}{rounded:,}"
