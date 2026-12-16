@@ -21,7 +21,7 @@ services:
       - key: SCOUT_REVIEWER_INVITES_ENABLED
         value: "true"
       - key: SCOUT_REVIEWER_DEFAULT_MAX_LIVE_RUNS
-        value: "6"
+        value: "0"
       - key: SCOUT_ALLOW_LIVE_RESEARCH
         value: "true"
       - key: SCOUT_DEFAULT_LIVE_PROVIDER
